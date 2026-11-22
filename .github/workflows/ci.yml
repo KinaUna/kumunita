@@ -83,6 +83,17 @@ jobs:
       - name: Report UX measurements
         run: python3 tools/ux/ux-measure.py
 
+  # IMPROVE-SOCIETY S01 — report-only; the society ratchet prints the
+  # measurements table and fails if a tracked count exceeds baseline.
+  society-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Report society measurements
+        run: python3 tools/society/society-measure.py --check
+
   # IMPROVE-CODE C00 — code-size ratchet (Roslyn CodeMetrics tool + Node for ts metrics).
   code:
     runs-on: ubuntu-latest
