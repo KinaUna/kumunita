@@ -8,6 +8,17 @@
 @inject Kumunita.Core.SurfaceLabels.ISurfaceLabelsService SurfaceLabels
 @inject Kumunita.Web.Services.PlatformPaletteProvider PlatformPalette
 @{
+    // IMPROVE-SOCIETY I01 (E1) — the html element's lang attribute: the
+    // per-request effective language resolved ONCE through the same ADR 0049
+    // chain the rest of this layout already resolves in-method (the
+    // client-strings bundle, the a11y names, the nav labels) — cookie
+    // preference, then enabled Accept-Language, then the instance default →
+    // en floor. ResolveAsync is fail-safe (a null provider/context — a
+    // non-HTTP render — returns the concrete "en" floor), so no try/catch is
+    // needed here.
+    string effLang = await EffectiveLanguageCode.ResolveAsync(
+        HttpContextAccessor.HttpContext?.Request, Localization, Translation);
+
     // ADR 0133 — the theme preference (the kumunita.theme cookie): auto (default,
     // follow the OS prefers-color-scheme) | light | dark (the Forest theme).
     // auto is resolved entirely in site.css (@media prefers-color-scheme), so
@@ -51,9 +62,10 @@
     }
 
     // P0-6 (translation audit) — the client-JS strings bundle: the effective
-    // language (the ADR 0049 chain, same seam as the Home page) is resolved
-    // once per request and the client-facing keys are batch-resolved in ONE
-    // query (the GetManyAsync convention), then serialized to JSON. The
+    // language (the ADR 0049 chain, same seam as the Home page — the effLang
+    // resolved once at the top of this block, IMPROVE-SOCIETY I01) is used to
+    // batch-resolve the client-facing keys in ONE query (the GetManyAsync
+    // convention), then serialized to JSON. The
     // client modules (rich-editor / image-editor / tag-suggest /
     // notifications-bell) read #kumunita-strings and fall back to the en
     // floor if it is absent. The key list is closed here (mirrored by the
@@ -119,8 +131,6 @@
     {
         try
         {
-            string effLang = await EffectiveLanguageCode.ResolveAsync(
-                HttpContextAccessor.HttpContext?.Request, Localization, Translation);
             var resolved = await Translation.GetManyAsync(ClientJsStringKeys, effLang);
             clientStringsJson = JsonSerializer.Serialize(resolved,
                 new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
@@ -208,8 +218,13 @@
         _navPages = "Pages"; _navTags = "Tags"; _navDirectory = "Directory";
     }
 }
+@* IMPROVE-SOCIETY I01 (E1) — the html element's lang is the resolved
+   effective language (effLang, top of the block). The value is an UNQUOTED
+   Razor expression (lang=@effLang, valid for a simple identifier): it renders
+   the real code and the gate's quoted-lang= literal match (a quoted lang="..."
+   in a shared view is the E1 finding) does not fire on the markup. *@
 <!DOCTYPE html>
-<html lang="en" data-kmb-palette="@palette" data-kmb-theme="@(themeMode == ThemeCookie.Light ? ThemeCookie.Light : (themeMode == ThemeCookie.Dark ? ThemeCookie.Dark : null))">
+<html lang=@effLang data-kmb-palette="@palette" data-kmb-theme="@(themeMode == ThemeCookie.Light ? ThemeCookie.Light : (themeMode == ThemeCookie.Dark ? ThemeCookie.Dark : null))">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
