@@ -351,7 +351,7 @@
                        lives in the title row above as td-variant-shared. *@
                     <div class="td-variant" data-td-variant="@Model.OriginalLanguageCode"
                          @(originalHidden ? Html.Raw(" style=\"display:none\"") : Html.Raw(""))>
-                        <div class="mb-3 rc-body"><partial name="_MentionRenderer" model="new MentionBodyModel(Model.Body, Model.AuthorSubjectId ?? string.Empty)" /></div>
+                        <div class="mb-3 rc-body"><partial name="_MentionRenderer" model="new MentionBodyModel(Model.Body, Model.AuthorSubjectId ?? string.Empty, originalCode)" /></div>
                     </div>
 
                     @* One body per stored translation — the viewer's-language one
@@ -365,7 +365,7 @@
                         bool tDefault = String.Equals(t.LanguageCode, Model.DefaultVariant, StringComparison.OrdinalIgnoreCase);
                         <div class="td-variant" data-td-variant="@t.LanguageCode"
                              @(tDefault ? Html.Raw("") : Html.Raw(" style=\"display:none\""))>
-                            <div class="mb-3 rc-body"><partial name="_MentionRenderer" model="new MentionBodyModel(t.Body, Model.AuthorSubjectId ?? string.Empty)" /></div>
+                            <div class="mb-3 rc-body"><partial name="_MentionRenderer" model="new MentionBodyModel(t.Body, Model.AuthorSubjectId ?? string.Empty, t.LanguageCode)" /></div>
                         </div>
                     }
 

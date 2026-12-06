@@ -28,6 +28,15 @@
 @using Microsoft.Extensions.DependencyInjection
 @model Kumunita.Web.Views.Shared.MentionBodyModel
 @{
+    // I04 (IMPROVE-SOCIETY, the plan's D6 "plumbing now, CSS later"): the
+    // content's authored-in language (ADR 0018) → lang/dir attributes on the
+    // rendered body. The direction comes from TextDirection.For (I02 — the
+    // single source of truth, never re-derived here). Fail-safe: a blank or
+    // absent code renders NO attributes (the exact pre-I04 render); an unknown
+    // code must never throw and must never misattribute.
+    string? contentLang = string.IsNullOrWhiteSpace(Model.LanguageCode) ? null : Model.LanguageCode;
+    string? contentDir = contentLang is null ? null : Kumunita.Core.Localization.TextDirection.For(contentLang);
+
     string final;
     var sp = ViewContext.HttpContext.RequestServices;
     var mentions = sp.GetService<Kumunita.Core.Mentions.IMentionService>();
@@ -54,4 +63,14 @@
         final = MarkdownRenderer.RenderHtml(Model.Body);
     }
 }
-@Html.Raw(final)
+@if (contentLang is not null)
+{
+    @* I04: the authored-in language wrapper — server-rendered markup only
+       (no inline on*, no <script> — the SecGate rule). lang carries the
+       content's own code; dir comes from TextDirection.For (I02). *@
+    <div lang="@contentLang" dir="@contentDir">@Html.Raw(final)</div>
+}
+else
+{
+    @Html.Raw(final)
+}

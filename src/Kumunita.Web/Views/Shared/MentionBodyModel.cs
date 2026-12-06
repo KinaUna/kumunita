@@ -17,4 +17,10 @@ namespace Kumunita.Web.Views.Shared;
 /// </summary>
 /// <param name="Body">The content's Markdown body (the <c>@</c>-tokens' source).</param>
 /// <param name="AuthorId">The content's author subject id (the self-exclusion input).</param>
-public sealed record MentionBodyModel(string Body, string AuthorId);
+/// <param name="LanguageCode">The content's <b>authored-in</b> BCP-47 language
+/// code (ADR 0018, IMPROVE-SOCIETY I04) — the <c>lang</c>/<c>dir</c> attribute
+/// source on the rendered body. <b>Empty/unset renders no attributes</b> (the
+/// fail-safe: a blank or unknown code must never throw and must never
+/// misattribute); a surface with no stored language keeps the two-arg
+/// construction.</param>
+public sealed record MentionBodyModel(string Body, string AuthorId, string LanguageCode = "");

@@ -65,7 +65,7 @@
                                                through the FROZEN MarkdownRenderer, then linkifies each
                                                resolved @<DisplayName>. The self-exclusion input is the
                                                reply's own author (r.AuthorSubjectId). *@
-                                            <partial name="_MentionRenderer" model="new MentionBodyModel(r.Body, r.AuthorSubjectId)" />
+                                            <partial name="_MentionRenderer" model="new MentionBodyModel(r.Body, r.AuthorSubjectId, r.OriginalLanguageCode)" />
                                         </div>
                                     </div>
 
@@ -81,7 +81,7 @@
                                                 @* M36 (ADR 0165 D6) — a reply translation's body is the
                                                    same replier's content, so the self-exclusion input
                                                    is the reply's author (r.AuthorSubjectId). *@
-                                                <partial name="_MentionRenderer" model="new MentionBodyModel(t.Body, r.AuthorSubjectId)" />
+                                                <partial name="_MentionRenderer" model="new MentionBodyModel(t.Body, r.AuthorSubjectId, t.LanguageCode)" />
                                             </div>
                                         </div>
                                     }

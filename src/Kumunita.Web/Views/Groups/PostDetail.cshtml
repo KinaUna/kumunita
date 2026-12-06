@@ -364,7 +364,7 @@
                                     : MarkdownRenderer.PlainTextPreview(Model.Post.Body, 80))
                             </h1>
                             <div class="mb-3 rc-body">
-                                <partial name="_MentionRenderer" model="new MentionBodyModel(Model.Post.Body, Model.AuthorSubjectId)" />
+                                <partial name="_MentionRenderer" model="new MentionBodyModel(Model.Post.Body, Model.AuthorSubjectId, Model.OriginalLanguageCode)" />
                             </div>
                         </div>
 
@@ -382,7 +382,7 @@
                                     <h1 class="kmb-detail-title">@t.Title</h1>
                                 }
                                 <div class="mb-3 rc-body">
-                                    <partial name="_MentionRenderer" model="new MentionBodyModel(t.Body, Model.AuthorSubjectId)" />
+                                    <partial name="_MentionRenderer" model="new MentionBodyModel(t.Body, Model.AuthorSubjectId, t.LanguageCode)" />
                                 </div>
                             </div>
                         }

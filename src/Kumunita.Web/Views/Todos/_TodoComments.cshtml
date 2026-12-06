@@ -72,7 +72,7 @@
                             </div>
                             @if (c.DeletedAt is null)
                             {
-                                <div class="rc-body mt-1"><partial name="_MentionRenderer" model="new MentionBodyModel(c.Body, c.AuthorId)" /></div>
+                                <div class="rc-body mt-1"><partial name="_MentionRenderer" model="new MentionBodyModel(c.Body, c.AuthorId, c.LanguageCode)" /></div>
                             }
                         </div>
                     </div>
@@ -108,7 +108,7 @@
                                         </div>
                                         @if (r.DeletedAt is null)
                                         {
-                                            <div class="rc-body mt-1"><partial name="_MentionRenderer" model="new MentionBodyModel(r.Body, r.AuthorId)" /></div>
+                                            <div class="rc-body mt-1"><partial name="_MentionRenderer" model="new MentionBodyModel(r.Body, r.AuthorId, r.LanguageCode)" /></div>
                                         }
                                     </div>
                                 </div>
