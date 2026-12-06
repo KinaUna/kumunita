@@ -222,9 +222,16 @@
    effective language (effLang, top of the block). The value is an UNQUOTED
    Razor expression (lang=@effLang, valid for a simple identifier): it renders
    the real code and the gate's quoted-lang= literal match (a quoted lang="..."
-   in a shared view is the E1 finding) does not fire on the markup. *@
+   in a shared view is the E1 finding) does not fire on the markup.
+
+   IMPROVE-SOCIETY I03 (E6, D6) — the html element's dir and the Bootstrap
+   CSS <link> below are both derived from effLang through TextDirection.For
+   (I02, the closed RTL list, fail-safe ltr): dir on <html>, and the RTL
+   build (bootstrap.rtl.min.css) loads when the direction is rtl. The 52
+   physical direction properties in site.css are handed to the UI-refresh
+   plan (I10); /admin/languages warns until then. *@
 <!DOCTYPE html>
-<html lang=@effLang data-kmb-palette="@palette" data-kmb-theme="@(themeMode == ThemeCookie.Light ? ThemeCookie.Light : (themeMode == ThemeCookie.Dark ? ThemeCookie.Dark : null))">
+<html lang=@effLang dir=@(Kumunita.Core.Localization.TextDirection.For(effLang)) data-kmb-palette="@palette" data-kmb-theme="@(themeMode == ThemeCookie.Light ? ThemeCookie.Light : (themeMode == ThemeCookie.Dark ? ThemeCookie.Dark : null))">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -267,7 +274,9 @@
        untouched; the install affordance (U03, pwa-install.ts) is the only
        consumer of the beforeinstallprompt this enables. *@
     <link rel="manifest" href="~/manifest.webmanifest" />
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    @* IMPROVE-SOCIETY I03 (D6) — the RTL language loads Bootstrap's own RTL
+       build; the picker compares against TextDirection.Rtl (I02). *@
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/@(Kumunita.Core.Localization.TextDirection.For(effLang) == Kumunita.Core.Localization.TextDirection.Rtl ? "bootstrap.rtl.min.css" : "bootstrap.min.css")" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/palettes.css" asp-append-version="true" />
 </head>
