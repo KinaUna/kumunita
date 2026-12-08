@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generated": "2026-11-22",
-  "generated_from": "IMPROVE-SOCIETY S00 baseline on development (measured at 2c1e98bd, plan's evidence state 3e88224 \u2014 unchanged counts). Counts mirror the plan's Evidence table E1\u2013E11: html_lang_static 1 (E1, _Layout.cshtml:212 hard-codes lang=\"en\"), ugc_render_no_lang 21 (E2, the I05\u2013I07 view list in society-measure.py), email_bound_account_paths 3 (E3, RegisterAsync / RegisterChildAccountAsync / InviteAsync), kiosk_no_pause 1 (E10, client/lib/kiosk.ts cycles with no viewer pause), guide_long_sentences_en 89 (E8). The baseline is a ratchet: counts may only go DOWN; each unit that fixes a finding lowers its count and re-baselines. \"expect\" is empty at S00 \u2014 later units add entries (skip_link I08, print_stylesheet I21, managed_account_path I31, delegation_surface I35/I36) and --check fails until each measures true. I03 (2026-12-06) flipped expect.rtl_dir_support: the <html dir> + bootstrap.rtl wiring landed per the I03 prompt.",
+  "generated_from": "IMPROVE-SOCIETY S00 baseline on development (measured at 2c1e98bd, plan's evidence state 3e88224 \u2014 unchanged counts). Counts mirror the plan's Evidence table E1\u2013E11: html_lang_static 1 (E1, _Layout.cshtml:212 hard-codes lang=\"en\"), ugc_render_no_lang 21 (E2, the I05\u2013I07 view list in society-measure.py), email_bound_account_paths 3 (E3, RegisterAsync / Register ChildAccountAsync / InviteAsync), kiosk_no_pause 1 (E10, client/lib/kiosk.ts cycles with no viewer pause), guide_long_sentences_en 89 (E8). The baseline is a ratchet: counts may only go DOWN; each unit that fixes a finding lowers its count and re-baselines. \"expect\" is empty at S00 \u2014 later units add entries (skip_link I08, print_stylesheet I21, managed_account_path I31, delegation_surface I35/I36) and --check fails until each measures true. I03 (2026-12-06) flipped expect.rtl_dir_support: the <html dir> + bootstrap.rtl wiring landed per the I03 prompt. I08 (2026-12-08) flipped expect.skip_link: the skip-to-content link (first focusable, #main anchor) landed in _Layout.cshtml per the I08 prompt.",
   "counts": {
     "html_lang_static": 1,
     "ugc_render_no_lang": 21,
@@ -10,6 +10,7 @@
     "guide_long_sentences_en": 89
   },
   "expect": {
-    "rtl_dir_support": true
+    "rtl_dir_support": true,
+    "skip_link": true
   }
 }

@@ -148,4 +148,42 @@ public sealed class HtmlLangAttributeTests
         string code = await EffectiveLanguageCode.ResolveAsync(request, localization, provider);
         Assert.Equal("en", code);
     }
+
+    // ── I08 (E9) — the skip-to-content link (structural pin) ──────────────
+    // Pinned here (not a new file): the same layout-source contract idiom as
+    // the I01 structural pin above — walk up to the repo root, regex the
+    // layout source. A skip link is pure markup; no TestServer harness exists
+    // in the Web suite, so the structural pin is the whole test.
+
+    [Fact(DisplayName = "I08: the layout carries a skip-to-content link targeting #main, before the nav")]
+    public void Layout_CarriesSkipLink_TargetingMain_BeforeNav()
+    {
+        var src = LoadLayoutSource();
+
+        // (a) The link: first focusable element, href="#main", the
+        // visually-hidden-focusable utility (Bootstrap 5 ships it — the same
+        // bootstrap build the layout links above).
+        var link = System.Text.RegularExpressions.Regex.Match(
+            src,
+            "<a\\b[^>]*href=\"#main\"[^>]*class=\"visually-hidden-focusable\"",
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+        Assert.True(link.Success, "The layout has no skip-to-content link <a href=\"#main\" class=\"visually-hidden-focusable\">.");
+
+        // (b) The anchor target: <main role="main" id="main">.
+        var main = System.Text.RegularExpressions.Regex.Match(
+            src, "<main\\b[^>]*role=\"main\"[^>]*id=\"main\"",
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+        Assert.True(main.Success, "<main> does not carry id=\"main\" — the skip link has no anchor target.");
+
+        // (c) Tab order: the skip link precedes the nav (it must be the FIRST
+        // focusable in the document).
+        int linkIndex = System.Text.RegularExpressions.Regex.Match(src, "<a\\b[^>]*href=\"#main\"").Index;
+        int navIndex = src.IndexOf("<nav", System.StringComparison.Ordinal);
+        Assert.True(linkIndex >= 0 && navIndex >= 0 && linkIndex < navIndex,
+            "The skip link must be the first focusable — it must appear before the <nav>.");
+
+        // (d) The gate's regex (society-measure.py SKIP_LINK) matches this
+        // markup: visually-hidden-focusable. (Asserted via the class in (a).)
+        Assert.Contains("visually-hidden-focusable", src);
+    }
 }

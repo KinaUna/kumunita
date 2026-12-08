@@ -148,6 +148,11 @@
     string _a11yToggleNav = "Toggle navigation";
     string _a11yPrimary   = "Primary";
     string _a11yRailExpand = "Toggle navigation labels";
+    // IMPROVE-SOCIETY I08 (E9) — the skip-to-content link label. Same
+    // server-resolved idiom as the three a11y names above: the key
+    // (layout.skip_to_content, the en floor in the Keys registry) resolves in
+    // the effective language; the en source text is the failure floor.
+    string _skipToContent = "Skip to content";
     if (Translation is not null)
     {
         try
@@ -157,6 +162,7 @@
             _a11yToggleNav   = await Translation.GetAsync("a11y.toggle_nav", a11yLang);
             _a11yPrimary     = await Translation.GetAsync("a11y.primary_nav", a11yLang);
             _a11yRailExpand  = await Translation.GetAsync("a11y.rail_expand", a11yLang);
+            _skipToContent   = await Translation.GetAsync("layout.skip_to_content", a11yLang);
         }
         catch
         {
@@ -338,6 +344,13 @@
 }
 
 <body class="@(fullBleed ? "kmb-page-fullbleed" : null) @(navVariant == NavLayoutCookie.Rail ? "kmb-nav-rail-mode" : null) @(kmbEmbed ? "kmb-embed" : null) @(kmbKiosk ? "kmb-kiosk" : null) @(kmbKioskComments ? "kmb-kiosk-comments" : null)">
+    @* IMPROVE-SOCIETY I08 (E9) — the skip-to-content link: the FIRST focusable
+       element in tab order (before the nav), visually hidden until focused
+       (Bootstrap's .visually-hidden-focusable utility — the same Bootstrap
+       build that loads above carries it; verified in bootstrap.min.css). It
+       targets the <main id="main"> below (WCAG 2.4.1 bypass blocks). No
+       inline on*, no <script> (the SecGate rule) — pure markup. *@
+    <a href="#main" class="visually-hidden-focusable">@_skipToContent</a>
     <partial name="_IconSprite" />
     @* IMPROVE-CODE C11 — the flash toast + the .kmb-notices banner strip
        (pinned / guest / onboarding / what's-new) extracted into the
@@ -587,7 +600,8 @@
                 </nav>
             }
         </header>
-    <main role="main" class="pb-3">
+    @* IMPROVE-SOCIETY I08 (E9) — id="main" is the skip link's anchor target. *@
+    <main role="main" id="main" class="pb-3">
         @if (fullBleed)
         {
             @RenderBody()
