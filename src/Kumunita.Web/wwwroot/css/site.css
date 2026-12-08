@@ -4128,3 +4128,75 @@ body.kmb-kiosk .kmb-notices { display: none; }
   color: var(--kmb-muted);
   font-size: 0.875rem;
 }
+
+/* --- Print (IMPROVE-SOCIETY I21, E5/D5) ------------------------------
+   The platform's first print path: the print group (I22 notice routes,
+   I24 weekly sheet) reuses this block later — keep it self-contained.
+   Doctrine: hide the interactive chrome (the same selector list the
+   kiosk chrome-hide above pins, un-prefixed), reveal what a printed
+   page needs (the href behind links), sane page breaks (cards/rows
+   never split), black on white, no shadows. Measured by
+   tools/society/society-measure.py (expect.print_stylesheet → the
+   `@media print` below). */
+@media print {
+  /* Chrome: both nav variants (the .navbar row and the .kmb-rail +
+     .kmb-topbar pair), the footer, the notice strip, toasts/banners,
+     the sub-navbar tab strip, every fullscreen/expand toggle, and the
+     kiosk pause control (I11). Same classes the body.kmb-kiosk rules
+     hide — a printed page takes no input either. */
+  body > header,
+  .navbar,
+  .kmb-rail,
+  .kmb-topbar,
+  .kmb-notices,
+  .kmb-footer,
+  .kumunita-pinned-announcement,
+  .kumunita-onboarding-banner,
+  .kmb-flash-toast,
+  .kmb-whatsnew-toast,
+  .kmb-tab-under-navbar,
+  .page-expand-toggle,
+  .page-expand-close,
+  .kanban-fullscreen-close,
+  .calendar-fullscreen-close,
+  .kmb-kiosk-exit,
+  [data-kiosk-pause] {
+    display: none !important;
+  }
+
+  /* Input-only shells: composer cards (heading + hint + form — the
+     ADR 0285 D5 :has(> .card-body > form) shape), the composer title,
+     the RSVP form card, and filter bars. */
+  .kmb-detail-composer,
+  .kmb-composer-title,
+  .kmb-filter-bar,
+  .kmb-detail-card:has(> .card-body > form),
+  .kmb-detail-card:has(form.kmb-rsvp) {
+    display: none !important;
+  }
+
+  /* Content: reveal the href behind external links, sane page breaks,
+     black on white, no shadows or tinted bands. */
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  main { margin: 0 !important; }
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.8em;
+    word-break: break-all;
+  }
+  .card,
+  .kmb-post-card,
+  .kmb-board-list-row,
+  .kmb-board-list-lane {
+    break-inside: avoid;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  .btn,
+  button {
+    display: none !important;
+  }
+}
