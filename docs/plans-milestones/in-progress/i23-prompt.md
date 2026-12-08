@@ -12,6 +12,7 @@ related:
   - src/Kumunita.Web/Views/Notice/Index.cshtml
 lane: improve-society
 updated: 2026-12-08
+landed: 186b2eca
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
