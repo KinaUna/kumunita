@@ -384,6 +384,14 @@
                             ? char.ToUpperInvariant(Model.AuthorDisplayName.TrimStart()[0]).ToString()
                             : string.Empty;
                     }
+                    @* IMPROVE-SOCIETY I22 (E5 / D5) — the printable notice page
+                       (one A4 page, 404 unless community-wide and not draft —
+                       the CommunityVisibility predicate is the whole decision). *@
+                    <p class="mb-2">
+                        <a class="btn btn-outline-secondary btn-sm" href="@($"/announcements/{Model.Id}/notice")">
+                            <kw-l key="announcements.print_notice">Print notice</kw-l>
+                        </a>
+                    </p>
                     <div class="airy-post-head kmb-detail-byline">
                         <kw-avatar subject="@Model.AuthorSubjectId" mono="@authorAvatarInitial"
                                   mono-hue="@AvatarHue.For(Model.AuthorSubjectId)" />

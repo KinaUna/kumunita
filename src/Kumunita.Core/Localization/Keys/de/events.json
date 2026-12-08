@@ -74,6 +74,7 @@
   "events.past": "Vergangen",
   "events.past_empty": "Noch keine vergangenen Veranstaltungen.",
   "events.ics.download": "Zum Kalender hinzuf\u00FCgen",
+  "events.print_notice": "Aush\u00E4ngezettel drucken",
   "events.ics.feed": "Kalender-Feed (iCal)",
   "events.linked_todos": "Verkn\u00FCpfte To-dos",
   "events.linked_boards": "Verkn\u00FCpfte Boards",

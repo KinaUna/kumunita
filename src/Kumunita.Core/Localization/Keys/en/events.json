@@ -74,6 +74,7 @@
   "events.past": "Past",
   "events.past_empty": "No past events yet.",
   "events.ics.download": "Add to calendar",
+  "events.print_notice": "Print notice",
   "events.ics.feed": "Calendar feed (iCal)",
   "events.linked_todos": "Linked to-dos",
   "events.linked_boards": "Linked boards",

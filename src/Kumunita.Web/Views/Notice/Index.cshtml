@@ -1,0 +1,19 @@
+@model Kumunita.Web.Models.NoticePageViewModel
+@using Kumunita.Core.Localization
+@using Kumunita.Web.Security
+@{
+    // IMPROVE-SOCIETY I22 (E5 / D5) — the one shared printable notice page
+    // (events + announcements). The layout's @media print block (I21,
+    // site.css) hides the nav / footer / buttons on paper; this page adds no
+    // second stylesheet. Timezone + format are resolved server-side in the
+    // controller (a printed page must never depend on the browser or on JS —
+    // the kw-dt client path is intentionally not used here).
+    ViewData["Title"] = string.IsNullOrWhiteSpace(Model.Title) ? "Notice" : Model.Title;
+    var bodyLang = string.IsNullOrWhiteSpace(Model.BodyLang) ? null : Model.BodyLang;
+}
+<div class="kmb-notice-page">
+    <h1>@Model.Title</h1>
+    <p class="kmb-notice-when"><strong>@Model.WhenText</strong>@(string.IsNullOrWhiteSpace(Model.WhereText) ? null : " · " + Model.WhereText)</p>
+    <div class="kmb-notice-body rc-body" lang="@bodyLang" dir="@(bodyLang ?? string.Empty)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Body))</div>
+    <p class="kmb-notice-byline text-muted small">@Model.AuthorDisplayName</p>
+</div>

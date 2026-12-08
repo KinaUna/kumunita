@@ -74,6 +74,7 @@
   "events.past": "Pass\u00E9s",
   "events.past_empty": "Aucun \u00E9v\u00E9nement pass\u00E9 pour l\u0027instant.",
   "events.ics.download": "Ajouter \u00E0 l\u0027agenda",
+  "events.print_notice": "Imprimer l\u0027avis",
   "events.ics.feed": "Flux de calendrier (iCal)",
   "events.linked_todos": "To-dos li\u00E9s",
   "events.linked_boards": "Boards li\u00E9s",

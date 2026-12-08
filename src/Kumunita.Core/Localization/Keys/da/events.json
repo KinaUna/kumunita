@@ -74,6 +74,7 @@
   "events.past": "Forl\u00F8bne",
   "events.past_empty": "Ingen forl\u00F8bne arrangementer endnu.",
   "events.ics.download": "Tilf\u00F8j til kalender",
+  "events.print_notice": "Udskriv opslag",
   "events.ics.feed": "Kalenderfeed (iCal)",
   "events.linked_todos": "Knyttede to-dos",
   "events.linked_boards": "Knyttede boards",

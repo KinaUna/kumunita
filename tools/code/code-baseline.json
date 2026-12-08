@@ -2909,7 +2909,8 @@
       "from": "Web",
       "to": "Announcements",
       "symbol": "Announcement",
-      "count": 5
+      "count": 6,
+      "adr": "I22"
     },
     {
       "from": "Web",
@@ -2934,7 +2935,7 @@
       "from": "Web",
       "to": "Authorization",
       "symbol": "Audience",
-      "count": 21,
+      "count": 23,
       "adr": "0290"
     },
     {
@@ -3026,7 +3027,8 @@
       "from": "Web",
       "to": "Events",
       "symbol": "Event",
-      "count": 11
+      "count": 12,
+      "adr": "I22"
     },
     {
       "from": "Web",
@@ -3185,7 +3187,7 @@
       "from": "Web",
       "to": "Identity",
       "symbol": "User",
-      "count": 81,
+      "count": 85,
       "adr": "0290"
     },
     {
@@ -3224,6 +3226,13 @@
       "symbol": "KioskLink",
       "count": 4,
       "adr": "0302"
+    },
+    {
+      "from": "Web",
+      "to": "Kiosk",
+      "symbol": "CommunityVisibility",
+      "count": 2,
+      "adr": "I22"
     },
     {
       "from": "Web",

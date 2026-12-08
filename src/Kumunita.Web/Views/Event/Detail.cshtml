@@ -358,6 +358,12 @@
                     <a class="btn btn-outline-secondary btn-sm align-self-start" href="@($"/events/{Model.Event.Id}.ics")">
                         <kw-l key="events.ics.download">Add to calendar</kw-l>
                     </a>
+                    @* IMPROVE-SOCIETY I22 (E5 / D5) — the printable notice page
+                       (one A4 page, 404 unless community-visible — the
+                       predicate is the whole access decision). *@
+                    <a class="btn btn-outline-secondary btn-sm align-self-start" href="@($"/events/{Model.Event.Id}/notice")">
+                        <kw-l key="events.print_notice">Print notice</kw-l>
+                    </a>
                 </div>
 
                 @* ADR 0059 (ADR 0027 chip-swap) — the body is its own
