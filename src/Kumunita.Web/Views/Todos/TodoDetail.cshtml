@@ -367,9 +367,27 @@
                    detail idiom): a read surface renders the Markdown as plain
                    text through the one MarkdownRenderer; editing lives in its
                    own view (GET /projects/todos/{id}/edit). *@
+                @* I06 (IMPROVE-SOCIETY, the plan's D6 "plumbing now, CSS
+                   later"): the authored-in language wrapper (ADR 0018) — this
+                   view renders the to-do body directly (no _MentionRenderer),
+                   so it wraps the body itself, the same fail-safe shape the
+                   partial uses: blank/whitespace code → no lang=/dir=
+                   attributes (the exact pre-I06 render); direction from
+                   TextDirection.For (I02 — never re-derived). Server-rendered
+                   markup only (SecGate: no inline on*, no <script>). *@
+                @{
+                    string? todoBodyLang = string.IsNullOrWhiteSpace(Model.Todo.LanguageCode) ? null : Model.Todo.LanguageCode;
+                }
                 @if (!string.IsNullOrWhiteSpace(Model.Todo.Body))
                 {
-                    <div class="rc-body">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Todo.Body))</div>
+                    @if (todoBodyLang is not null)
+                    {
+                        <div class="rc-body" lang="@todoBodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(todoBodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Todo.Body))</div>
+                    }
+                    else
+                    {
+                        <div class="rc-body">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Todo.Body))</div>
+                    }
                 }
                 else
                 {

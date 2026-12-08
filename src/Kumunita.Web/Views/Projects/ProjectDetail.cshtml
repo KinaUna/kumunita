@@ -428,7 +428,19 @@
         <div data-td-group="project-description" class="card kmb-detail-card mb-4">
             <div class="td-variant" data-td-variant="@Model.OriginalLanguageCode"
                  @(_originalHidden ? Html.Raw(" style=\"display:none\"") : Html.Raw(""))>
-                <div class="card-body rc-body">
+                @* I06 (IMPROVE-SOCIETY, the plan's D6 "plumbing now, CSS
+                   later"): the authored-in language wrapper (ADR 0018) — this
+                   view renders the project description directly (no
+                   _MentionRenderer), so it wraps the body itself, the same
+                   fail-safe shape the partial uses: blank/whitespace code →
+                   no lang=/dir= attributes (the exact pre-I06 render);
+                   direction from TextDirection.For (I02 — never re-derived).
+                   Server-rendered markup only (SecGate: no inline on*, no
+                   <script>). *@
+                @{
+                    string? projBodyLang = string.IsNullOrWhiteSpace(Model.LanguageCode) ? null : Model.LanguageCode;
+                }
+                <div class="card-body rc-body" @(projBodyLang is not null ? Html.Raw($"lang=\"{projBodyLang}\" dir=\"{Kumunita.Core.Localization.TextDirection.For(projBodyLang)}\"") : Html.Raw(""))>
                     @if (Model.DescriptionHtml is not null)
                     {
                         @Html.Raw(Model.DescriptionHtml)
@@ -447,7 +459,13 @@
                     bool tDefault = String.Equals(tr.LanguageCode, _kwL, StringComparison.OrdinalIgnoreCase);
                     <div class="td-variant" data-td-variant="@tr.LanguageCode"
                          @(tDefault ? Html.Raw("") : Html.Raw(" style=\"display:none\""))>
-                        <div class="card-body rc-body">
+                        @* I06 (IMPROVE-SOCIETY): the translation's body carries
+                           its own authored-in language (ADR 0018) — same
+                           fail-safe wrapper as the original above. *@
+                        @{
+                            string? trBodyLang = string.IsNullOrWhiteSpace(tr.LanguageCode) ? null : tr.LanguageCode;
+                        }
+                        <div class="card-body rc-body" @(trBodyLang is not null ? Html.Raw($"lang=\"{trBodyLang}\" dir=\"{Kumunita.Core.Localization.TextDirection.For(trBodyLang)}\"") : Html.Raw(""))>
                             @if (!string.IsNullOrWhiteSpace(tr.Body))
                             {
                                 @Html.Raw(MarkdownRenderer.RenderHtml(tr.Body))

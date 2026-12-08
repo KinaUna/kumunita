@@ -193,8 +193,12 @@ public sealed class StaticPagesController : Controller
         // MarkdownRenderer. The (Title, Body, Updated) triple is
         // byte-identical to the retired static-page output (the seeder
         // wrote both from the same `now`, ADR 0039 §3.9).
+        // The body's authored-in language (ADR 0018) rides along so the view
+        // can carry lang=/dir= on the rendered body (IMPROVE-SOCIETY I06) —
+        // the translation's own code when one is shown, else the page's.
         return View("Page", new StaticPageViewModel(
-            slug, title, body, page.Modified ?? page.Created));
+            slug, title, body, page.Modified ?? page.Created,
+            translation?.LanguageCode ?? page.LanguageCode));
     }
 
     private async Task<IActionResult> FallThrough(bool fallBackToProductStory)
@@ -225,11 +229,14 @@ public sealed class StaticPagesController : Controller
     /// Body, Updated) shape the <c>Views/StaticPages/Page</c> view binds
     /// (Title + rendered Body + last-updated line). <see cref="Updated"/> is
     /// the page's <see cref="Page.Modified"/> (falling back to
-    /// <see cref="Page.Created"/>).
+    /// <see cref="Page.Created"/>). <see cref="LanguageCode"/> is the shown
+    /// body's authored-in language (ADR 0018 — the translation's own code when
+    /// one is shown, else the page's; IMPROVE-SOCIETY I06).
     /// </summary>
     public sealed record StaticPageViewModel(
         string Slug,
         string Title,
         string Body,
-        DateTimeOffset Updated);
+        DateTimeOffset Updated,
+        string LanguageCode = "");
 }

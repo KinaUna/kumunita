@@ -4,9 +4,26 @@
     ViewData["Title"] = Model.Title;
 }
 
+@* I06 (IMPROVE-SOCIETY, the plan's D6 "plumbing now, CSS later"): the
+   authored-in language wrapper (ADR 0018) — this view renders the body
+   directly (no _MentionRenderer), so it wraps the body itself, the same
+   fail-safe shape the partial uses: blank/whitespace code → no lang=/dir=
+   attributes (the exact pre-I06 render); direction from TextDirection.For
+   (I02 — never re-derived). Server-rendered markup only (SecGate: no inline
+   on*, no <script>). *@
+@{
+    string? bodyLang = string.IsNullOrWhiteSpace(Model.LanguageCode) ? null : Model.LanguageCode;
+}
 <div class="markdown">
     <h1>@Model.Title</h1>
-    @Html.Raw(MarkdownRenderer.RenderHtml(Model.Body))
+    @if (bodyLang is not null)
+    {
+        <div lang="@bodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(bodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Body))</div>
+    }
+    else
+    {
+        @Html.Raw(MarkdownRenderer.RenderHtml(Model.Body))
+    }
     <hr class="my-4" />
     <p class="text-muted small mb-0">
         <kw-l key="static.last_updated">Last updated:</kw-l> @Model.Updated.ToString("yyyy-MM-dd")

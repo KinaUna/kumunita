@@ -189,9 +189,30 @@
                                     @Model.Board.Title
                                 }
                             </h1>
+                            @* I06 (IMPROVE-SOCIETY, the plan's D6 "plumbing
+                               now, CSS later"): the authored-in language
+                               wrapper (ADR 0018) — this view renders the
+                               board description directly (no
+                               _MentionRenderer), so it wraps the body
+                               itself, the same fail-safe shape the partial
+                               uses: blank/whitespace code → no lang=/dir=
+                               attributes (the exact pre-I06 render);
+                               direction from TextDirection.For (I02 — never
+                               re-derived). Server-rendered markup only
+                               (SecGate: no inline on*, no <script>). *@
+                            @{
+                                string? boardBodyLang = string.IsNullOrWhiteSpace(Model.Board.LanguageCode) ? null : Model.Board.LanguageCode;
+                            }
                             @if (!string.IsNullOrWhiteSpace(Model.Board.Description))
                             {
-                                <div class="rc-body mt-1">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Board.Description))</div>
+                                @if (boardBodyLang is not null)
+                                {
+                                    <div class="rc-body mt-1" lang="@boardBodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(boardBodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Board.Description))</div>
+                                }
+                                else
+                                {
+                                    <div class="rc-body mt-1">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Board.Description))</div>
+                                }
                             }
                         </div>
 
@@ -209,9 +230,23 @@
                                     {
                                         <h1>@tr.Title</h1>
                                     }
+                                    @* I06 (IMPROVE-SOCIETY): the translation's
+                                       body carries its own authored-in language
+                                       (ADR 0018) — same fail-safe wrapper as
+                                       the original above. *@
+                                    @{
+                                        string? trBodyLang = string.IsNullOrWhiteSpace(tr.LanguageCode) ? null : tr.LanguageCode;
+                                    }
                                     @if (!string.IsNullOrWhiteSpace(tr.Body))
                                     {
-                                        <div class="rc-body mt-1">@Html.Raw(MarkdownRenderer.RenderHtml(tr.Body))</div>
+                                        @if (trBodyLang is not null)
+                                        {
+                                            <div class="rc-body mt-1" lang="@trBodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(trBodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(tr.Body))</div>
+                                        }
+                                        else
+                                        {
+                                            <div class="rc-body mt-1">@Html.Raw(MarkdownRenderer.RenderHtml(tr.Body))</div>
+                                        }
                                     }
                                 </div>
                             }

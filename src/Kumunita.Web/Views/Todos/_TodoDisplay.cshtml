@@ -46,10 +46,26 @@
                 @* ADR 0025 shape (the BoardDetail/ProjectDetail
                    detail idiom) — a read surface renders the
                    translation's body as plain rendered
-                   Markdown. *@
+                   Markdown. I06 (IMPROVE-SOCIETY, the plan's D6
+                   "plumbing now, CSS later"): the body carries the
+                   translation's authored-in language (ADR 0018) as
+                   lang=/dir= — the same fail-safe shape the
+                   _MentionRenderer partial uses: blank/whitespace code →
+                   no attributes; direction from TextDirection.For (I02 —
+                   never re-derived). *@
+                @{
+                    string? trBodyLang = string.IsNullOrWhiteSpace(tr.LanguageCode) ? null : tr.LanguageCode;
+                }
                 @if (!string.IsNullOrWhiteSpace(tr.Body))
                 {
-                    <div class="rc-body">@Html.Raw(MarkdownRenderer.RenderHtml(tr.Body))</div>
+                    @if (trBodyLang is not null)
+                    {
+                        <div class="rc-body" lang="@trBodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(trBodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(tr.Body))</div>
+                    }
+                    else
+                    {
+                        <div class="rc-body">@Html.Raw(MarkdownRenderer.RenderHtml(tr.Body))</div>
+                    }
                 }
             </div>
         }
