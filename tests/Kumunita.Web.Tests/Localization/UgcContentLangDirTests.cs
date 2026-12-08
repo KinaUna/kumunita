@@ -45,6 +45,17 @@ public sealed class UgcContentLangDirTests
 
     private static string LoadPartialSource() => System.IO.File.ReadAllText(PartialPath());
 
+    // I05 (IMPROVE-SOCIETY): resolve the repo root once, for the view-source
+    // pins below (the Groups/EventDetail direct-render wrapper).
+    private static string RepoRoot()
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Kumunita.slnx")))
+            dir = dir.Parent;
+        Assert.True(dir is not null, "Could not locate the repository root (Kumunita.slnx) from the test output directory.");
+        return dir.FullName;
+    }
+
     // ── Structural pin: the partial emits lang= and dir= as Razor expressions ──
     // Both attributes must bind to the content's language / the derived
     // direction — a hard-coded lang="en" would misattribute every RTL page,
@@ -130,5 +141,34 @@ public sealed class UgcContentLangDirTests
     public void TextDirectionFor_PartialInputs(string? code, string expected)
     {
         Assert.Equal(expected, TextDirection.For(code));
+    }
+
+    // ── I05 structural pin: Groups/EventDetail's direct-render wrapper ────
+    // The group-event detail renders the event body WITHOUT the partial
+    // (a direct @Html.Raw(MarkdownRenderer.RenderHtml(...))), so it wraps the
+    // body itself with lang=/dir= bound to the event's authored-in code, the
+    // same fail-safe shape as the partial: blank → no attributes, direction
+    // from TextDirection.For (I02 — never re-derived).
+
+    private static string EventDetailSource() => System.IO.File.ReadAllText(
+        System.IO.Path.Combine(RepoRoot(), "src/Kumunita.Web/Views/Groups/EventDetail.cshtml"));
+
+    [Fact(DisplayName = "I05: Groups/EventDetail wraps the event body with lang=/dir= bound to the content language")]
+    public void EventDetail_DirectRenderCarriesLangDir()
+    {
+        var src = EventDetailSource();
+
+        // lang carries the event's own code (not a literal), dir comes from
+        // TextDirection.For (I02 — the single source of truth).
+        Assert.Contains("lang=\"@eventBodyLang\"", src);
+        Assert.Contains("dir=\"@Kumunita.Core.Localization.TextDirection.For(eventBodyLang)\"", src);
+        Assert.DoesNotContain("lang=\"en\"", src);
+        Assert.DoesNotContain("dir=\"ltr\"", src);
+
+        // Fail-safe: a blank/whitespace code collapses to null, and the
+        // attributes are emitted only inside the guard — the bare render is
+        // kept for no-code content.
+        Assert.Contains("string.IsNullOrWhiteSpace(Model.Event.LanguageCode)", src);
+        Assert.Contains("@if (eventBodyLang is not null)", src);
     }
 }

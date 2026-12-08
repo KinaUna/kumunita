@@ -109,7 +109,25 @@
                     }
                 </div>
 
-                <div class="rc-body">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Event.Body))</div>
+                @* I05 (IMPROVE-SOCIETY, the plan's D6 "plumbing now, CSS
+                   later"): the authored-in language wrapper (ADR 0018) — this
+                   view renders the event body directly (no _MentionRenderer),
+                   so it wraps the body itself, the same shape the partial
+                   uses. Fail-safe: a blank/whitespace code renders no lang=/
+                   dir= attributes (the exact pre-I05 render); direction from
+                   TextDirection.For (I02 — never re-derived). Server-rendered
+                   markup only (SecGate: no inline on*, no <script>). *@
+                @{
+                    string? eventBodyLang = string.IsNullOrWhiteSpace(Model.Event.LanguageCode) ? null : Model.Event.LanguageCode;
+                }
+                @if (eventBodyLang is not null)
+                {
+                    <div class="rc-body" lang="@eventBodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(eventBodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Event.Body))</div>
+                }
+                else
+                {
+                    <div class="rc-body">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Event.Body))</div>
+                }
 
                 @* Optional event details (Capacity / Color) — GE inherits them
                    as-is (no capacity enforcement, the NE·5 shape). *@
