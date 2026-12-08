@@ -81,5 +81,7 @@
   "kiosk.settings.never_used": "Nie",
   "kiosk.settings.revoke_confirm": "Diesen gemeinsamen Link widerrufen? Er hört sofort auf zu funktionieren und kann nicht zurückgenommen werden.",
   "kiosk.settings.revoke": "Widerrufen",
-  "kiosk.settings.shared_empty": "Noch keine gemeinsamen Links. Mit \u201ELink erstellen\u201C kannst du einen für eine Wandanzeige oder ein gemeinsames Display anlegen."
+  "kiosk.settings.shared_empty": "Noch keine gemeinsamen Links. Mit \u201ELink erstellen\u201C kannst du einen für eine Wandanzeige oder ein gemeinsames Display anlegen.",
+  "kiosk.pause": "Pausieren",
+  "kiosk.resume": "Fortsetzen"
 }

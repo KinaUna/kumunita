@@ -462,6 +462,38 @@ public class KioskControllerTests
         }
     }
 
+    // ── IMPROVE-SOCIETY I11 — the viewer pause (E10, WCAG 2.2.2) ────────
+    // Structural pin, the house idiom (the string pin, no TestServer — the
+    // KioskControllerTests / UgcContentLangDirTests shape): the pause
+    // affordance lives in client/lib/kiosk.ts (the .kmb-kiosk-pause-btn
+    // hook + the Space toggle) and the view renders the button server-side
+    // (kw-l label — no client-bundle entry). The society gate's
+    // kiosk_no_pause count flips to 0 once the hook lands.
+
+    [Fact(DisplayName = "I11: the kiosk viewer pause is wired (hook + Space toggle + view button)")]
+    public void I11_ViewerPause_IsWired()
+    {
+        var kioskTs = File.ReadAllText(Path.Combine(RepoRoot, "src", "Kumunita.Web", "client", "lib", "kiosk.ts"));
+
+        // The pause state + the data-kiosk-pause hook the gate matches.
+        Assert.Contains("data-kiosk-pause", kioskTs);
+        Assert.Contains(".kmb-kiosk-pause-btn", kioskTs);
+        // The Space toggle (the gate also accepts a "Space" literal).
+        Assert.Contains("e.code !== 'Space'", kioskTs);
+        // Pause stops cycling AND scrolling: the schedule timer is
+        // fire-and-return while paused, and pause bumps the token so the
+        // in-flight scroll chain stops via alive().
+        Assert.Contains("if (paused) return;", kioskTs);
+        Assert.Contains("showToken++;", kioskTs);
+
+        // The view renders the button server-side (the fullscreen-button
+        // shape: type="button" + aria-pressed + the kw-l label).
+        var index = ViewSource("Kiosk", "Index.cshtml");
+        Assert.Contains("kmb-kiosk-pause-btn", index);
+        Assert.Contains("aria-pressed=", index);
+        Assert.Contains("kiosk.pause", index);
+    }
+
     // ── ADR 0285 — the playlist editor's item picker ──────────────────────
 
     [Fact]

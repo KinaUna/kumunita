@@ -107,6 +107,20 @@
   }
   .kmb-kiosk-fullscreen-close:hover,
   .kmb-kiosk-fullscreen-close:focus { background: rgba(255,255,255,.16); outline: none; }
+  /* The viewer pause (IMPROVE-SOCIETY I11, E10 / WCAG 2.2.2): top-right,
+     beside the exit ✕ — Space or this button stops cycling AND scrolling;
+     the change-detection refresh keeps running. Client state only (kiosk.ts):
+     it does not survive a reload, which is correct. The .kmb-kiosk-pause-btn
+     hook is what client/lib/kiosk.ts queries + what the society gate matches. */
+  .kmb-kiosk-pause-btn {
+    position: absolute; top: .55rem; right: 3rem; z-index: 10;
+    display: inline-flex; align-items: center; gap: .3rem;
+    padding: .3rem .6rem; font-size: .8rem;
+    background: rgba(255,255,255,.08); color: inherit;
+    border: 1px solid rgba(255,255,255,.2); border-radius: .35rem; cursor: pointer;
+  }
+  .kmb-kiosk-pause-btn:hover,
+  .kmb-kiosk-pause-btn:focus { background: rgba(255,255,255,.16); outline: none; }
   .kmb-kiosk-slide-meta { display: none; } /* U07's kiosk.ts reads these in order */
 </style>
 
@@ -127,6 +141,14 @@
         </button>
     }
     <a class="kmb-kiosk-exit" href="/" aria-label="@_kioskExit">&#10005;</a>
+    @* IMPROVE-SOCIETY I11 (E10, WCAG 2.2.2) — the viewer pause: the
+       .kmb-kiosk-pause-btn hook client/lib/kiosk.ts wires (click + Space).
+       aria-pressed tracks the paused state (kiosk.ts toggles it). Server-
+       rendered label (the kw-l idiom) — no client bundle entry needed. *@
+    <button type="button" class="kmb-kiosk-pause-btn" data-kiosk-pause="false" aria-pressed="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        <kw-l key="kiosk.pause">Pause</kw-l>
+    </button>
 
     @if (!Model.HasSlides)
     {

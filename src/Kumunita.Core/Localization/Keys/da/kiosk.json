@@ -81,5 +81,7 @@
   "kiosk.settings.never_used": "Aldrig",
   "kiosk.settings.revoke_confirm": "Tilbagetr\u00E6k dette delte link? Det holder straks op med at virke og kan ikke fortrydes.",
   "kiosk.settings.revoke": "Tilbagetr\u00E6k",
-  "kiosk.settings.shared_empty": "Ingen delte links endnu. Brug \u201EOpret link\u201C for at lave et til en v\u00E6gsk\u00E9rm eller et f\u00E6lles display."
+  "kiosk.settings.shared_empty": "Ingen delte links endnu. Brug \u201EOpret link\u201C for at lave et til en v\u00E6gsk\u00E6rm eller et f\u00E6lles display.",
+  "kiosk.pause": "Pause",
+  "kiosk.resume": "Genoptag"
 }

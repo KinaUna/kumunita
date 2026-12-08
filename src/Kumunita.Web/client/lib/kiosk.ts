@@ -215,8 +215,66 @@
 
   function schedule(ms: number, token: number): void {
     window.clearTimeout(advanceTimer);
-    advanceTimer = window.setTimeout(() => { if (token === showToken) advance(); }, Math.max(0, ms));
+    advanceTimer = window.setTimeout(() => {
+      if (paused) return; // paused: the cycle stops here (fire-and-return)
+      if (token === showToken) advance();
+    }, Math.max(0, ms));
   }
+
+  // ── Viewer pause (IMPROVE-SOCIETY I11, E10 / WCAG 2.2.2) ──────────────
+  // Client-only state: it deliberately does NOT survive a reload — that is
+  // correct behaviour, not a lost feature (a wall display re-arms on load).
+  // Paused stops cycling AND scrolling; the change-detection refresh loop
+  // below (the setInterval) is independent and keeps running.
+  //
+  // Pause semantics: the schedule timer is fire-and-return while paused (it
+  // does not advance); resume re-arms the CURRENT slide's minimum duration
+  // (a fresh full duration, not the pre-pause remainder — the simplest
+  // predictable choice: after a pause the viewer sees the current slide from
+  // its top). A paused in-flight scroll stops via the alive() token: pause
+  // bumps the token, so the scroll's rAF chain resolves on its next frame.
+  let paused = false;
+
+  function setPaused(next: boolean): void {
+    if (next === paused) return;
+    // Keep the button's aria-pressed in sync with the paused state (the
+    // WCAG 2.2.2 affordance reads as pressed while paused).
+    if (pauseBtn) pauseBtn.setAttribute('aria-pressed', String(next));
+    if (next) {
+      paused = true;
+      stageEl.setAttribute('data-kiosk-pause', 'true');
+      // Bump the token: any in-flight async step (whenLoaded / sleep /
+      // scrollDown) for the current slide sees alive() false and stops.
+      showToken++;
+      window.clearTimeout(advanceTimer);
+      return;
+    }
+    // Resume: re-arm the current slide's minimum from its top.
+    paused = false;
+    stageEl.removeAttribute('data-kiosk-pause');
+    void play(current, stageEl.querySelector<HTMLIFrameElement>(':scope > .kmb-kiosk-iframe'));
+  }
+
+  // The pause button (server-rendered in Views/Kiosk/Index.cshtml, the
+  // .kmb-kiosk-fullscreen-btn shape). Its click is the toggle path; the Space
+  // key below skips events whose target IS this button — a focused <button>
+  // already activates on Space, and handling both would double-toggle.
+  const pauseBtn = stageEl.querySelector<HTMLElement>('.kmb-kiosk-pause-btn');
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', () => setPaused(!paused));
+  }
+
+  // Space toggles the pause anywhere on the kiosk page, EXCEPT when the
+  // focused element is itself a button (Space activates a focused <button>
+  // natively — the pause button included; the guard above keeps that the
+  // button's only path).
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.code !== 'Space') return;
+    const target = e.target as HTMLElement | null;
+    if (target && (target.tagName === 'BUTTON' || target.tagName === 'A')) return;
+    e.preventDefault();
+    setPaused(!paused);
+  });
 
   /** Run slide `i`'s timing on `frame` (already painted). */
   async function play(i: number, frame: HTMLIFrameElement | null): Promise<void> {

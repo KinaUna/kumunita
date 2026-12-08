@@ -81,5 +81,7 @@
   "kiosk.settings.never_used": "Jamais",
   "kiosk.settings.revoke_confirm": "R\u00E9voquer ce lien partag\u00E9 ? Il cessera imm\u00E9diatement de fonctionner et ne pourra pas \u00EAtre annul\u00E9.",
   "kiosk.settings.revoke": "R\u00E9voquer",
-  "kiosk.settings.shared_empty": "Aucun lien partag\u00E9 pour l\u2019instant. Utilisez \u00AB Cr\u00E9er un lien \u00BB pour en cr\u00E9er un pour un \u00E9cran mural ou un affichage partag\u00E9."
+  "kiosk.settings.shared_empty": "Aucun lien partag\u00E9 pour l\u2019instant. Utilisez \u00AB Cr\u00E9er un lien \u00BB pour en cr\u00E9er un pour un \u00E9cran mural ou un affichage partag\u00E9.",
+  "kiosk.pause": "Pause",
+  "kiosk.resume": "Reprendre"
 }
