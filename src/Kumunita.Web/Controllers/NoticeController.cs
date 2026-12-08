@@ -149,6 +149,7 @@ public sealed class NoticeController : Controller
         End: ev.End,
         Location: ev.Location,
         BackHref: $"/events/{ev.Id}",
+        QrTargetUrl: $"/events/{ev.Id}",
         SurfaceLabelKey: "events.title");
 
     private async Task<IActionResult> NoticeAsync(Announcement a) => await NoticeCoreAsync(
@@ -160,12 +161,13 @@ public sealed class NoticeController : Controller
         End: null,
         Location: null,
         BackHref: $"/announcements/{a.Id}",
+        QrTargetUrl: $"/announcements/{a.Id}",
         SurfaceLabelKey: "announcements.title");
 
     private async Task<IActionResult> NoticeCoreAsync(
         string Title, string Body, string BodyLang, string AuthorId,
         DateTimeOffset Start, DateTimeOffset? End, string? Location,
-        string BackHref, string SurfaceLabelKey)
+        string BackHref, string QrTargetUrl, string SurfaceLabelKey)
     {
         // The author's display name — a *read* lookup (never an access
         // decision; the predicate above is the whole decision). Falls back to
@@ -196,9 +198,55 @@ public sealed class NoticeController : Controller
             WhenText = End is null ? Wall(Start) : Wall(Start) + " – " + Wall(End.Value),
             WhereText = Location,
             BackHref = BackHref,
+            QrDataUri = BuildQrDataUri(QrTargetUrl),
             SurfaceLabelKey = SurfaceLabelKey,
         };
 
         return View(model);
+    }
+
+    /// <summary>
+    /// Encode the item's detail-route URL as a QR <c>data:image/png</c> URI
+    /// (IMPROVE-SOCIETY I23 — the notice page's scan-to-live-page code).
+    /// **Encoder choice, resolving the card's open question:** the repo's
+    /// MIT QRCoder dependency (already referenced since the MFA pairing QR —
+    /// ADR 0174), NOT a hand-rolled BCL encoder. The card leaned BCL-only
+    /// (the <c>IcsWriter</c> precedent), but a QR byte-mode encoder is a
+    /// materially larger correctness surface than an iCal emitter, and the
+    /// dependency already exists — a second encoder would duplicate a solved
+    /// problem, not avoid one. The QRCoder 1.8.1 trap is respected: the 2-arg
+    /// <c>CreateQrCode(string, ECCLevel)</c> overload auto-selects the smallest
+    /// fitting version (the 6-arg form's last parameter FORCES a version —
+    /// ADR 0174 D1 errata). ECC level M is the standard default and the right
+    /// balance for a phone camera on paper. A failed encode degrades to no
+    /// image — the detail-route href is already on the page, so a scan is a
+    /// convenience, never the only path.
+    /// <para>
+    /// **URL shape: absolute** (<c>{scheme}://{host}{path}</c> from the current
+    /// request). A relative URL encoded into the QR would depend on the scanner
+    /// app's own "current host" — which for a paper sheet posted on a
+    /// noticeboard is unknowable; the live page must be reachable from any
+    /// phone, so the code carries the origin. The QR is a display convenience
+    /// on an already-gated page: this route's predicate already decided
+    /// visibility, and a restricted item is a plain 404 before any QR renders —
+    /// the QR adds no access surface.
+    /// </para>
+    /// </summary>
+    private string? BuildQrDataUri(string pathAndQuery)
+    {
+        try
+        {
+            var request = HttpContext.Request;
+            var absolute = $"{request.Scheme}://{request.Host}{pathAndQuery}";
+            var qr = new QRCoder.QRCodeGenerator().CreateQrCode(
+                absolute,
+                QRCoder.QRCodeGenerator.ECCLevel.M);
+            var png = new QRCoder.PngByteQRCode(qr).GetGraphic(5);
+            return "data:image/png;base64," + Convert.ToBase64String(png);
+        }
+        catch (Exception)
+        {
+            return null; // degrade to the on-page detail link (always present)
+        }
     }
 }

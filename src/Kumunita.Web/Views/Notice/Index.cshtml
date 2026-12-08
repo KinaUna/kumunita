@@ -1,6 +1,8 @@
 @model Kumunita.Web.Models.NoticePageViewModel
 @using Kumunita.Core.Localization
 @using Kumunita.Web.Security
+@inject Kumunita.Core.Localization.ITranslationProvider Translation
+@inject Kumunita.Core.Localization.ILocalizationService Localization
 @{
     // IMPROVE-SOCIETY I22 (E5 / D5) — the one shared printable notice page
     // (events + announcements). The layout's @media print block (I21,
@@ -10,10 +12,22 @@
     // the kw-dt client path is intentionally not used here).
     ViewData["Title"] = string.IsNullOrWhiteSpace(Model.Title) ? "Notice" : Model.Title;
     var bodyLang = string.IsNullOrWhiteSpace(Model.BodyLang) ? null : Model.BodyLang;
+    // I23 — the scan-to-live-page code's alt text. The kw-l TagHelper can't
+    // wrap an attribute value, so the string is resolved through the
+    // ITranslationProvider seam (the Mfa.cshtml idiom: inject + resolve the
+    // effective language, then GetAsync with the en floor).
+    var _aL = await EffectiveLanguageCode.ResolveAsync(ViewContext.HttpContext?.Request, Localization, Translation);
+    var _noticeQrAlt = Translation is null ? "QR code to this item's page" : await Translation.GetAsync("notice.qr_alt", _aL);
 }
 <div class="kmb-notice-page">
     <h1>@Model.Title</h1>
     <p class="kmb-notice-when"><strong>@Model.WhenText</strong>@(string.IsNullOrWhiteSpace(Model.WhereText) ? null : " · " + Model.WhereText)</p>
     <div class="kmb-notice-body rc-body" lang="@bodyLang" dir="@(bodyLang ?? string.Empty)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Body))</div>
     <p class="kmb-notice-byline text-muted small">@Model.AuthorDisplayName</p>
+    @if (!string.IsNullOrEmpty(Model.QrDataUri))
+    {
+        <p class="kmb-notice-qr">
+            <img src="@Model.QrDataUri" alt="@_noticeQrAlt" width="220" height="220" />
+        </p>
+    }
 </div>

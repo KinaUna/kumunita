@@ -25,6 +25,13 @@
       <PackageReference Include="Npgsql" Version="10.0.3" />
       <PackageReference Include="Testcontainers" Version="4.16.0" />
       <PackageReference Include="Testcontainers.PostgreSql" Version="4.16.0" />
+      <!-- IMPROVE-SOCIETY I23 — test-only QR decoder: the notice-route tests
+           round-trip the controller's QRCoder PNG back to its payload URL
+           (the "Done when" proof). Test-only on purpose: the production seam
+           stays on the repo's existing MIT QRCoder dependency. The PNG itself
+           is decoded in-test (zlib inflate + un-filter); ZXing.Net decodes the
+           QR symbol over the raw RGB bytes. -->
+      <PackageReference Include="ZXing.Net" Version="0.16.11" />
     </ItemGroup>
 
   <!-- DX09 (ADR 0307 §D2): one shared container per assembly. Link Core.Tests'

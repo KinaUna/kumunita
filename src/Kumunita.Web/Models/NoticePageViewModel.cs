@@ -39,4 +39,15 @@ public sealed class NoticePageViewModel
 
     /// <summary>The surface's label key (events.title / announcements.title) — the page's kind marker.</summary>
     public string SurfaceLabelKey { get; init; } = "events.title";
+
+    /// <summary>
+    /// The QR code for the item's **detail** route (<c>/events/{id}</c> /
+    /// <c>/announcements/{id}</c>) — a <c>data:image/png</c> URI (IMPROVE-SOCIETY
+    /// I23). A display convenience on an already-gated page: the notice route's
+    /// CommunityVisibility predicate decided visibility before anything renders;
+    /// a restricted item is a plain 404 and never reaches this property. Null
+    /// (or an empty encode) degrades to no image — the detail-route href is
+    /// already on the page, so a scan is a convenience, never the only path.
+    /// </summary>
+    public string? QrDataUri { get; init; }
 }
