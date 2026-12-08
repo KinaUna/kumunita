@@ -441,7 +441,12 @@ public sealed record EventRow(
     bool IsDeleted,
     DateTimeOffset StartUtc = default,
     DateTimeOffset EndUtc = default,
-    string? Color = null);
+    string? Color = null,
+    // IMPROVE-SOCIETY I07 — the event's authored-in language code (ADR 0018,
+    // the `Event.LanguageCode` shape); the Event/Calendar view wraps the
+    // per-event body templates in `lang`/`dir` from it (fail-safe: blank ⇒
+    // no attributes). Additive display field, default "" — never a gate.
+    string LanguageCode = "");
 
 /// <summary>
 /// The <b>feed</b> view model (the <c>GET /events</c> read surface —

@@ -240,7 +240,11 @@ public partial class BoardsController : ProjectsBaseController
                     // unscoped / unresolvable → the view omits that line).
                     Body: card.Body,
                     CommunityDisplayName: card.ComponentId is not null
-                        && componentNames.TryGetValue(card.ComponentId, out var cn) ? cn : null);
+                        && componentNames.TryGetValue(card.ComponentId, out var cn) ? cn : null,
+                    // IMPROVE-SOCIETY I07 — the to-do's authored-in language
+                    // (ADR 0018) rides to the _BoardCard partial, which wraps
+                    // the card body in lang=/dir= (fail-safe: blank ⇒ none).
+                    LanguageCode: card.LanguageCode);
             }).ToList();
 
             laneRows.Add(new LaneDetailRow(

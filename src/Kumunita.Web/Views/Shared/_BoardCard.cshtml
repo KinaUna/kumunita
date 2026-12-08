@@ -23,6 +23,12 @@
     static string StatusLabelKey(string? s) => BoardCardStatuses.StatusLabelKey(s);
     string ariaClose = "Close";
     if (Translation is not null) ariaClose = await Translation.GetAsync("a11y.close", _kwL);
+    // IMPROVE-SOCIETY I07 (E2) — the authored-in language of the to-do body
+    // (ADR 0018), carried on the TodoCardRow. Fail-safe: a blank/whitespace
+    // code renders no lang=/dir= attributes (the exact pre-I07 render);
+    // direction from TextDirection.For (I02 — never re-derived).
+    // Server-rendered markup only (the SecGate rule).
+    string? cardBodyLang = string.IsNullOrWhiteSpace(card.LanguageCode) ? null : card.LanguageCode;
 }
 
                             @* The card carries the ids the drag-drop handler
@@ -153,7 +159,11 @@
                                         <div class="collapse mt-2" id="@($"details-{card.TodoId}")">
                                             @if (!string.IsNullOrWhiteSpace(card.Body))
                                             {
-                                                <div class="rc-body text-body-secondary small">
+                                                @* IMPROVE-SOCIETY I07 (E2) — the body wrapper carries the
+                                                   to-do's authored-in language: lang=/dir= when the stored
+                                                   code is present, none when blank (fail-safe, the I06
+                                                   idiom — direction from TextDirection.For, I02). *@
+                                                <div class="rc-body text-body-secondary small" lang="@cardBodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(cardBodyLang)">
                                                     @Html.Raw(MarkdownRenderer.RenderHtml(card.Body))
                                                 </div>
                                             }

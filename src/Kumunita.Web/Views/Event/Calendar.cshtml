@@ -387,8 +387,14 @@
         <div class="events-detail-body-pool" hidden>
             @foreach (var row in Model.Events)
             {
+                @* IMPROVE-SOCIETY I07 (E2) — each template's body wrapper carries the
+                   event's authored-in language (ADR 0018, the EventRow's
+                   LanguageCode): lang=/dir= when the stored code is present,
+                   none when blank (fail-safe; direction from TextDirection.For,
+                   I02 — never re-derived). Server-rendered markup only. *@
+                string? calBodyLang = string.IsNullOrWhiteSpace(row.LanguageCode) ? null : row.LanguageCode;
                 <template data-event-id="@row.Id">
-                    <div class="rc-body">@Html.Raw(MarkdownRenderer.RenderHtml(row.Body))</div>
+                    <div class="rc-body" lang="@calBodyLang" dir="@TextDirection.For(calBodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(row.Body))</div>
                 </template>
             }
         </div>

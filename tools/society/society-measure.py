@@ -57,7 +57,15 @@ UGC_VIEWS = (
     "Event/Calendar.cshtml",
     "Shared/_MentionRenderer.cshtml",
 )
-SURVIVORS: tuple[str, ...] = ()  # empty at S00; I07 may add justified names
+SURVIVORS: tuple[str, ...] = (
+    # I07 — justified survivors: surfaces with no stored authored-in language,
+    # so they render no lang=/dir= by design (the card's "no stored language
+    # passes none" clause). Each MUST carry its one-line justification here.
+    # Personal notes store no LanguageCode (PersonalNote is deliberately a
+    # D1/D2/D4 private surface — the service doc pins "no LanguageCode"); a
+    # note is the resident's own raw writing, not a language-tagged doc.
+    "Notes/Index.cshtml",  # no stored language: PersonalNote carries none by design (D1/D2/D4)
+)  # S00 was empty; I07 added the justified survivors
 
 
 def files_under(path: Path, pattern: str) -> list[Path]:

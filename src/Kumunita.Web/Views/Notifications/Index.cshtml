@@ -199,7 +199,14 @@
                                    render mode, XSS-safe by construction). *@
                                 @if (!string.IsNullOrWhiteSpace(todo.Body))
                                 {
-                                    <div class="markdown mt-2">@Html.Raw(MarkdownRenderer.RenderHtml(todo.Body))</div>
+                                    @* IMPROVE-SOCIETY I07 (E2) — the body wrapper carries the to-do's
+                                       authored-in language (ADR 0018, the TodoItem's
+                                       LanguageCode): lang=/dir= when the stored code is
+                                       present, none when blank (fail-safe; direction from
+                                       TextDirection.For, I02 — never re-derived).
+                                       Server-rendered markup only (the SecGate rule). *@
+                                    string? notifTodoLang = string.IsNullOrWhiteSpace(todo.LanguageCode) ? null : todo.LanguageCode;
+                                    <div class="markdown mt-2" lang="@notifTodoLang" dir="@Kumunita.Core.Localization.TextDirection.For(notifTodoLang)">@Html.Raw(MarkdownRenderer.RenderHtml(todo.Body))</div>
                                 }
 
                                 @* The boards this to-do sits on, **only** the

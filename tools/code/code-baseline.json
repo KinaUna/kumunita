@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generated": "2026-11-03T00:00:00Z",
-  "generated_from": "code-hygiene U13 (2026-11-09) - re-baseline after improve-sec drift",
+  "generated_from": "code-hygiene U13 (2026-11-09) - re-baseline after improve-sec drift | I07 (IMPROVE-SOCIETY): 5 raises (EventController.cs 1249->1251, _BoardCard.cshtml 634->644, BoardsController.BoardDetail 190->191, EventController.Calendar 177->178, EventController.Index 117->118) - the authored-language lang=/dir= wrappers + additive view-model fields",
   "ceilings": {
     "cs_file": 600,
     "method_lines": 80,
@@ -33,7 +33,7 @@
     },
     {
       "id": "src/Kumunita.Web/Controllers/EventController.cs",
-      "max": 1249,
+      "max": 1251,
       "adr": "0290"
     },
     {
@@ -283,8 +283,9 @@
     },
     {
       "id": "src/Kumunita.Web/Controllers/BoardsController.cs::Kumunita.Web.Controllers.BoardsController.BoardDetail(string,string?)",
-      "max": 190,
-      "cc_max": 30
+      "max": 191,
+      "cc_max": 30,
+      "adr": "0308"
     },
     {
       "id": "src/Kumunita.Web/Controllers/DirectoryController.cs::Kumunita.Web.Controllers.DirectoryController.Index(string?,bool,string?,string?)",
@@ -303,8 +304,9 @@
     },
     {
       "id": "src/Kumunita.Web/Controllers/EventController.cs::Kumunita.Web.Controllers.EventController.Calendar(string?,string?,string?)",
-      "max": 177,
-      "cc_max": 36
+      "max": 178,
+      "cc_max": 36,
+      "adr": "0308"
     },
     {
       "id": "src/Kumunita.Web/Controllers/EventController.cs::Kumunita.Web.Controllers.EventController.CreatePost(EventEditorModel)",
@@ -323,8 +325,9 @@
     },
     {
       "id": "src/Kumunita.Web/Controllers/EventController.cs::Kumunita.Web.Controllers.EventController.Index(string?,int,bool,string?,string?)",
-      "max": 117,
-      "cc_max": 32
+      "max": 118,
+      "cc_max": 32,
+      "adr": "0308"
     },
     {
       "id": "src/Kumunita.Web/Controllers/GroupMessagesController.cs::Kumunita.Web.Controllers.GroupMessagesController.Thread(string,int?)",
@@ -550,7 +553,8 @@
     },
     {
       "id": "src/Kumunita.Web/Views/Shared/_BoardCard.cshtml",
-      "max": 634
+      "max": 644,
+      "adr": "0308"
     }
   ],
   "ts": [],

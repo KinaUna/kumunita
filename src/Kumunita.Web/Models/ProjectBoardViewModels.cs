@@ -159,7 +159,12 @@ public sealed record TodoCardRow(
     // only — never a gate (the card's visibility already ran the two-level
     // read decision, C-M5·3).
     string? Body = null,
-    string? CommunityDisplayName = null);
+    string? CommunityDisplayName = null,
+    // IMPROVE-SOCIETY I07 — the to-do's authored-in language code (ADR 0018,
+    // the `TodoItem.LanguageCode` shape); the _BoardCard partial wraps the
+    // card body in `lang`/`dir` from it (fail-safe: blank ⇒ no attributes).
+    // Additive display field, default "" — never a gate.
+    string LanguageCode = "");
 
 /// <summary>
 /// The <b>board detail</b> view model (the <c>GET /projects/boards/{id}</c>

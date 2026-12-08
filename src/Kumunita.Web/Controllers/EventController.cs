@@ -414,7 +414,11 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
                 ComponentDisplayName: e.ComponentId is not null && componentById.TryGetValue(e.ComponentId, out var cn) ? cn : null,
                 IsDraft: e.IsDraft,
                 IsDeleted: e.IsDeleted,
-                Color: e.Color);
+                Color: e.Color,
+                // IMPROVE-SOCIETY I07 — the event's authored-in language
+                // (ADR 0018) rides to the view (fail-safe: blank ⇒ no
+                // lang=/dir= attributes).
+                LanguageCode: e.LanguageCode);
 
         var rows = events.Select(e => ProjectRow(e, authorName, componentById)).ToList();
         var myRows = myEvents.Select(e => ProjectRow(e, authorName, componentById)).ToList();
@@ -701,7 +705,11 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
                 IsDeleted: e.IsDeleted,
                 StartUtc: e.Start,
                 EndUtc: e.End,
-                Color: e.Color))
+                Color: e.Color,
+                // IMPROVE-SOCIETY I07 — the event's authored-in language
+                // (ADR 0018) rides to the calendar view, which wraps the
+                // body templates in lang=/dir= (fail-safe: blank ⇒ none).
+                LanguageCode: e.LanguageCode))
             .ToList();
 
         // Nav anchors (C-DWM·6 — plain pre-rendered GET links): the anchor

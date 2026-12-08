@@ -65,8 +65,14 @@
 
                     @if (!string.IsNullOrWhiteSpace(Model.Item.Description))
                     {
+                        @* IMPROVE-SOCIETY I07 (E2) — the description wrapper carries the
+                           item's authored-in language (ADR 0018, the doc's
+                           LanguageCode): lang=/dir= when the stored code is
+                           present, none when blank (fail-safe; direction from
+                           TextDirection.For, I02 — never re-derived). *@
+                        string? invDescLang = string.IsNullOrWhiteSpace(Model.Item.LanguageCode) ? null : Model.Item.LanguageCode;
                         <dt class="col-sm-3"><kw-l key="inv.create.description">Description</kw-l></dt>
-                        <dd class="col-sm-9 markdown">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Item.Description))</dd>
+                        <dd class="col-sm-9 markdown" lang="@invDescLang" dir="@Kumunita.Core.Localization.TextDirection.For(invDescLang)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Item.Description))</dd>
                     }
 
                     <dt class="col-sm-3"><kw-l key="inv.create.name">Name</kw-l> — creator</dt>
