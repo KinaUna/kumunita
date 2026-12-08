@@ -191,6 +191,8 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
         // calendar route itself filters events by the viewer's access.
         if (entry.Type == KioskItemType.Calendar)
             return await ResolveCalendarAsync(entry).ConfigureAwait(false);
+        // (kioskLink is the mode signal for the community-visible filter —
+        // see CommunityVisibility; the filter applies only when it is true.)
 
         var id = entry.ItemId;
         if (string.IsNullOrWhiteSpace(id))
@@ -241,57 +243,32 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
     }
 
     // ── ADR 0302 D4 — the kiosk-link community-visible filter (R17) ──
+    //
+    // The inline community-visible test is extracted into the pure
+    // <see cref="CommunityVisibility"/> predicate (Core/Kiosk): the audience
+    // matrix, the private-group clause, the draft clause and the
+    // community-targeted-announcement clause now live there, so the print
+    // lanes (the notice pages and the weekly sheet) share ONE definition of
+    // "community-visible" with the wall. The catalog below delegates to it;
+    // the kiosk tests stay green unchanged (the pure-refactor proof).
 
     /// <summary>
     /// The ADR 0302 D4 (R17) community-visible predicate over a resource's
-    /// <see cref="Kumunita.Core.Authorization.Audience"/> — the shared guard
-    /// <see cref="ResolveAsync"/> applies in kiosk-link mode. Public so the
-    /// <c>KioskLinkCommunityFilterTests</c> can pin the pure decision
-    /// directly (a null / Community / AllResidents audience is
-    /// community-visible; a grant-restricted one is not).
-    /// <para>
-    /// The invariant (ADR 0036 / 0102 / 0041, the frozen <c>Decide()</c>
-    /// branches 4 / 4.5 / 5): <c>null</c> (public, world-readable) ⇒
-    /// community-visible; the <c>Community</c> flag (the "all communities" /
-    /// "all residents of the named community" shape — ADR 0036 / 0102) ⇒
-    /// community-visible; the <c>AllResidents</c> flag (the "every signed-in
-    /// resident" shape — ADR 0041) ⇒ community-visible. Any other audience
-    /// (a user / group grant list with no community flag — the
-    /// grant-restricted shape) ⇒ denied for the link viewer (the owner's
-    /// grants are not the community's). The group-lane items do not carry an
-    /// <c>Audience</c> at all (their visibility is the group's membership +
-    /// <c>IsPrivate</c> — the separate group guard in
-    /// <see cref="ResolveAsync"/>); this check applies only to the
-    /// <c>Audience</c>-bearing types.
-    /// </para>
+    /// <see cref="Kumunita.Core.Authorization.Audience"/> — a thin wrapper
+    /// over <see cref="CommunityVisibility.AudienceIsCommunity"/> kept for
+    /// the <c>KioskLinkCommunityFilterTests</c> call sites (the pure
+    /// predicate's own pins live in
+    /// <c>tests/Kumunita.Core.Tests/Kiosk/CommunityVisibilityTests.cs</c>).
+    /// Behaviour-identical — the same clauses, the same order.
     /// </summary>
-    // TODO ❓ (for R19's SEC review) — the <c>Community</c> flag is
-    // evaluated here without the resource's own component scope. ADR 0036 /
-    // 0102 refine the flag into a community-scoped shape: when the resource
-    // names a specific community (a non-empty <c>ComponentId</c> on the Post
-    // / Event / Project / Board / Todo), only that community's members see it
-    // (a different community's members, and the link viewer, are denied). The
-    // <c>Audience</c> type does not carry the component (it is on the
-    // resource — <c>Post.ComponentId</c> / <c>Event.ComponentId</c> / etc.),
-    // so this guard cannot distinguish "all communities" from "this specific
-    // community" from the audience alone. R17 treats <c>Community=true</c>
-    // as community-visible across all component scopes — the SEC review may
-    // tighten this to "the resource's own community" (requiring a per-type
-    // guard that reads the resource's <c>ComponentId</c> and checks
-    // community membership). Recorded here as held, not decided.
     public static bool KioskLinkAudienceIsCommunity(Kumunita.Core.Authorization.Audience? aud)
-    {
-        if (aud is null) return true;            // public — the frozen Decide() branch 5
-        if (aud.Community) return true;          // the ADR 0036 / 0102 community-visible flag
-        if (aud.AllResidents) return true;       // the ADR 0041 all-residents flag
-        return false;                            // grant-restricted — denied for the link viewer
-    }
+        => CommunityVisibility.AudienceIsCommunity(aud);
 
     private async Task<bool> KioskLinkGroupIsNonPrivateAsync(string groupId)
     {
         // ADR 0010 — a private group's items are not community-visible.
         var group = await groupService.GetGroupAsync(groupId).ConfigureAwait(false);
-        return group is not null && !group.IsPrivate;
+        return CommunityVisibility.GroupIsNonPrivate(group?.IsPrivate);
     }
 
     private async Task<KioskResolvedItem> ResolveCalendarAsync(KioskEntry entry)
@@ -328,7 +305,7 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
         if (boards is null) return KioskResolvedItem.Hidden;
         var board = await boards.GetBoardAsync(id, actorId, ct).ConfigureAwait(false);
         if (board.Board is null || board.Board.IsDeleted) return KioskResolvedItem.Hidden;
-        if (kioskLink && !KioskLinkAudienceIsCommunity(board.Board.Audience))
+        if (kioskLink && !CommunityVisibility.AudienceIsCommunity(board.Board.Audience))
             return KioskResolvedItem.Hidden;
         var list = entry.BoardView == KioskBoardView.List;
         var boardId = board.Board.Id;
@@ -343,7 +320,7 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
         var detail = await todos.GetTodoAsync(id, actorId, ct).ConfigureAwait(false);
         var t = detail.Todo;
         if (t.IsDeleted) return KioskResolvedItem.Hidden;
-        if (kioskLink && !KioskLinkAudienceIsCommunity(t.Audience))
+        if (kioskLink && !CommunityVisibility.AudienceIsCommunity(t.Audience))
             return KioskResolvedItem.Hidden;
         var v = new StringBuilder("T");
         Append(v, t.Title, t.Status, t.Body, Stamp(t.Modified), Stamp(t.DueAt), t.AssigneeId);
@@ -361,7 +338,7 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
         if (projects is null) return KioskResolvedItem.Hidden;
         var p = await projects.GetProjectAsync(id, actorId, ct).ConfigureAwait(false);
         if (p.IsDeleted) return KioskResolvedItem.Hidden;
-        if (kioskLink && !KioskLinkAudienceIsCommunity(p.Audience))
+        if (kioskLink && !CommunityVisibility.AudienceIsCommunity(p.Audience))
             return KioskResolvedItem.Hidden;
         var v = new StringBuilder("P");
         Append(v, p.Title, p.Status, p.Description, Stamp(p.Modified));
@@ -393,12 +370,13 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
             // the read seam's own draft gate, but a wall screen must not show
             // an unpublished draft — the ADR 0037 author-only pin extended to
             // the kiosk-link surface).
-            if (e.IsDraft) return KioskResolvedItem.Hidden;
+            if (!CommunityVisibility.IsDraftVisibleToLinkViewer(e.IsDraft))
+                return KioskResolvedItem.Hidden;
             // A community event's audience must be community-visible.
             // A group event's IsPrivate flag is checked by the caller
             // (ResolveAsync's KioskLinkGroupIsNonPrivateAsync guard).
             if (string.IsNullOrWhiteSpace(e.GroupId) &&
-                !KioskLinkAudienceIsCommunity(e.Audience))
+                !CommunityVisibility.AudienceIsCommunity(e.Audience))
                 return KioskResolvedItem.Hidden;
         }
 
@@ -432,7 +410,8 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
         // viewer (a wall screen must not show an unpublished draft).
         if (page.IsDraft)
         {
-            if (kioskLink) return KioskResolvedItem.Hidden;
+            if (kioskLink && !CommunityVisibility.IsDraftVisibleToLinkViewer(page.IsDraft))
+                return KioskResolvedItem.Hidden;
             if (!string.Equals(page.AuthorId, actorId, StringComparison.Ordinal))
                 return KioskResolvedItem.Hidden;
         }
@@ -441,7 +420,7 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
         if (!decision.Allowed)
             return KioskResolvedItem.Hidden;
 
-        if (kioskLink && !KioskLinkAudienceIsCommunity(page.Audience))
+        if (kioskLink && !CommunityVisibility.AudienceIsCommunity(page.Audience))
             return KioskResolvedItem.Hidden;
 
         var v = new StringBuilder("G");
@@ -461,7 +440,8 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
         // community is not the community's). A draft is owner-only —
         // denied for the link viewer (a wall screen must not show an
         // unpublished draft).
-        if (kioskLink && (a.IsDraft || a.CommunityId is not null))
+        if (kioskLink && (!CommunityVisibility.IsDraftVisibleToLinkViewer(a.IsDraft)
+                          || !CommunityVisibility.AnnouncementIsCommunityWide(a.CommunityId)))
             return KioskResolvedItem.Hidden;
 
         var v = new StringBuilder("A");
@@ -487,11 +467,12 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
             // A draft post is the author's only (the ADR 0037 author-only
             // pin) — denied for the link viewer (a wall screen must not show
             // an unpublished draft).
-            if (post.IsDraft) return KioskResolvedItem.Hidden;
+            if (!CommunityVisibility.IsDraftVisibleToLinkViewer(post.IsDraft))
+                return KioskResolvedItem.Hidden;
             // The audience must be community-visible (null = public,
             // Community / AllResidents flag). A grant-restricted audience is
             // denied for the link viewer.
-            if (!KioskLinkAudienceIsCommunity(post.Audience)) return KioskResolvedItem.Hidden;
+            if (!CommunityVisibility.AudienceIsCommunity(post.Audience)) return KioskResolvedItem.Hidden;
         }
         return new KioskResolvedItem(true, PostTitle(post),
             $"/posts/{Uri.EscapeDataString(post.Id)}", PostVersion(post, detail.Replies, entry.ShowComments));
@@ -510,7 +491,8 @@ public sealed class KioskItemCatalog : IKioskItemCatalog
             // author-only pin) — denied for the link viewer (a wall screen
             // must not show an unpublished draft). The group's IsPrivate
             // flag is the caller's guard (ResolveAsync's KioskLinkGroupIsNonPrivateAsync).
-            if (post.IsDraft) return KioskResolvedItem.Hidden;
+            if (!CommunityVisibility.IsDraftVisibleToLinkViewer(post.IsDraft))
+                return KioskResolvedItem.Hidden;
         }
         return new KioskResolvedItem(true, PostTitle(post),
             $"/groups/{Uri.EscapeDataString(entry.GroupId)}/posts/{Uri.EscapeDataString(post.Id)}",
