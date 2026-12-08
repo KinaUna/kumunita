@@ -11,6 +11,7 @@ related:
   - src/Kumunita.Core/Kiosk/CommunityVisibility.cs
 lane: improve-society
 updated: 2026-12-08
+landed: d34006c5
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
