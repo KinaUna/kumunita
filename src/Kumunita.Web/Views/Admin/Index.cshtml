@@ -184,6 +184,18 @@
             </div>
         </a>
     </div>
+    @* IMPROVE-SOCIETY I25 (E5 / D5) — the weekly printable sheet
+       (GET /print/week, I24): the operator's way to reach neighbors with no
+       device. The hub is itself GlobalAdmin-gated, so the card renders
+       unconditionally like the other core sections above it. *@
+    <div class="col-md-6 col-lg-4">
+        <a class="card text-decoration-none" href="/print/week">
+            <div class="card-body">
+                <div class="fw-semibold"><kw-l key="notice.print_week_admin_link">Weekly printable sheet</kw-l></div>
+                <small class="text-muted">The coming week's events and announcements, one printable A4 sheet — for the noticeboard.</small>
+            </div>
+        </a>
+    </div>
     @* ESC (ADR 0159) — the issue-escalation configuration surface:
        the operator endpoint + the token-gated inbound escalation.
        Sits on the /admin/escalation controller (GlobalAdmin-gated, the

@@ -9,3 +9,5 @@ Der **Kalender** ist die Ereignisliste nach Datum geordnet, damit du auf einen B
 **So trittst du einem bei.** Öffne ein Ereignis aus dem Kalender und wähle **Anmelden**, genau wie in der Ereignisliste — siehe [Ereignisse](/pages/system/help/events).
 
 Der Kalender und die Liste zeigen dieselben Ereignisse. Was du in der einen sehen kannst, kannst du auch in der anderen sehen; was dir verdeckt ist, ist beides verdeckt.
+
+**So druckst du die Woche aus.** Wähle im Kalenderkopf "Wochenblatt zum Drucken". Es öffnet ein druckbares Blatt mit den Ereignissen und Ankündigungen der kommenden Woche — praktisch für die Pinnwand, für Nachbarn ohne Gerät.

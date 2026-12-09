@@ -1,5 +1,7 @@
 {
   "notice.qr_alt": "QR-Code mit Link zur Seite dieses Eintrags",
   "notice.print_week_heading": "Diese Woche",
-  "notice.print_week_empty": "In dieser Woche ist nichts geplant."
+  "notice.print_week_empty": "In dieser Woche ist nichts geplant.",
+  "notice.print_week_link": "Wochenblatt zum Drucken",
+  "notice.print_week_admin_link": "Wochenblatt zum Drucken"
 }

@@ -9,3 +9,5 @@ Le **Calendrier** est la liste des événements rangée par date, pour que tu vo
 **Pour en rejoindre un.** Ouvre un événement depuis le calendrier et choisis **Inscris-toi**, exactement comme dans la liste des événements — voir [Événements](/pages/system/help/events).
 
 Le calendrier et la liste sont les mêmes événements. Si tu peux voir un événement dans l'un, tu peux le voir dans l'autre ; si il te est masqué, il l'est dans les deux.
+
+**Pour imprimer la semaine.** Choisis « Feuille hebdomadaire à imprimer » dans l'en-tête du calendrier. Cela ouvre une feuille imprimable avec les événements et les annonces de la semaine à venir — utile pour le panneau d'affichage, pour les voisins sans appareil.

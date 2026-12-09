@@ -1,5 +1,7 @@
 {
   "notice.qr_alt": "QR code linking to this item's page",
   "notice.print_week_heading": "This week",
-  "notice.print_week_empty": "Nothing scheduled this week."
+  "notice.print_week_empty": "Nothing scheduled this week.",
+  "notice.print_week_link": "Weekly printable sheet",
+  "notice.print_week_admin_link": "Weekly printable sheet"
 }

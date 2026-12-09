@@ -1,5 +1,7 @@
 {
   "notice.qr_alt": "QR code vers un lien vers la page de cet \u00E9l\u00E9ment",
   "notice.print_week_heading": "Cette semaine",
-  "notice.print_week_empty": "Rien de pr\u00E9vu cette semaine."
+  "notice.print_week_empty": "Rien de prévu cette semaine.",
+  "notice.print_week_link": "Feuille hebdomadaire à imprimer",
+  "notice.print_week_admin_link": "Feuille hebdomadaire à imprimer"
 }
