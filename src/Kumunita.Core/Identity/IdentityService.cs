@@ -225,6 +225,92 @@ public partial class IdentityService(
     public async Task<ThinPrincipal> RegisterChildAccountAsync(string displayName, string email)
         => await RegisterCoreAsync(displayName, email, password: null, requiresPassword: true);
 
+    /// <inheritdoc />
+    public async Task<ThinPrincipal> RegisterManagedAccountAsync(string displayName, string createdById)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+
+        // IMPROVE-SOCIETY managed-account lane (ADR 0308 D1) — the managed-account
+        // formation seam. A managed account is an Identity user with NO password
+        // (cannot sign in — the explicit guard in the sign-in lane refuses an
+        // IsManaged account), NEVER mailed (no verify email, no outbox row, no
+        // GlobalAdmin notify), and carries Profile.IsManaged = true. Unlike the child
+        // lane (ADR 0146) there is no verification token: no sign-in ⇒ no verify (the
+        // managed person never sets a password; the upgrade-in-place lane, ADR 0308 D8,
+        // attaches an email later). Deliberately NOT routed through RegisterCoreAsync:
+        // that shared body stages a verify token + an OutboxEmail + an account-signup
+        // notification, all of which the managed lane must NOT run (the "never mailed"
+        // contract, ADR 0308 D1). This is the third creation caller — but not the
+        // verify lane.
+        var now = DateTimeOffset.UtcNow;
+
+        // 1. The account — EF / identity schema (the primary domain op). No password is
+        //    ever set (the managed person cannot sign in, so they hold no credential —
+        //    the ADR 0308 D1 shape; the sign-in lane's IsManaged guard is the refusal,
+        //    not a password check).
+        var managedId = Guid.NewGuid().ToString("N");
+        var user = new User
+        {
+            Id = managedId,
+            // TODO ❓ (the managed-account lane; for the SEC review): Identity's
+            // RequireUniqueEmail (Program.cs:597) needs an email; the plan left two
+            // options open — a synthetic managed+{id}@kumunita.invalid or relaxing the
+            // validator for managed users. Chosen: the synthetic address (per the
+            // don't-pause rule).
+            // Rationale: the `.invalid` TLD (RFC 2606 / RFC 6761 reserved) can never
+            // resolve, so the address is unreachable by construction, and the managed
+            // lane stages no mail by construction (the "never mailed" contract) — the
+            // validator is satisfied without a second identity model and without
+            // weakening RequireUniqueEmail for real accounts. Recorded here, NOT in a
+            // doc, per the plan's instruction.
+            Email = SyntheticManagedEmail(managedId),
+            UserName = SyntheticManagedEmail(managedId)
+        };
+        var createResult = await userManager.CreateAsync(user);
+        if (!createResult.Succeeded)
+            throw new InvalidOperationException(
+                "Failed to create the managed account: " +
+                string.Join("; ", createResult.Errors.Select(e => e.Description)));
+
+        // 2. The mt-side row — the Profile (IsManaged = true), one audit row (via: Admin —
+        //    the creation lane's authority; the approval lane passes the approving
+        //    GlobalAdmin as createdById, the guardian lane passes the guardian) — in
+        //    ONE session, one commit (the audit-by-default invariant). No token, no
+        //    OutboxEmail, no notification: the managed lane stages nothing (the
+        //    "never mailed" contract, ADR 0308 D1).
+        await using var session = documentStore.OpenSession(new Marten.Services.SessionOptions());
+        session.Store(new Profile
+        {
+            SubjectId = user.Id,
+            DisplayName = displayName,
+            // The synthetic managed+{id}@kumunita.invalid address (see the TODO above) —
+            // satisfies RequireUniqueEmail; never mailed, never resolves (RFC 2606 .invalid).
+            Email = user.Email,
+            Verified = false,
+            IsManaged = true,             // ADR 0308 D1 — the managed-account flag
+            Visibility = new Authorization.Audience()   // self-only (owner branch author)
+        });
+        session.Store(AuditRow(now, createdById, createdById, "managed-account.create", AccountKind, user.Id,
+            Authorization.AccessVia.Admin, Authorization.AccessOutcome.Allow));
+        await session.SaveChangesAsync();
+
+        logger.LogInformation("Created managed account {UserId} (createdBy {CreatedBy}).", user.Id, createdById);
+        return new ThinPrincipal(user.Id, user.ExternalId, IsVerifiedResident: false, ThinPrincipal.NoRoles);
+    }
+
+    /// <summary>
+    /// IMPROVE-SOCIETY managed-account lane (ADR 0308 D1) — the synthetic email a
+    /// managed account carries so Identity's <c>RequireUniqueEmail</c> (Program.cs) is
+    /// satisfied without a real address: <c>managed+{id}@kumunita.invalid</c>. The
+    /// <c>.invalid</c> TLD is
+    /// reserved (RFC 2606 / RFC 6761) and can never resolve, so the address is
+    /// unreachable by construction; the managed lane stages no mail by construction, so
+    /// it is never mailed. <paramref name="userId"/> is the managed account's subject id
+    /// (the <c>"N"</c> guid form) — the local part is stable per account (unique-email
+    /// constraint satisfied per account, deterministic).
+    /// </summary>
+    private static string SyntheticManagedEmail(string userId) => $"managed+{userId}@kumunita.invalid";
+
     /// <summary>
     /// Shared body of <see cref="RegisterAsync"/> (the self-serve lane, the credential
     /// set at signup) and <see cref="RegisterChildAccountAsync"/> (ADR 0146, the GU

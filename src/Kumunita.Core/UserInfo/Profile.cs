@@ -81,6 +81,25 @@ public sealed class Profile
     /// </summary>
     public bool IsGuest { get; set; }
 
+    /// <summary>
+    /// IMPROVE-SOCIETY managed-account lane (ADR 0308 D1) — the managed-account
+    /// flag. <c>true</c> means this account is a **managed account** (ADR 0308
+    /// D1): an Identity user with <b>no password</b>, which <b>cannot sign in</b>
+    /// (an explicit guard in the sign-in lane refuses it), is <b>never mailed</b>
+    /// (no verification email, no outbox row — the managed lane stages nothing),
+    /// and is <b>acted for</b> through a scoped <c>DelegationGrant</c> (the ADR
+    /// 0001 caretaker delegation, finally wired — the helper's grant bounds what
+    /// the account may do). A managed account is a first-class <b>author</b>
+    /// (the ADR 0028 cardinal rule): it posts, RSVPs, messages, borrows, with
+    /// the helper's grant bounding what it may do. It is not a role, not a flag
+    /// that changes a normal account's behavior, and not a second identity model.
+    /// <see cref="Kumunita.Core.Identity.IIdentityService.RegisterManagedAccountAsync"/>
+    /// sets it; the flag is additive (ADR 0004 §B.1), like <see cref="IsGuest"/>:
+    /// a <c>false</c> default means every existing account is unmanaged, no
+    /// migration. Upgrading to a standard account (ADR 0308 D8) clears it.
+    /// </summary>
+    public bool IsManaged { get; set; }
+
     /// <summary>    /// The author-controlled audience (ADR 0003: the author always controls their own
     /// content's audience), kept on the document + editor for the *detailed* non-contact
     /// profile fields (the audience that would gate them once such fields ship). At the

@@ -1385,6 +1385,27 @@ public sealed class AccountController(
             return View(model);
         }
 
+        // IMPROVE-SOCIETY managed-account lane (ADR 0308 D1) — the managed-account
+        // sign-in guard. A managed account (Profile.IsManaged = true) has NO password
+        // and CANNOT sign in: its resident is acted for through a scoped
+        // DelegationGrant (the ADR 0001 caretaker delegation, wired by the helper
+        // core), not by authenticating as themselves. This is the explicit refusal the
+        // ADR 0308 D1 shape requires — "an explicit guard in the sign-in lane" —
+        // enforced BEFORE any credential check
+        // so a managed account cannot even reach the password path (the guard is a test,
+        // not a hope). The error surfaces as the generic login-failed message (the same
+        // non-informative shape the BlockedAccountMiddleware uses — no account
+        // enumeration; a managed account's synthetic @kumunita.invalid address never
+        // resolves, so nothing is revealed by refusing here).
+        {
+            var managedProfile = await userInfo.GetProfileAsync(user.Id ?? string.Empty);
+            if (managedProfile is not null && managedProfile.IsManaged)
+            {
+                ModelState.AddModelError(string.Empty, await this.FlashAsync("validation.login_failed", "Email or password is incorrect."));
+                return View(model);
+            }
+        }
+
         // Leg 1 — password check (the pin §5 leg 1). `isPersistent: false` so a
         // not-yet-MFA'd sign-in does not mint the long-lived cookie (the pin §5
         // leg 1: "the only change from today is `isPersistent: true` →

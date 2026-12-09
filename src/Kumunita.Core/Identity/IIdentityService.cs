@@ -75,6 +75,30 @@ public interface IIdentityService
     Task<ThinPrincipal> RegisterChildAccountAsync(string displayName, string email);
 
     /// <summary>
+    /// IMPROVE-SOCIETY managed-account lane (ADR 0308 D1) — <b>managed-account
+    /// formation</b>: create a **managed account** for a resident who has no (usable)
+    /// email of their own. The account is an Identity user with **no password** (it
+    /// cannot sign in — an explicit guard in the sign-in lane refuses an
+    /// <see cref="UserInfo.Profile.IsManaged"/> account), is <b>never mailed</b> (no
+    /// verification email, no outbox row, no GlobalAdmin notify — the managed lane
+    /// stages nothing), and carries <see cref="UserInfo.Profile.IsManaged"/> =
+    /// <c>true</c> on its <see cref="Profile"/>. The person is an **author** (the ADR
+    /// 0028 cardinal rule) acted for through a scoped <c>DelegationGrant</c> (the grant
+    /// seam is out of scope here). Identity's unique-email constraint
+    /// (<c>RequireUniqueEmail</c>, Program.cs) is satisfied with a synthetic
+    /// <c>managed+{id}@kumunita.invalid</c> address (the RFC 2606 <c>.invalid</c> TLD
+    /// can never resolve, and the mailer never stages for it by construction) rather
+    /// than relaxing the validator — the plan's open question, resolved per the
+    /// don't-pause rule; see the <c>// TODO ❓</c> note on the impl for the SEC review.
+    /// <paramref name="createdById"/> is the acting actor's subject id (the creation
+    /// lane's authority — the approval lane passes the approving GlobalAdmin, the
+    /// guardian lane passes the guardian); recorded on the audit row (<c>via:
+    /// Admin</c>). Additive (the <see cref="RegisterChildAccountAsync"/> shape, minus
+    /// the credential and the verification email).
+    /// </summary>
+    Task<ThinPrincipal> RegisterManagedAccountAsync(string displayName, string createdById);
+
+    /// <summary>
     /// Resend signup verification for an existing *unverified* account (the resident
     /// retries signup and gets the "account already exists" error — their email was
     /// lost or never arrived): mints a fresh <see cref="IdentityToken"/> (kind
