@@ -49,7 +49,7 @@ public class NoticeRoutesTests
         localization.GetDefaultTimezoneAsync().Returns("UTC");
         var timezone = new EffectiveTimezoneResolver(userInfo, localization, new HttpContextAccessor());
         var dateFormat = new EffectiveDateFormatResolver(userInfo, localization, new HttpContextAccessor());
-        var controller = new NoticeController(events, Substitute.For<IAnnouncementService>(), userInfo, timezone, dateFormat);
+        var controller = new NoticeController(events, Substitute.For<IAnnouncementService>(), userInfo, timezone, dateFormat, localization);
         var ctx = new DefaultHttpContext();
         controller.ControllerContext = new ControllerContext { HttpContext = ctx };
         if (subjectId is not null)
@@ -174,7 +174,7 @@ public class NoticeRoutesTests
         // The notice routes live on the NoticeController seam; this helper is
         // the shape the sibling AnnouncementControllerTests use for the
         // announcement read substitute.
-        var controller = BuildNoticeForAnnouncement(announcements, userInfo, timezone, dateFormat);
+        var controller = BuildNoticeForAnnouncement(announcements, userInfo, timezone, dateFormat, localization);
         var ctx = new DefaultHttpContext();
         controller.ControllerContext = new ControllerContext { HttpContext = ctx };
         if (subjectId is not null)
@@ -187,8 +187,10 @@ public class NoticeRoutesTests
         IAnnouncementService announcements,
         IUserInfoService userInfo,
         EffectiveTimezoneResolver timezone,
-        EffectiveDateFormatResolver dateFormat)
-        => new NoticeController(Substitute.For<IEventService>(), announcements, userInfo, timezone, dateFormat);
+        EffectiveDateFormatResolver dateFormat,
+        Kumunita.Core.Localization.ILocalizationService? localization = null)
+        => new NoticeController(Substitute.For<IEventService>(), announcements, userInfo, timezone, dateFormat,
+            localization ?? Substitute.For<Kumunita.Core.Localization.ILocalizationService>());
 
     /// <summary>The card's 404 proof (announcements): a community-targeted
     /// row (CommunityId != null) → a plain 404 on the notice route.</summary>
@@ -439,7 +441,7 @@ public class NoticeRoutesTests
         localization.GetDefaultTimezoneAsync().Returns("UTC");
         var timezone = new EffectiveTimezoneResolver(userInfo, localization, new HttpContextAccessor());
         var dateFormat = new EffectiveDateFormatResolver(userInfo, localization, new HttpContextAccessor());
-        var controller = new NoticeController(events, announcements, userInfo, timezone, dateFormat);
+        var controller = new NoticeController(events, announcements, userInfo, timezone, dateFormat, localization);
         var ctx = new DefaultHttpContext();
         ctx.Request.Scheme = "https";
         ctx.Request.Host = new HostString(host);

@@ -1,3 +1,5 @@
 {
-  "notice.qr_alt": "QR-code med link til denne elements side"
+  "notice.qr_alt": "QR-code med link til denne elements side",
+  "notice.print_week_heading": "Denne uge",
+  "notice.print_week_empty": "Intet planlagt denne uge."
 }

@@ -1,5 +1,6 @@
 using Kumunita.Core.Announcements;
 using Kumunita.Core.Events;
+using Kumunita.Core.Localization;
 using Kumunita.Web.Localization;
 using Kumunita.Web.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,9 @@ namespace Kumunita.Web.Controllers;
 /// paper page.</item>
 /// <item><c>GET /announcements/{id}/notice</c> — a community-wide
 /// announcement as one paper page.</item>
+/// <item><c>GET /print/week?from=</c> — the coming 7 days of community-visible
+/// events + the current community-wide announcements, on one weekly sheet
+/// (IMPROVE-SOCIETY I24), rendered in the **community default language**.</item>
 /// </list>
 /// <para>
 /// **The predicate IS the access decision.** Both lanes load the item through
@@ -52,18 +56,21 @@ public sealed class NoticeController : Controller
     private readonly Kumunita.Core.UserInfo.IUserInfoService userInfo;
     private readonly EffectiveTimezoneResolver timezone;
     private readonly EffectiveDateFormatResolver dateFormat;
+    private readonly ILocalizationService localization;
     public NoticeController(
         IEventService events,
         IAnnouncementService announcements,
         Kumunita.Core.UserInfo.IUserInfoService userInfo,
         EffectiveTimezoneResolver timezone,
-        EffectiveDateFormatResolver dateFormat)
+        EffectiveDateFormatResolver dateFormat,
+        ILocalizationService localization)
     {
         this.events = events;
         this.announcements = announcements;
         this.userInfo = userInfo;
         this.timezone = timezone;
         this.dateFormat = dateFormat;
+        this.localization = localization;
     }
 
     // ── GET /events/{id}/notice ───────────────────────────────────────────────
@@ -128,6 +135,187 @@ public sealed class NoticeController : Controller
             return Hidden();
 
         return await NoticeAsync(a);
+    }
+
+    // ── GET /print/week?from= (IMPROVE-SOCIETY I24) ──────────────────────────
+
+    /// <summary>
+    /// The weekly printable sheet: the coming 7 days of community-visible
+    /// events (<see cref="IEventService.ListInRangeAsync"/>) + the current
+    /// community-wide announcements (<see cref="IAnnouncementService.ListVisibleAsync"/>),
+    /// each row filtered by the one pure <see cref="Kumunita.Core.Kiosk.CommunityVisibility"/>
+    /// predicate (the same one the notice routes make — a private group event
+    /// is absent because <c>ListInRangeAsync</c>'s candidate filter already
+    /// excludes group-channel events (GE·2), and a grant-restricted audience
+    /// fails the predicate). No storage — generated per request.
+    /// <para>
+    /// **Controller choice (noted in the commit):** an action on the existing
+    /// <c>NoticeController</c>, not a new <c>PrintController</c> — the sheet
+    /// is the print group's fifth unit, shares the read seams and the
+    /// non-leaky failure shapes already here, and a new controller would add
+    /// a DI registration + route for zero separation gain.
+    /// </para>
+    /// <para>
+    /// **Language resolution (noted in the commit):** the sheet renders item
+    /// titles/bodies in the **community default language** —
+    /// <see cref="ILocalizationService.GetDefaultLanguageCodeAsync"/> (the
+    /// instance singleton seam the controllers already inject). For each row,
+    /// a user-added translation row in that language (the ADR 0029 / 0022
+    /// swap the detail views make) replaces the authored-in title/body when
+    /// one exists; the authored-in text is the floor. Date/time strings are
+    /// resolved **server-side** (the same effective zone + format the notice
+    /// routes use — a printed page must never depend on the browser).
+    /// </para>
+    /// </summary>
+    [HttpGet("/print/week")]
+    public async Task<IActionResult> Weekly([FromQuery] string? from, CancellationToken ct)
+    {
+        // The window floor: ?from= is a date (the UTC date floor — the card's
+        // rule); an unparseable / absent value falls back to today (never a
+        // throw, never a 400 — a printed sheet degrades to "the coming week").
+        // A bare date string is read as the host calendar's date and anchored
+        // at 00:00 UTC — the floor is a date, not an instant (parsing it as a
+        // DateTimeOffset would read it as local time and shift it a day in a
+        // non-UTC host).
+        var todayUtc = DateTime.UtcNow.Date;
+        var startUtc = todayUtc;
+        if (!string.IsNullOrWhiteSpace(from)
+            && DateTime.TryParse(from, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var parsed))
+        {
+            startUtc = DateTime.SpecifyKind(parsed.Date, DateTimeKind.Utc);
+        }
+        var windowStart = new DateTimeOffset(startUtc, TimeSpan.Zero);
+        var windowEnd = windowStart.AddDays(7);
+
+        var actorId = Kumunita.Web.Security.KumunitaPrincipal.SubjectId(User) ?? string.Empty;
+        var roles = Kumunita.Web.Security.KumunitaPrincipal.RoleSet(User);
+
+        // The community default language — the instance singleton (LocaleSettings
+        // via the ILocalizationService seam), the `en` floor inside.
+        var sheetLang = await localization.GetDefaultLanguageCodeAsync().ConfigureAwait(false);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var zone = await timezone.GetAsync().ConfigureAwait(false);
+        var format = await dateFormat.GetAsync().ConfigureAwait(false);
+        string Wall(DateTimeOffset utc) =>
+            (utc.UtcDateTime + zone.GetUtcOffset(utc.UtcDateTime)).ToString(format, inv);
+
+        // Events: the calendar-window seam (the same one the community calendar
+        // uses — GE·2's GroupId == empty candidate filter is part of the seam).
+        // The predicate is re-applied here anyway: it IS the access decision
+        // (the fail-closed shape — an audience-bearing row that slips through
+        // the seam is hidden before it renders).
+        var candidates = await events.ListInRangeAsync(windowStart, windowEnd, null, actorId, ct)
+            .ConfigureAwait(false);
+        var eventRows = new List<PrintWeekViewModel.Row>();
+        foreach (var ev in candidates)
+        {
+            if (ev.IsDeleted || ev.IsDraft
+                || !Kumunita.Core.Kiosk.CommunityVisibility.AudienceIsCommunity(ev.Audience))
+                continue;
+
+            var (title, body) = SwapEvent(
+                await events.GetEventTranslationsAsync(ev.Id).ConfigureAwait(false),
+                sheetLang, ev.Title, ev.Body);
+
+            eventRows.Add(new PrintWeekViewModel.Row
+            {
+                Title = title,
+                Body = body,
+                BodyLang = ev.LanguageCode,
+                Href = $"/events/{ev.Id}",
+                WhenText = ev.End == default ? Wall(ev.Start) : Wall(ev.Start) + " – " + Wall(ev.End),
+                WhereText = ev.Location,
+            });
+        }
+
+        // Announcements: the visible-feed seam (coarse role gate — not
+        // audience-restricted), filtered to the community-wide rows by the
+        // predicate (a community-targeted row never renders on the sheet).
+        var visible = await announcements.ListVisibleAsync(
+            string.IsNullOrEmpty(actorId) ? null : actorId, roles).ConfigureAwait(false);
+        var announcementRows = new List<PrintWeekViewModel.Row>();
+        foreach (var a in visible)
+        {
+            if (a.IsDraft || !Kumunita.Core.Kiosk.CommunityVisibility.AnnouncementIsCommunityWide(a.CommunityId))
+                continue;
+
+            var (title, body) = SwapAnnouncement(
+                await announcements.GetAnnouncementTranslationsAsync(a.Id).ConfigureAwait(false),
+                sheetLang, a.Title, a.Body);
+
+            announcementRows.Add(new PrintWeekViewModel.Row
+            {
+                Title = title,
+                Body = body,
+                BodyLang = a.LanguageCode,
+                Href = $"/announcements/{a.Id}",
+                WhenText = null,
+                WhereText = null,
+            });
+        }
+
+        var model = new PrintWeekViewModel
+        {
+            Heading = await ResolveSheetHeadingAsync(sheetLang).ConfigureAwait(false),
+            WindowText = Wall(windowStart) + " – " + Wall(windowEnd),
+            SheetLang = sheetLang,
+            Events = eventRows,
+            Announcements = announcementRows,
+        };
+        return View(model);
+    }
+
+    /// <summary>
+    /// The ADR 0029 / 0022 swap for one event row: when a user-added
+    /// translation row exists for the sheet language, its title (when non-blank
+    /// — the authored title is kept otherwise) and its body replace the
+    /// authored-in text; otherwise the authored-in pair is the floor. The
+    /// authored-in language code rides along untouched (it drives the row's
+    /// <c>lang</c>/<c>dir</c>, not the swap). The event and announcement
+    /// translation rows share no base type (two sealed docs, two shapes), so
+    /// the swap is two small static helpers over the same rule.
+    /// </summary>
+    private static (string Title, string Body) SwapEvent(
+        IReadOnlyList<Kumunita.Core.Events.EventTranslation> rows,
+        string sheetLang, string authoredTitle, string authoredBody)
+    {
+        var row = rows.FirstOrDefault(r =>
+            string.Equals(r.LanguageCode, sheetLang, StringComparison.OrdinalIgnoreCase));
+        if (row is null)
+            return (authoredTitle, authoredBody);
+        var title = string.IsNullOrWhiteSpace(row.Title) ? authoredTitle : row.Title;
+        return (title, string.IsNullOrEmpty(row.Body) ? authoredBody : row.Body);
+    }
+
+    /// <summary>The same swap rule over the announcement translation shape.</summary>
+    private static (string Title, string Body) SwapAnnouncement(
+        IReadOnlyList<Kumunita.Core.Announcements.AnnouncementTranslation> rows,
+        string sheetLang, string authoredTitle, string authoredBody)
+    {
+        var row = rows.FirstOrDefault(r =>
+            string.Equals(r.LanguageCode, sheetLang, StringComparison.OrdinalIgnoreCase));
+        if (row is null)
+            return (authoredTitle, authoredBody);
+        var title = string.IsNullOrWhiteSpace(row.Title) ? authoredTitle : row.Title;
+        return (title, string.IsNullOrEmpty(row.Body) ? authoredBody : row.Body);
+    }
+
+    /// <summary>The sheet heading — one string resolved in the community
+    /// default language through the existing <c>notice.*</c> surface (the
+    /// I24 keys ride the <c>notice.json</c> file, noted in the commit).</summary>
+    private async Task<string> ResolveSheetHeadingAsync(string sheetLang)
+    {
+        // The heading is resolved through the translation provider seam the
+        // views use (kw-l's floor is the same curated registry), so the sheet
+        // speaks the community's language with no new surface file. Null-guarded
+        // (a direct-constructed controller in tests carries no request
+        // services) — the en floor keeps a heading never blank.
+        var provider = HttpContext.RequestServices?.GetService(typeof(ITranslationProvider)) as ITranslationProvider;
+        if (provider is null)
+            return "This week";
+        return await provider.GetAsync("notice.print_week_heading", sheetLang).ConfigureAwait(false)
+            is string s && !string.IsNullOrWhiteSpace(s) ? s : "This week";
     }
 
     /// <summary>The one non-leaky "no such public page" result — a plain 404
