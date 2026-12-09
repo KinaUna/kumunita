@@ -1,0 +1,155 @@
+---
+id: adr-0308
+title: "Managed accounts and helpers — an account with no email and no own
+ sign-in, acted for through an explicit \"Acting as\" switch over the ADR 0001
+ caretaker delegation (plan D1–D4, D8, D9)"
+tier: reference
+kind: adr
+status: accepted
+audiences: [developer, agent, community-admin]
+related:
+  - docs/plans-milestones/plan-improve-society.md
+  - docs/adr/0001-core-stack-and-identity-model.md
+  - docs/adr/0028-guardian-controls-account-scope-supervision.md
+  - docs/adr/0141-guardian-community-approval-lane.md
+supersedes: []
+superseded_by: []
+updated: 2026-12-09
+---
+
+# ADR [0308](0308-managed-accounts-and-helpers.md) — Managed accounts and helpers
+
+Status: Accepted
+Date: 2026-12-09
+
+> **Abstract:** records the IMPROVE-SOCIETY scale-A decisions **D1–D4,
+> D8, D9** (the plan's Decisions table) as one seam: how a resident without
+> their own email takes part — a **managed account** (no password, cannot
+> sign in, never mailed) acted for by a named **helper** through a scoped,
+> time-boxed, audited `DelegationGrant` (the ADR 0001 caretaker delegation,
+> finally wired), flipped by an explicit server-side "Acting as" switch and
+> displayed as *"Ingrid Hansen · via Per"*. **Doc only** — it records; it
+> changes no code. Read before implementing the helper core (I31–I43).
+
+## Context
+
+All three account-creation seams (sign-up, invitation, guardian child)
+require the person's own email (plan E3), so a resident without an address
+— or one for whom an address would misrepresent them — cannot take part at
+all. The nearest machinery, `DelegationGrant` (scoped, revocable, erased,
+exported), exists with **no write seam and no Web surface**, and when active
+it is always on and first-grant-only (`AuthorizationService.cs` — plan E4).
+
+Two adjacent ADRs bound the shape: ADR [0001](0001-core-stack-and-identity-model.md)
+§B already decided *delegation resolves an effective principal, bounded by
+the grant's action scope* (this ADR finally wires that promise); ADR
+[0028](0028-guardian-controls-account-scope-supervision.md) established the
+guardian lane as **controls over** an account, deliberately the opposite
+direction of delegation — a guardian does not act *as* the child. A helper
+**is** delegation (invariant C2): the helper acts as the managed person, and
+the community must be able to see that.
+
+## Decision
+
+### D1 — the managed account
+
+A managed account is an Identity user with **no password** (cannot sign in —
+an explicit guard in the sign-in lane), **never mailed**, owned by a **helper**
+acting through a `DelegationGrant`. It is not a role, not a flag on a normal
+account's behavior, and not a second identity model: `Profile.IsManaged` (I31)
+marks it, and every other surface treats it as a first-class author — it posts,
+RSVPs, messages, borrows, with the helper's grant bounding what it may do.
+A managed account is an **author** (the ADR 0028 cardinal rule): its audience
+choices are absolute, and the helper's standing never overrides them.
+
+### D2 — creation: resident requests + GlobalAdmin approves
+
+A resident requests a managed account for an adult; the requester attests
+consent; a GlobalAdmin approves (`ManagedAccountRequest`, I33 — approve
+creates the account and the grant in one session; both steps audited; a paper
+consent template lives in governance docs). **Rejected:** GlobalAdmin-only
+creation (the god part) and any-resident-directly (unchecked impersonation).
+For a **child**, the guardian lane applies unchanged — ADR 0028/0038, no
+approval needed (I32 reuses the existing guardian link; the guardian is the
+helper).
+
+### D3 — the helper grant: fixed preset, narrowable
+
+The helper's standing is a `DelegationGrant` (owner = the managed account,
+delegate = the helper) with a **fixed "helper" preset** scope, **narrowable
+only** by the approver (`Narrow()` removes; it never adds — I34):
+
+- **Preset:** read, RSVP, post/reply/comment/react, messages, inventory
+  check-out.
+- **Never** (pinned by test — an action id in this set may never enter the
+  preset): **account management, grant changes, export, delete, voting**
+  (scale B). A helper cannot manage the account it acts for, cannot change
+  its own standing, cannot export or delete its data, and cannot vote on
+  community decisions.
+- **`To` = +12 months, renewable** (I35 — `CreateGrantAsync` /
+  `NarrowGrantAsync` / `RenewGrantAsync` / `RevokeGrantAsync`; revoke keeps
+  the row, the `RevokedBy` precedent). Renewal is deliberate, not silent:
+  `helper.renewal` notifies 30 days before `To` (I40).
+
+**Rejected:** full impersonation (the helper disappears); an
+action-by-action picker (an inclusion failure itself — the preset *is* the
+accessibility decision).
+
+### D4 — the display contract: *"· via {helper}"*
+
+Other residents must always see both identities. Authored content carries
+***"Ingrid Hansen · via Per"***; RSVPs carry a marker. This is a **render
+contract, not a storage decision**: the write lanes store `ActedById`
+(additive, plan D4 / I41) alongside the author id while a helper acts, and
+one `_Byline` partial renders "· via {helper}" when `ActedById` ≠ author
+(I47). Both identities land in the audit log on every acted action.
+**Rejected:** owner-only (hidden ventriloquism); helper-only (the person
+disappears).
+
+**Precondition — additive `ActedById`:** the follow-on lane's precondition
+is that `ActedById` exists on the domain documents (I41–I43, batches: posts/
+replies/group posts/group replies; announcement + to-do comments, event
+RSVPs, inventory check-outs; messages). This ADR records the requirement;
+it does not implement it. I47 stopped at exactly this dependency (finding
+commit `cbabe2b3`) and resumes when the batches land.
+
+### D8 — upgrade in place
+
+When a managed person later gets their own sign-in: an email is attached
+(`AttachEmailAsync`, I48) → the standard verification runs → the account
+becomes standard **with the same id and history**. On verification
+`IsManaged=false` and **every grant owned by the account is revoked
+(audited)**. Past "· via" labels stay — they are history, not a defect.
+**Rejected:** a fresh account (history lost); the helper keeping the grant
+(no review prompt).
+
+### D9 — the "Acting as" switch
+
+The helper switches identity **explicitly**: `POST /acting-as/{ownerId}` /
+`POST /acting-as/clear`. The marker is **server-side — a data-protected
+cookie, never an Identity claim** (the thin-token invariant, ADR 0001 §B:
+no relational data in the token), validated against an active grant every
+request (stale → cleared), with an audit row per switch
+(`IActingAsContext`, scoped, default: none). **No switch ⇒ the helper is
+themself** — the managed account's own surface renders with the helper's
+own standing otherwise. One helper may serve several people (the named-owner
+form of the grant query; the pre-existing always-on first-grant-only
+behavior is replaced, not extended). **Rejected:** always on (the helper
+loses own standing); a per-composer "post as" picker.
+
+## Consequences
+
+- Residents without an email take part; the community sees *who acts for
+  whom* on every surface (D4).
+- The delegation machinery finally has a write seam and a Web surface
+  (plan E4 closed); the always-on first-grant-only grant resolution is
+  replaced by the explicit switch.
+- E11 (`ActorContext` carrying the owner's id but the delegate's group/
+  community sets) is resolved by the D9 form: acting resolves to the named
+  owner's effective principal within the grant scope; I36 carries the SEC
+  confirmation step.
+- The additive `ActedById` requirement (I41–I43) is the unblock for I47;
+  nothing in this ADR may be implemented before the helper core lands.
+- Out of scope here, unchanged by this ADR: the guardian lane's direction
+  (controls *over*, not *as*) stays as ADR 0028 decided; scale B (governance
+  voting) is untouched except for the "Never: vote" pin.
