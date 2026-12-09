@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.Components
 @model Kumunita.Web.Models.PostDetailViewModel
 @using Kumunita.Web.Security
 @using Kumunita.Web.Views.Shared
@@ -273,16 +274,11 @@
                         <div class="airy-post-head kmb-detail-byline">
                             <kw-avatar subject="@Model.AuthorSubjectId" mono="@authorAvatarInitial"
                                       mono-hue="@AvatarHue.For(Model.AuthorSubjectId)" />
-                            <span class="airy-post-author">
-                                <span class="name">@Model.AuthorDisplayName</span>
-                                <span class="when">
-                                    <kw-dt dt="@Model.Post.Created" format="g"></kw-dt>
-                                    @if (Model.Post.Modified is not null)
-                                    {
-                                        <span> — <kw-l key="posts.edited">edited</kw-l> <kw-dt dt="@Model.Post.Modified.Value" format="g"></kw-dt></span>
-                                    }
-                                </span>
-                            </span>
+                            @* I44 — the author stack now renders through the shared _Byline partial. *@
+                            @{
+                                var _bylineWhen = (RenderFragment)(@<text><kw-dt dt="@Model.Post.Created" format="g"></kw-dt>@if (Model.Post.Modified is not null){<span> — <kw-l key="posts.edited">edited</kw-l> <kw-dt dt="@Model.Post.Modified.Value" format="g"></kw-dt></span>}</text>);
+                            }
+                            <partial name="_Byline" model="new BylineModel(Model.AuthorDisplayName, Model.AuthorSubjectId, _bylineWhen)" />
                             @if (!string.IsNullOrEmpty(Model.CommunityDisplayName))
                             {
                                 <a class="kmb-chip"

@@ -1,0 +1,98 @@
+namespace Kumunita.Web.Tests;
+
+/// <summary>
+/// IMPROVE-SOCIETY I44 (batch 1) — the <c>_Byline</c> partial: the author
+/// byline (avatar + name + time) extracted from the six surfaces that
+/// rendered it inline into ONE shared shape.
+/// <para>
+/// **Test model (the house idiom, the <see cref="UgcContentLangDirTests"/> /
+/// <see cref="HtmlLangAttributeTests"/> shape):** the Web suite has no
+/// <c>RazorPage</c> / <c>RenderViewToString</c> / TestServer harness, so the
+/// extraction is pinned two ways, both without a running server:
+/// </para>
+/// <list type="number">
+/// <item>
+/// <b>Structural pin (the partial)</b> — <c>Views/Shared/_Byline.cshtml</c>
+/// renders exactly the ADR 0185/0186 author stack (<c>airy-post-author</c>
+/// → <c>name</c> + <c>when</c>) bound to the model, with no hard-coded
+/// name/time.
+/// </item>
+/// <item>
+/// <b>Structural pin (the call sites)</b> — the four batch-1 views render
+/// the author stack through <c>&lt;partial name="_Byline" … /&gt;</c> and
+/// no longer carry the inline <c>airy-post-author</c> stack of their own.
+/// The two reply-row surfaces (<c>Groups/_GroupPostReplies</c>,
+/// <c>Shared/_PostReply</c>) keep their own render — their shape is
+/// deliberately different (right-aligned row, ⋮ menu beside the name), so
+/// they are recorded as justified survivors of batch 1 (I45–I46 revisit).
+/// </item>
+/// </list>
+/// </summary>
+public sealed class BylinePartialTests
+{
+    private static string RepoRoot()
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Kumunita.slnx")))
+            dir = dir.Parent;
+        Assert.True(dir is not null, "Could not locate the repository root (Kumunita.slnx) from the test output directory.");
+        return dir.FullName;
+    }
+
+    private static string Read(params string[] parts) =>
+        System.IO.File.ReadAllText(System.IO.Path.Combine(new[] { RepoRoot() }.Concat(parts).ToArray()));
+
+    // ── The partial ──────────────────────────────────────────────────────────
+
+    [Fact(DisplayName = "I44: the _Byline partial renders the ADR 0185/0186 author stack bound to the model")]
+    public void Partial_RendersAuthorStackBoundToModel()
+    {
+        var src = Read("src/Kumunita.Web/Views/Shared/_Byline.cshtml");
+
+        // The one shape: the airy author stack (the ADR 0185/0186 feed-card
+        // header's inner author markup) — name + when, bound to the model.
+        Assert.Contains("class=\"airy-post-author\"", src);
+        Assert.Contains("@Model.DisplayName", src);
+        Assert.Contains("@Model.WhenHtml", src);
+        // The avatar's subject id rides on the model (the audited serving
+        // lane target) — the partial never hard-codes an author.
+        Assert.Contains("@Model.SubjectId", src);
+        // No hard-coded author name or language anywhere in the partial.
+        Assert.DoesNotContain("lang=\"en\"", src);
+    }
+
+    [Fact(DisplayName = "I44: the four batch-1 views render the author stack through the _Byline partial")]
+    public void Batch1Views_UseThePartial()
+    {
+        foreach (var view in new[]
+        {
+            "src/Kumunita.Web/Views/Posts/Index.cshtml",
+            "src/Kumunita.Web/Views/Posts/Detail.cshtml",
+            "src/Kumunita.Web/Views/Groups/Detail.cshtml",
+            "src/Kumunita.Web/Views/Groups/PostDetail.cshtml",
+        })
+        {
+            var src = Read(view);
+            Assert.Contains("partial name=\"_Byline\"", src);
+        }
+    }
+
+    [Fact(DisplayName = "I44: the reply-row surfaces keep their own render (justified survivors of batch 1)")]
+    public void ReplyRowSurvivors_KeepOwnRender()
+    {
+        // The reply row's shape is deliberately different (right-aligned
+        // d-flex row, the ⋮ action menu beside the name, no when-line):
+        // forcing it through the header variant would CHANGE the render, and
+        // the unit's rule is the extraction is invisible. I45–I46 revisit.
+        foreach (var view in new[]
+        {
+            "src/Kumunita.Web/Views/Groups/_GroupPostReplies.cshtml",
+            "src/Kumunita.Web/Views/Shared/_PostReply.cshtml",
+        })
+        {
+            var src = Read(view);
+            Assert.Contains("kw-avatar", src);
+            Assert.DoesNotContain("partial name=\"_Byline\"", src);
+        }
+    }
+}

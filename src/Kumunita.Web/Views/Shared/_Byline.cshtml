@@ -1,0 +1,31 @@
+@* _Byline — IMPROVE-SOCIETY I44 (batch 1): the author byline (avatar +
+   name + time) in ONE partial, so the surfaces that rendered it inline
+   share one shape. Batch 1 moves the four detail/feed surfaces onto it
+   (Posts/Index, Posts/Detail, Groups/Detail, Groups/PostDetail); I45–I46
+   move the remaining views; I47 adds the "· via {helper}" label when
+   ActedById ≠ author.
+
+   The partial is a Razor partial (the _MentionRenderer precedent) — not a
+   TagHelper, not a view component. It carries exactly ONE markup shape,
+   the ADR 0185/0186 feed-card header (kw-avatar with the per-resident hue,
+   the name + when stack):
+
+   - the wrapper slot around it (<c>airy-post-head</c> /
+     <c>kmb-detail-byline</c>) stays in the calling view — the
+     _PostCardFoot / _Sort idiom: the partial renders the author stack,
+     the caller owns the layout slot;
+   - the reply-row surfaces (Groups/_GroupPostReplies, Shared/_PostReply)
+     keep their own render — their shape is deliberately different (the
+     right-aligned <c>d-flex … text-end</c> row, no <c>when</c> line, the
+     ⋮ action menu beside the name), so forcing them through the header
+     variant would change the render, and the unit's rule is that the
+     extraction is invisible (the "justified survivor" branch). *@
+@model Kumunita.Web.Views.Shared.BylineModel
+@using Kumunita.Web.Security
+@* The avatar's subject id (the audited serving lane's target, GET
+   /profile/avatar/{subjectId}) rides on the model — the caller owns the
+   slot around the stack; the partial renders the author stack itself. *@
+<span class="airy-post-author" data-byline-subject="@Model.SubjectId">
+    <span class="name">@Model.DisplayName</span>
+    <span class="when">@Model.WhenHtml</span>
+</span>
