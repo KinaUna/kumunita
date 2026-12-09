@@ -39,6 +39,20 @@ namespace Kumunita.Web.Tests;
 /// recorded as justified survivors below. The batch's rule, as batch 1's:
 /// the extraction is invisible.
 /// </para>
+/// <para>
+/// <b>I46 (batch 3)</b> — the shape check, per view: of the views the
+/// unit names (<c>Projects/*</c>, <c>Todos/*</c>,
+/// <c>Boards/BoardIndex</c>, <c>Boards/_BoardBylineLinksTags</c>,
+/// <c>Goals/GoalDetail</c>), only <c>Boards/_BoardBylineLinksTags</c>
+/// carries the <c>airy-post-author</c> → <c>name</c> + <c>when</c> stack
+/// the partial renders (the <c>WhenHtml</c> RenderFragment lets the caller
+/// own its Created/Modified label pair) — it moved onto the partial. The
+/// rest render the author as a plain text slot (the card author line,
+/// the assignee meta line, the footer band's plain <c>name · Created</c>
+/// text) — forcing them through the partial would CHANGE the render, so
+/// they are recorded as justified survivors below. The batch's rule, as
+/// batches 1–2's: the extraction is invisible.
+/// </para>
 /// </summary>
 public sealed class BylinePartialTests
 {
@@ -157,6 +171,63 @@ public sealed class BylinePartialTests
             "src/Kumunita.Web/Views/Inventory/Detail.cshtml",
             "src/Kumunita.Web/Views/Moderation/Index.cshtml",
             "src/Kumunita.Web/Views/Moderation/Resolve.cshtml",
+        })
+        {
+            var src = Read(view);
+            Assert.DoesNotContain("partial name=\"_Byline\"", src);
+            Assert.DoesNotContain("class=\"airy-post-author\"", src);
+        }
+    }
+
+    // ── I46 (batch 3) ─────────────────────────────────────────────────
+
+    [Fact(DisplayName = "I46: the board header's author stack renders through the _Byline partial")]
+    public void Batch3Views_UseThePartial()
+    {
+        // The shape check (per view, the I44/I45 lesson): of the views the
+        // unit names, only Boards/_BoardBylineLinksTags carries the
+        // airy-post-author → name + when stack the partial renders; its
+        // when-line (the Created/Modified label pair, not a bare kw-dt)
+        // rides in as the WhenHtml RenderFragment, so the render comes out
+        // byte-identical — it moved onto the partial. The batch's rule, as
+        // batches 1–2's: the extraction is invisible — a view moves only
+        // where the render comes out byte-identical.
+        var src = Read("src/Kumunita.Web/Views/Boards/_BoardBylineLinksTags.cshtml");
+        Assert.Contains("partial name=\"_Byline\"", src);
+        // The inline airy-post-author stack is gone from the moved view.
+        Assert.DoesNotContain("class=\"airy-post-author\"", src);
+    }
+
+    [Fact(DisplayName = "I46: the non-stack author renders keep their own shape (justified survivors of batch 3)")]
+    public void Batch3Survivors_KeepOwnRender()
+    {
+        // Each of these renders its author as a PLAIN TEXT slot — no
+        // kw-avatar in the name/when stack, no airy-post-author:
+        //   · Projects/ProjectsIndex — the card author line (the plain
+        //     "name · kw-dt" meta row under the title);
+        //   · Projects/ProjectDetail, Todos/TodoDetail — the footer band's
+        //     plain "name · Created kw-dt" text (the kw-avatar is a
+        //     separate flex item, not part of an airy author stack);
+        //   · Todos/TodosIndex — the kmb-assignee meta row;
+        //   · Todos/_TodoSubtasksBoards — the subtask row's plain meta line;
+        //   · Todos/_TodoComments — the fw-semibold comment author name
+        //     (the reply-row variant shape);
+        //   · Boards/BoardIndex — the row's plain "name · kw-dt" meta line;
+        //   · Goals/GoalDetail — the header's plain "name · Created" line.
+        // Forcing them through the partial would CHANGE the render (it
+        // wraps the name in the airy-post-author stack with a when-line
+        // slot), so they are recorded as justified survivors — the
+        // extraction is invisible.
+        foreach (var view in new[]
+        {
+            "src/Kumunita.Web/Views/Projects/ProjectsIndex.cshtml",
+            "src/Kumunita.Web/Views/Projects/ProjectDetail.cshtml",
+            "src/Kumunita.Web/Views/Todos/TodosIndex.cshtml",
+            "src/Kumunita.Web/Views/Todos/TodoDetail.cshtml",
+            "src/Kumunita.Web/Views/Todos/_TodoSubtasksBoards.cshtml",
+            "src/Kumunita.Web/Views/Todos/_TodoComments.cshtml",
+            "src/Kumunita.Web/Views/Boards/BoardIndex.cshtml",
+            "src/Kumunita.Web/Views/Goals/GoalDetail.cshtml",
         })
         {
             var src = Read(view);
