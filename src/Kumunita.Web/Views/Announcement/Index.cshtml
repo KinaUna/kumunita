@@ -1,6 +1,8 @@
 @model Kumunita.Web.Models.AnnouncementIndexViewModel
+@using Microsoft.AspNetCore.Components
 @using Kumunita.Core.Announcements
 @using Kumunita.Web.Security
+@using Kumunita.Web.Views.Shared
 @inject Kumunita.Core.Localization.ILocalizationService Localization
 @inject Kumunita.Core.Localization.ITranslationProvider Translation
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
@@ -127,12 +129,11 @@
                    lives at the row's detail view (GET /announcements/{id}). *@
                 <article class="airy-post-card kmb-ann-card@(a.Pinned ? " is-pinned" : "")">
                     <div class="airy-post-head">
-                        <kw-avatar subject="@a.AuthorSubjectId" mono="@authorAvatarInitial"
-                                  mono-hue="@AvatarHue.For(a.AuthorSubjectId)" />
-                        <span class="airy-post-author">
-                            <span class="name">@a.AuthorDisplayName</span>
-                            <span class="when"><kw-dt dt="@a.Created" format="g"></kw-dt></span>
-                        </span>
+                        @* I45 — the author stack now renders through the shared _Byline partial. *@
+                        @{
+                            var _bylineWhen = (RenderFragment)(@<text><kw-dt dt="@a.Created" format="g"></kw-dt></text>);
+                        }
+                        <partial name="_Byline" model="new BylineModel(a.AuthorDisplayName, a.AuthorSubjectId, _bylineWhen)" />
                         <span class="kmb-ann-chips">
                             @if (a.Pinned)
                             {
