@@ -81,6 +81,63 @@ public interface IUserInfoService
     /// or <c>via: Owner</c>).</summary>
     Task RevokeDelegationAsync(string grantId, string revokedBy);
 
+    // ── Managed-account grant write seams (ADR 0308 D3 — the helper's standing
+    // is a <see cref="DelegationGrant"/> with the fixed <see cref="HelperScope"/>
+    // preset scope, narrowable only, <c>To</c> = +12 months renewable; revoke keeps
+    // the row. The four named seams below are the ADR 0006-E compatible-addition
+    // idiom this file uses — additions beside the pre-existing grant/revoke pair
+    // above, not a break on them.) ────────────────────────────────────────────
+
+    /// <summary>
+    /// Create a managed-account helper grant (ADR 0308 D3): seeds the grant's
+    /// <see cref="DelegationGrant.Scope"/> from the fixed <see cref="HelperScope.Preset"/>
+    /// vocabulary — a scope the closed helper vocabulary cannot express is rejected
+    /// (<see cref="HelperScope.IsKnownAction"/>) — and <c>To</c> defaults to
+    /// <paramref name="from"/> + 12 months. Appends one <c>delegation.grant</c>
+    /// audit row (the shape the pre-existing <see cref="GrantDelegationAsync"/>
+    /// writes: actor = the grantee-side actor, via per the derivation rule,
+    /// targetKind "delegation_grant", outcome Allow) in the same session
+    /// (invariant C-3).
+    /// </summary>
+    /// <exception cref="ArgumentException">A scope entry is not part of the closed
+    /// helper vocabulary.</exception>
+    Task<DelegationGrant> CreateGrantAsync(string ownerId, string delegateId, string actorId,
+        IReadOnlyList<string>? scope = null, DateTimeOffset? from = null);
+
+    /// <summary>
+    /// Narrow a managed-account grant's scope (ADR 0308 D3): <b>removes only</b> —
+    /// the narrowed scope is always a subset of <see cref="HelperScope.Preset"/>
+    /// (<see cref="HelperScope.Narrow"/> removes; never widens; a Never id cannot
+    /// enter). Appends one <c>delegation.narrow</c> audit row (actor = the
+    /// narrowing actor) in the same session (invariant C-3).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No grant with that id exists.</exception>
+    Task NarrowGrantAsync(string grantId, string narrowedById, IReadOnlyCollection<string> narrowedByIds);
+
+    /// <summary>
+    /// Renew a managed-account grant (ADR 0308 D3: "renewal is deliberate, not
+    /// silent" — the *notification* is a later unit): pushes <c>To</c> out by
+    /// another 12 months from the current <c>To</c> (or from now when <c>To</c> is
+    /// null/open-ended). Appends one <c>delegation.renew</c> audit row (actor = the
+    /// renewing actor) in the same session (invariant C-3).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No grant with that id exists.</exception>
+    Task RenewGrantAsync(string grantId, string renewedBy);
+
+    /// <summary>
+    /// Revoke a managed-account grant (ADR 0308 D3): the grant row is <b>kept</b>
+    /// (history — the <see cref="DelegationGrant.RevokedBy"/> precedent); sets
+    /// <see cref="DelegationGrant.RevokedBy"/> and appends one <c>delegation.revoke</c>
+    /// audit row (actor = the revoking actor) in the same session (invariant C-3).
+    /// A second revoke of a revoked grant is a <b>no-op</b> (the pre-existing
+    /// <see cref="RevokeDelegationAsync"/> behavior is the precedent: it overwrites
+    /// <c>RevokedBy</c> unconditionally; here the second call simply does not
+    /// change an already-closed row and appends no second audit row — pinned by
+    /// test).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No grant with that id exists.</exception>
+    Task RevokeGrantAsync(string grantId, string revokedBy);
+
     // ── Media additions (ADR 0011; C-MED·8 — the *single* avatar write lane,
     // named; the ADR 0006-E compatible-addition idiom this file uses) ───────
 

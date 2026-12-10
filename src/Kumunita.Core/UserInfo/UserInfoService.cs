@@ -427,6 +427,179 @@ public sealed class UserInfoService(IDocumentStore store, IServiceProvider? serv
         await session.SaveChangesAsync().ConfigureAwait(false);
     }
 
+    // ── Managed-account grant write seams (ADR 0308 D3 — the helper's standing
+    // is a DelegationGrant with the fixed HelperScope preset scope, narrowable
+    // only, To = +12 months renewable; revoke keeps the row. One session + one
+    // SaveChangesAsync per seam (invariant C-3); the audit rows carry the actor
+    // id the caller passes — the standing *check* (who may narrow/revoke which
+    // grant) lives with the callers until the acting-as resolution.) ──────────
+
+    /// <inheritdoc />
+    public async Task<DelegationGrant> CreateGrantAsync(string ownerId, string delegateId, string actorId,
+        IReadOnlyList<string>? scope = null, DateTimeOffset? from = null)
+    {
+        // Seed the grant's Scope from the fixed HelperScope.Preset (ADR 0308 D3):
+        // a caller-supplied scope must be a subset of the closed helper vocabulary
+        // (every entry passes HelperScope.IsKnownAction); the preset is the default
+        // when no scope is supplied. To defaults to From + 12 months. One audit row
+        // mirrors the pre-existing GrantDelegationAsync's delegation.grant shape.
+        var now = DateTimeOffset.UtcNow;
+        var effectiveFrom = from ?? now;
+        var effectiveScope = scope is null
+            ? (IReadOnlyList<string>)HelperScope.Preset.ToArray()
+            : ValidateHelperScope(scope);
+
+        var grant = new DelegationGrant
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            OwnerId = ownerId,
+            DelegateId = delegateId,
+            Scope = effectiveScope,
+            From = effectiveFrom,
+            To = effectiveFrom.AddMonths(12)
+        };
+
+        await using var session = store.OpenSession(new SessionOptions());
+        session.Store(grant);
+        session.Store(new Authorization.AccessAudit
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            At = now,
+            ActorId = actorId,
+            EffectivePrincipalId = ownerId,
+            Action = "delegation.grant",
+            TargetKind = "delegation_grant",
+            TargetId = grant.Id,
+            Via = Authorization.AccessVia.Owner,
+            Outcome = Authorization.AccessOutcome.Allow
+        });
+        await session.SaveChangesAsync().ConfigureAwait(false);
+        return grant;
+    }
+
+    /// <inheritdoc />
+    public async Task NarrowGrantAsync(string grantId, string narrowedById, IReadOnlyCollection<string> narrowedByIds)
+    {
+        // Removes only (ADR 0308 D3): HelperScope.Narrow subtracts the named ids
+        // from the fixed preset — the result is always a subset of the preset, so
+        // a Never id cannot enter through this lane. One delegation.narrow audit
+        // row per narrowing (invariant C-3).
+        ArgumentNullException.ThrowIfNull(narrowedByIds);
+        var now = DateTimeOffset.UtcNow;
+
+        await using var session = store.OpenSession(new SessionOptions());
+
+        var grant = await session.LoadAsync<DelegationGrant>(grantId).ConfigureAwait(false);
+        if (grant is null)
+            throw new InvalidOperationException($"DelegationGrant not found: {grantId}");
+
+        grant.Scope = HelperScope.Narrow(narrowedByIds);
+        session.Store(grant);
+
+        session.Store(new Authorization.AccessAudit
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            At = now,
+            ActorId = narrowedById,
+            EffectivePrincipalId = grant.OwnerId,
+            Action = "delegation.narrow",
+            TargetKind = "delegation_grant",
+            TargetId = grantId,
+            Via = Authorization.AccessVia.Admin,
+            Outcome = Authorization.AccessOutcome.Allow
+        });
+        await session.SaveChangesAsync().ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task RenewGrantAsync(string grantId, string renewedBy)
+    {
+        // Pushes To out by another 12 months from the current To (or from now when
+        // To is null/open-ended — ADR 0308 D3: "renewal is deliberate, not
+        // silent"; the notification is a later unit). One delegation.renew audit
+        // row (invariant C-3).
+        var now = DateTimeOffset.UtcNow;
+
+        await using var session = store.OpenSession(new SessionOptions());
+
+        var grant = await session.LoadAsync<DelegationGrant>(grantId).ConfigureAwait(false);
+        if (grant is null)
+            throw new InvalidOperationException($"DelegationGrant not found: {grantId}");
+
+        grant.To = (grant.To ?? now).AddMonths(12);
+        session.Store(grant);
+
+        session.Store(new Authorization.AccessAudit
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            At = now,
+            ActorId = renewedBy,
+            EffectivePrincipalId = grant.OwnerId,
+            Action = "delegation.renew",
+            TargetKind = "delegation_grant",
+            TargetId = grantId,
+            Via = Authorization.AccessVia.Admin,
+            Outcome = Authorization.AccessOutcome.Allow
+        });
+        await session.SaveChangesAsync().ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task RevokeGrantAsync(string grantId, string revokedBy)
+    {
+        // The grant row is kept (history — the RevokedBy precedent, ADR 0308
+        // D3): sets RevokedBy and appends one delegation.revoke audit row.
+        // Idempotent: a second revoke of a revoked grant is a no-op (the row is
+        // already closed — no second audit row; pinned by test).
+        var now = DateTimeOffset.UtcNow;
+
+        await using var session = store.OpenSession(new SessionOptions());
+
+        var grant = await session.LoadAsync<DelegationGrant>(grantId).ConfigureAwait(false);
+        if (grant is null)
+            throw new InvalidOperationException($"DelegationGrant not found: {grantId}");
+
+        if (grant.RevokedBy is not null)
+            return; // already revoked — idempotent no-op
+
+        grant.RevokedBy = revokedBy;
+        session.Store(grant);
+
+        session.Store(new Authorization.AccessAudit
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            At = now,
+            ActorId = revokedBy,
+            EffectivePrincipalId = grant.OwnerId,
+            Action = "delegation.revoke",
+            TargetKind = "delegation_grant",
+            TargetId = grantId,
+            Via = Authorization.AccessVia.Admin,
+            Outcome = Authorization.AccessOutcome.Allow
+        });
+        await session.SaveChangesAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Validates a caller-supplied scope against the closed helper vocabulary
+    /// (ADR 0308 D3): every entry must pass <see cref="HelperScope.IsKnownAction"/>;
+    /// the first unknown id throws with the offending id named. Returns the
+    /// validated list unchanged (the caller owns ordering).
+    /// </summary>
+    private static IReadOnlyList<string> ValidateHelperScope(IReadOnlyList<string> scope)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        foreach (var id in scope)
+        {
+            if (!HelperScope.IsKnownAction(id))
+                throw new ArgumentException(
+                    $"Scope entry '{id}' is not part of the closed helper vocabulary (ADR 0308 D3).",
+                    nameof(scope));
+        }
+
+        return scope;
+    }
+
     // ── Components + profile (plan step 6) ───────────────────────────────
 
     // ── Admin community management (add / edit / enable-disable, GlobalAdmin
