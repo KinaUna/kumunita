@@ -9,6 +9,7 @@ related:
   - docs/plans-milestones/plan-improve-society.md
   - docs/plans-milestones/in-progress/i35-prompt.md
 lane: improve-society
+landed: 46fb267d
 updated: 2026-12-10
 ---
 
