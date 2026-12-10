@@ -90,6 +90,14 @@ public static class CoreDocTypes
         opts.Schema.For<CommunityMembershipRequest>()
                .UniqueIndex(r => r.ComponentId, r => r.UserId);   // business key
 
+        // Managed-account request lane (ADR 0308 D2): one row per requesting
+        // resident — the pending-approval state for a resident requesting a
+        // managed account for an adult (the CommunityMembershipRequest shape,
+        // minus the second key: the requested person has no account yet). A
+        // re-request after a resolution resets the row.
+        opts.Schema.For<ManagedAccountRequest>()
+               .UniqueIndex(r => r.RequesterId);
+
         // Identity
         opts.Schema.For<IdentityToken>();
         // M19 (ADR 0120, D2) — the admin-settled guest standing. A Marten-native

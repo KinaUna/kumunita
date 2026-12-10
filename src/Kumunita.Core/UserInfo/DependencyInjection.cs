@@ -34,6 +34,7 @@ public static class UserInfoModule
         services.AddTransient<ICommunityMembershipService, CommunityMembershipService>();
         services.AddTransient<IGuardianService, GuardianService>();
         services.AddTransient<IProfileSettingsService, ProfileSettingsService>();
+        services.AddTransient<IManagedAccountService, ManagedAccountService>();
 
         // M2 (plan U5) + IMPROVE-CODE-2 C2-03: the directory-side composition
         // root. Registered against both the concrete (for the existing
