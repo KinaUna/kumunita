@@ -10,6 +10,7 @@ related:
   - docs/plans-milestones/in-progress/i41-prompt.md
 lane: improve-society
 updated: 2026-12-11
+landed: 8cb7e890
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
