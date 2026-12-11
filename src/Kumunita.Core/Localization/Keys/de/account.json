@@ -104,5 +104,7 @@
   "account.invite_pending_approval": "Deine Einladung f\u00FCr {0} wartet auf Genehmigung. Eine/r GlobalAdmin pr\u00FCft sie.",
   "account.invite_off": "Einladungen durch Bewohner:innen sind f\u00FCr diese Gemeinschaft nicht aktiviert. Bitte kontaktiere eine/n GlobalAdmin.",
   "account.invite_invalid_email": "Keine g\u00FCltige E-Mail-Adresse.",
-  "account.invite_already_invited": "{0} hat bereits eine aktive Einladung."
+  "account.invite_already_invited": "{0} hat bereits eine aktive Einladung.",
+  "account.act_as_banner": "Du handelst als",
+  "account.act_as_switch_back": "Zurück zu dir selbst"
 }

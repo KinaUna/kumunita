@@ -6,6 +6,7 @@ using Kumunita.Web.Controllers;
 using Kumunita.Web.Security;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -97,6 +98,70 @@ public class ActingAsControllerTests
         await userInfo.Received(1).RecordActingAsSwitchAsync(Subject, null, "delegation.switch-clear");
     }
 
+    // ── returnUrl (the house nav-form idiom — the account-menu / banner) ──
+
+    [Fact]
+    public async Task SwitchOn_WithReturnUrl_RedirectsBack()
+    {
+        // The account-menu form supplies a returnUrl (the house /theme /language
+        // idiom) — the switch-on sets the cookie, fills the context, audits,
+        // then redirects back to the page (the persistent banner renders on
+        // the return trip — the done-when). The returnUrl is a local url
+        // (Url.IsLocalUrl guard — open-redirect safe).
+        var userInfo = Substitute.For<IUserInfoService>();
+        userInfo.GetActiveGrantForOwnerAsync(Subject, OwnerId)
+            .Returns(Task.FromResult(MakeGrant()));
+
+        var (controller, context, actingAs) = Build(userInfo, authenticated: true);
+
+        var result = await controller.SwitchOn(OwnerId, returnUrl: "/home");
+
+        Assert.IsType<RedirectResult>(result);                             // a redirect, not a 200
+        Assert.Equal("/home", ((RedirectResult)result).Url);
+        Assert.Equal(OwnerId, actingAs.ActingAsOwnerId);                  // the context is still filled
+        await userInfo.Received(1).RecordActingAsSwitchAsync(Subject, OwnerId, "delegation.switch-on");
+    }
+
+    [Fact]
+    public async Task SwitchOn_WithNonLocalReturnUrl_FallsBackToOk()
+    {
+        // An open-redirect returnUrl (Url.IsLocalUrl false) is rejected — the
+        // switch still succeeds (cookie set, context filled, audit row) but the
+        // response is Ok(), not a redirect (the house /theme idiom's safety
+        // floor: never redirect to a remote host).
+        var userInfo = Substitute.For<IUserInfoService>();
+        userInfo.GetActiveGrantForOwnerAsync(Subject, OwnerId)
+            .Returns(Task.FromResult(MakeGrant()));
+
+        var (controller, context, actingAs) = Build(userInfo, authenticated: true);
+
+        var result = await controller.SwitchOn(OwnerId, returnUrl: "https://evil.example/phish");
+
+        Assert.IsType<OkResult>(result);                                   // 200 (the redirect is refused)
+        Assert.Equal(OwnerId, actingAs.ActingAsOwnerId);                  // the switch still landed
+        await userInfo.Received(1).RecordActingAsSwitchAsync(Subject, OwnerId, "delegation.switch-on");
+    }
+
+    [Fact]
+    public async Task SwitchClear_WithReturnUrl_RedirectsBack()
+    {
+        // The banner's "switch back" form supplies a returnUrl (the house /theme
+        // /language idiom) — the switch-clear clears the cookie + the context,
+        // audits, then redirects back to the page (the banner disappears on
+        // the return trip).
+        var userInfo = Substitute.For<IUserInfoService>();
+
+        var (controller, context, actingAs) = Build(userInfo, authenticated: true);
+        actingAs.SetActingAs(OwnerId);   // a prior switch-on left a marker
+
+        var result = await controller.SwitchClear(returnUrl: "/home");
+
+        Assert.IsType<RedirectResult>(result);                             // a redirect, not a 200
+        Assert.Equal("/home", ((RedirectResult)result).Url);
+        Assert.Null(actingAs.ActingAsOwnerId);                             // the context is cleared
+        await userInfo.Received(1).RecordActingAsSwitchAsync(Subject, null, "delegation.switch-clear");
+    }
+
     // ── Harness ──────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -116,6 +181,13 @@ public class ActingAsControllerTests
 
         var actingAs = new ActingAsContext();
 
+        // The returnUrl guard (Url.IsLocalUrl — the house /theme idiom's
+        // open-redirect safety floor) resolves through IUrlHelper. A real
+        // IUrlHelper needs a full routing pipeline; this stub implements the
+        // one method the controller touches, mirroring UrlHelper.IsLocalUrl's
+        // core rule (a local url starts with "/" and carries no scheme; a
+        // remote url — a scheme, or a protocol-relative "//host" — is not
+        // local, the open-redirect shape the returnUrl guard refuses).
         var services = new ServiceCollection()
             .AddSingleton(userInfo)
             .AddSingleton<IActingAsContext>(actingAs)
@@ -126,7 +198,12 @@ public class ActingAsControllerTests
 
         var controller = new ActingAsController(userInfo, actingAs)
         {
-            ControllerContext = new ControllerContext { HttpContext = context }
+            ControllerContext = new ControllerContext { HttpContext = context },
+            // The returnUrl guard (Url.IsLocalUrl — the house /theme idiom's
+            // open-redirect safety floor) resolves through this (the
+            // NavLayoutControllerTests.LocalUrlHelper house idiom — set
+            // directly, no routing pipeline).
+            Url = new LocalUrlHelper()
         };
 
         return (controller, context, actingAs);
@@ -147,4 +224,27 @@ public class ActingAsControllerTests
         To = null,
         RevokedBy = null
     };
+}
+
+/// <summary>
+/// A minimal <see cref="IUrlHelper"/> for the harness (the
+/// <see cref="NavLayoutControllerTests.LocalUrlHelper"/> house idiom) —
+/// implements the <c>IUrlHelper</c> surface the test project's ASP.NET Core
+/// version requires, with the one method <see cref="ActingAsController"/>
+/// actually touches (<c>Url.IsLocalUrl</c> — the returnUrl guard, the house
+/// /theme /language idiom's open-redirect safety floor) mirroring the house
+/// rule: a local url starts with "/" and is not protocol-relative (the second
+/// char is neither "/" nor "\"); a remote url (a scheme, or a
+/// "//host" form) is not local (the open-redirect shape the returnUrl guard
+/// refuses). Set directly on <c>controller.Url</c> (no routing pipeline).
+/// </summary>
+internal sealed class LocalUrlHelper : IUrlHelper
+{
+    public ActionContext ActionContext { get; } = new();
+    public string Action(UrlActionContext actionContext) => "/";
+    public string Content(string? content) => content ?? string.Empty;
+    public bool IsLocalUrl(string? url) =>
+        !string.IsNullOrEmpty(url) && url[0] == '/' && url.Length > 1 && url[1] != '/' && url[1] != '\\';
+    public string RouteUrl(UrlRouteContext routeContext) => "/";
+    public string Link(string? linkName, object? values) => "/";
 }

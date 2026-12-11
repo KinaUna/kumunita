@@ -153,6 +153,25 @@ public sealed class UserInfoService(IDocumentStore store, IServiceProvider? serv
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<DelegationGrant>> GetActiveGrantsAsync(string delegateId)
+    {
+        // The plural form of the grant read (ADR 0308 D9): the whole set of the
+        // helper's live grants, one per managed account they may act for — the
+        // account-menu "Act as …" list reads through this. Live rows
+        // (invariant C-4); "active" = DelegationGrant.IsActiveAt (the
+        // invariant-C-2 window predicate), the same source of truth the two
+        // singular reads above use. Empty when the helper holds no live grant.
+        await using var session = store.QuerySession();
+        var grants = await session
+            .Query<DelegationGrant>()
+            .Where(g => g.DelegateId == delegateId)
+            .ToListAsync()
+            .ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow;
+        return grants.Where(g => g.IsActiveAt(delegateId, now)).ToList();
+    }
+
+    /// <inheritdoc />
     public async Task<bool> CanActForAsync(string helperId, string managedAccountId, string actionId)
     {
         // The acting-as resolution (ADR 0308 D3/D9): "may this actor perform

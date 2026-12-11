@@ -50,6 +50,21 @@ public interface IUserInfoService
     Task<DelegationGrant?> GetActiveGrantForOwnerAsync(string delegateId, string? ownerId);
 
     /// <summary>
+    /// The helper's live, unexpired, unrevoked grants — every managed account
+    /// <paramref name="delegateId"/> may act for (ADR 0308 D9: "one helper may
+    /// serve several managed accounts"). The plural form of
+    /// <see cref="GetActiveGrantAsync(string)"/>: instead of the first active
+    /// grant, the whole set. The account-menu "Act as …" list reads through
+    /// this — each managed account the helper holds a live grant for is one
+    /// entry (the per-named-owner, never-first-grant-only rule, ADR 0308 D9).
+    /// Empty when the helper holds no live grant (they act as themselves).
+    /// Live rows (invariant C-4: no projection); "active" =
+    /// <see cref="DelegationGrant.IsActiveAt"/> (the invariant-C-2 window
+    /// predicate), the same source of truth the two singular reads use.
+    /// </summary>
+    Task<IReadOnlyList<DelegationGrant>> GetActiveGrantsAsync(string delegateId);
+
+    /// <summary>
     /// The acting-as resolution (ADR 0308 D3/D9): "may this actor perform
     /// <paramref name="actionId"/> for managed account <paramref name="managedAccountId"/>?"
     /// Answered from the **live** grant rows (invariant C-4: no projection,

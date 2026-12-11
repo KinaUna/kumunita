@@ -7,6 +7,67 @@
 @inject IIdentityService Identity
 @inject Kumunita.Core.UserInfo.IUserInfoService UserInfo
 @inject Kumunita.Core.InstanceStatus.IInstanceStatusService InstanceStatus
+@inject Kumunita.Core.Authorization.IActingAsContext ActingAs
+@* ADR 0308 D9 — the persistent "You're acting as X — switch back" banner.
+   Rendered on EVERY page while the signed-in helper holds a live acting-as
+   marker (the done-when), and on NO page otherwise. It lives ABOVE the
+   .kmb-notices strip (a sibling, not a child), so the ADR 0176 notice-strip
+   fold (which keys off data-kmb-notice INSIDE .kmb-notices) can never hide
+   it: the acting-as standing is a hard context signal, not a dismissible
+   notice. The state is read from the per-request IActingAsContext (the
+   ADR 0308 D9 + ADR 0001 §B thin-token invariant — the acting-as standing
+   is NEVER an identity claim; the I37 middleware fills this context from
+   the data-protected cookie marker, validated against a live grant on
+   every request — invariant C-4). A null / empty ActingAsOwnerId (the
+   common case — the helper is themself) renders nothing: no block, no
+   noise. The switch-back lane is an antiforgery-covered POST
+   /acting-as/clear form (the global AutoValidateAntiforgeryTokenAttribute
+   gate; the I37 endpoint clears the cookie + the context, audits the
+   switch, and — with the hidden returnUrl (the house /theme /language
+   idiom) — redirects back so the banner disappears on the return trip).
+   The managed account's display name is resolved from its own profile
+   (the ADR 0308 D4 display contract renders the name, not the subject id);
+   a profile read failure degrades to the subject id (the banner still
+   renders — the switch still works). The read is one profile row, and it
+   runs ONLY when ActingAsOwnerId is non-empty (the common path pays
+   nothing). The kw-l text is platform copy (the two new keys
+   account.act_as_banner + account.act_as_switch_back — the closed-set
+   KnownTranslationKeys registry, ADR 0005); the account's display name is
+   UGC (rendered as authored, never wrapped in kw-l). *@
+@if (User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(ActingAs?.ActingAsOwnerId))
+{
+    string _actingAsOwnerId = ActingAs!.ActingAsOwnerId!;
+    string _actingAsName = _actingAsOwnerId;
+    try
+    {
+        var _actingAsProfile = await UserInfo.GetProfileAsync(_actingAsOwnerId);
+        if (!string.IsNullOrWhiteSpace(_actingAsProfile?.DisplayName))
+            _actingAsName = _actingAsProfile!.DisplayName.Trim();
+    }
+    catch
+    {
+        // A profile read failure degrades to the subject id (the banner still
+        // renders — the switch still works).
+    }
+    var _actingAsReturnUrl = HttpContextAccessor.HttpContext?.Request.Path + HttpContextAccessor.HttpContext?.Request.QueryString;
+    <div class="container-fluid">
+        <div class="kmb-notice alert alert-info py-2" role="status" data-acting-as-banner="@_actingAsOwnerId">
+            <span>
+                <kw-l key="account.act_as_banner">You're acting as</kw-l>
+                <span class="ms-1 fw-semibold">@_actingAsName</span>
+            </span>
+            <span class="ms-2">
+                <form method="post" action="/acting-as/clear" class="m-0 d-inline-block">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@_actingAsReturnUrl" />
+                    <button type="submit" class="btn btn-link p-0 alert-link">
+                        <kw-l key="account.act_as_switch_back">Switch back to yourself</kw-l>
+                    </button>
+                </form>
+            </span>
+        </div>
+    </div>
+}
 @* IMPROVE-CODE C11 — extracted from _Layout.cshtml (the .kmb-notices
    region: the flash toast, the pinned announcement, the guest notice,
    the onboarding banner, and the What's-new toast). The markup, the

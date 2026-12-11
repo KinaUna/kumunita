@@ -317,7 +317,125 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
         }
     }
 
-    // ── shared bootstrap: fresh scratch DB + applied schema + document registrations ──
+    // ── the plural grant read (the account-menu "Act as …" list) ───────────────
+
+    [Fact]
+    public async Task GetActiveGrantsAsync_ReturnsEveryLiveGrantForTheHelper()
+    {
+        var store = await BootStoreAsync();
+        var svc = new UserInfoService(store);
+
+        const string managedA = "u-managed-actas-a";
+        const string managedB = "u-managed-actas-b";
+        const string helper = "u-helper-actas-1";
+
+        // One helper serves two managed accounts (ADR 0308 D9: "one helper may
+        // serve several managed accounts") — the plural read returns BOTH, not
+        // first-grant-only (the account-menu "Act as …" list's contract).
+        await svc.CreateGrantAsync(managedA, helper, actorId: managedA);
+        await svc.CreateGrantAsync(managedB, helper, actorId: managedB);
+
+        var grants = await svc.GetActiveGrantsAsync(helper);
+        Assert.Equal(2, grants.Count);
+        Assert.Equal(
+            new[] { managedA, managedB },
+            grants.Select(g => g.OwnerId).OrderBy(o => o));
+
+        // Each returned grant is live (the invariant-C-2 window predicate held
+        // at read time — the list never carries a revoked / expired / gone row).
+        foreach (var g in grants)
+            Assert.True(g.IsActiveAt(helper, DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public async Task GetActiveGrantsAsync_ExcludesRevokedAndExpiredGrants()
+    {
+        var store = await BootStoreAsync();
+        var svc = new UserInfoService(store);
+
+        const string liveOwner = "u-managed-actas-live";
+        const string revokedOwner = "u-managed-actas-revoked";
+        const string helper = "u-helper-actas-2";
+
+        // A live grant + a revoked grant for the same helper.
+        await svc.CreateGrantAsync(liveOwner, helper, actorId: liveOwner);
+        var revokedGrant = await svc.CreateGrantAsync(revokedOwner, helper, actorId: revokedOwner);
+        await svc.RevokeGrantAsync(revokedGrant.Id, revokedOwner);
+
+        // An expired grant (To in the past) seeded directly — the window
+        // predicate (invariant C-2) refuses it.
+        var expired = new DelegationGrant
+        {
+            Id = "grant-expired-actas",
+            OwnerId = "u-managed-actas-expired",
+            DelegateId = helper,
+            Scope = [.. HelperScope.Preset],
+            From = DateTimeOffset.UtcNow.AddDays(-30),
+            To = DateTimeOffset.UtcNow.AddDays(-1) // strictly past
+        };
+        await using (var session = store.OpenSession(new SessionOptions()))
+        {
+            session.Store(expired);
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var grants = await svc.GetActiveGrantsAsync(helper);
+
+        // Only the live grant survives (the revoked + expired are filtered out —
+        // the "Act as …" list never offers a switch the controller would 404).
+        Assert.Single(grants);
+        Assert.Equal(liveOwner, grants[0].OwnerId);
+    }
+
+    [Fact]
+    public async Task GetActiveGrantsAsync_EmptyWhenNoGrant()
+    {
+        var store = await BootStoreAsync();
+        var svc = new UserInfoService(store);
+
+        // A helper who granted no account to anyone: the plural read is empty
+        // (they act as themselves — the account-menu "Act as …" section is
+        // absent, the nav's navActAsOwners stays empty).
+        var grants = await svc.GetActiveGrantsAsync("u-helper-actas-none");
+        Assert.Empty(grants);
+    }
+
+    [Fact]
+    public async Task GetActiveGrantsAsync_CoexistsWithTheSingularReads()
+    {
+        var store = await BootStoreAsync();
+        var svc = new UserInfoService(store);
+
+        const string managedA = "u-managed-actas-c-a";
+        const string managedB = "u-managed-actas-c-b";
+        const string helper = "u-helper-actas-3";
+
+        var grantA = await svc.CreateGrantAsync(managedA, helper, actorId: managedA);
+        await svc.CreateGrantAsync(managedB, helper, actorId: managedB);
+
+        // The plural read carries both…
+        var all = await svc.GetActiveGrantsAsync(helper);
+        Assert.Equal(2, all.Count);
+
+        // …the singular first-grant read still resolves a grant (unchanged —
+        // additive, the two read forms coexist).
+        var first = await svc.GetActiveGrantAsync(helper);
+        Assert.NotNull(first);
+
+        // …the named-owner read still resolves the specific owner's grant.
+        var forA = await svc.GetActiveGrantForOwnerAsync(helper, managedA);
+        Assert.NotNull(forA);
+        Assert.Equal(grantA.Id, forA!.Id);
+
+        // Revoking closes all three reads on the very next call (invariant C-4).
+        await svc.RevokeGrantAsync(grantA.Id, managedA);
+        var after = await svc.GetActiveGrantsAsync(helper);
+        Assert.Equal(1, after.Count);
+        Assert.Equal(managedB, after[0].OwnerId);
+        Assert.Null(await svc.GetActiveGrantForOwnerAsync(helper, managedA));
+    }
+
+// ── shared bootstrap: fresh scratch DB + applied schema + document registrations ──
 
     private async Task<IDocumentStore> BootStoreAsync()
     {

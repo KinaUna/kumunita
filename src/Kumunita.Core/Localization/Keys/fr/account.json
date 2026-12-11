@@ -104,5 +104,7 @@
   "account.invite_pending_approval": "Votre invitation pour {0} est en attente d\u2019approbation. Un GlobalAdmin l\u2019examinera.",
   "account.invite_off": "Les invitations par les r\u00E9sidents ne sont pas activ\u00E9es pour cette communaut\u00E9. Veuillez contacter un GlobalAdmin.",
   "account.invite_invalid_email": "Adresse e-mail non valide.",
-  "account.invite_already_invited": "{0} a d\u00E9j\u00E0 une invitation active."
+  "account.invite_already_invited": "{0} a d\u00E9j\u00E0 une invitation active.",
+  "account.act_as_banner": "Vous agissez en tant que",
+  "account.act_as_switch_back": "Revenir \u00E0 votre propre compte"
 }

@@ -3,6 +3,7 @@
 @using Kumunita.Core.UserInfo
 @using Kumunita.Core.Moderation
 @using Kumunita.Web.Security
+@inject Kumunita.Core.Authorization.IActingAsContext ActingAs
 @inject ILocalizationService Localization
 @inject ITranslationProvider Translation
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
@@ -85,6 +86,34 @@
         if (badgeObj is int i) navModerationOpenCount = i;
     }
     string navAvatarInitial = string.Empty;
+    // ADR 0308 D9 — the account-menu "Act as …" list (the managed accounts the
+    // signed-in helper may act for). One helper may serve several managed
+    // accounts, so this is the PLURAL live-grant read (GetActiveGrantsAsync),
+    // not first-grant-only: each grant's OwnerId is one entry. A read — never
+    // an access decision (the write decision is the POST /acting-as/{ownerId}
+    // switch's job, validated against the same live grants by the controller +
+    // middleware — invariant C-4, thin-token ADR 0001 §B). A helper with no
+    // live grant (the ordinary resident) sees no section at all: the read is
+    // cheap (one live row query) and the list is empty, so the section is
+    // absent rather than a dead "Act as" heading. The managed account's display
+    // name is resolved per entry (a read of the account's own profile — the
+    // ADR 0308 D4 display contract renders the name, not the subject id).
+    var navActAsOwners = new List<string>();
+    if (isAuthenticated && navAvatarSubject is not null)
+    {
+        try
+        {
+            navActAsOwners = (await UserInfo.GetActiveGrantsAsync(navAvatarSubject))
+                .Where(g => !string.IsNullOrWhiteSpace(g.OwnerId))
+                .Select(g => g.OwnerId!)
+                .Distinct()
+                .ToList();
+        }
+        catch
+        {
+            navActAsOwners = new List<string>();   // fail-closed: the section is simply absent
+        }
+    }
     // The dropdown toggle's label: the resident's display name, falling back to
     // their email when no name is set. Capped at 15 characters so the navbar
     // toggle stays narrow — the full text survives in the title attribute, and
@@ -210,6 +239,65 @@
                 <li class="nav-item">
                     <a class="dropdown-item text-dark" href="/reports/mine"><svg class="kmb-nav-icon kmb-icon" width="18" height="18" aria-hidden="true"><use href="#kmb-i-error-reports"/></svg><kw-l key="reports.nav">My reports</kw-l></a>
                 </li>
+                @* ADR 0308 D9 — the account-menu "Act as …" list: the managed
+                   accounts the signed-in helper may act for (one entry per live
+                   grant — one helper may serve several; per-named-owner, never
+                   first-grant-only). Rendered only when the helper holds a live
+                   grant (navActAsOwners non-empty); an ordinary resident sees no
+                   section (a dead "Act as" heading would be noise).
+                   Each entry is an antiforgery-covered POST /acting-as/{ownerId}
+                   form (the global AutoValidateAntiforgeryTokenAttribute gate;
+                   the switch validates the caller's live grant against the named
+                   owner and 404s if absent — invariant C-4). The hidden
+                   returnUrl returns the resident to this page on the redirect so
+                   the persistent banner (_LayoutNotices.cshtml) is visible — the
+                   house idiom for a nav POST (the /theme /language /sign-out
+                   forms all carry a returnUrl and the endpoint redirects; the
+                   switch's returnUrl is an optional I37 seam, defaulting to Ok()
+                   so the API-style 200 contract is unchanged when no returnUrl
+                   is supplied). The managed account's display name is resolved
+                   per entry (the ADR 0308 D4 display contract renders the name,
+                   not the subject id). The section sits in the resident surface
+                   (before the Management divider) — acting for a managed account
+                   is a helper capability, not an admin lane. The switch-back
+                   lane is in the persistent banner (_LayoutNotices.cshtml), not
+                   here (one place to return to themself, visible on every page —
+                   the done-when). *@
+                @if (navActAsOwners.Count > 0)
+                {
+                    <li><hr class="dropdown-divider" /></li>
+                    <li class="px-3 pt-2 pb-1 small text-secondary">
+                        <kw-l key="nav.act_as">Act as</kw-l>
+                    </li>
+                    <li>
+                        <ul class="list-unstyled m-0">
+                            @foreach (var ownerId in navActAsOwners)
+                            {
+                                string actAsName = ownerId;
+                                try
+                                {
+                                    var actAsProfile = await UserInfo.GetProfileAsync(ownerId);
+                                    if (!string.IsNullOrWhiteSpace(actAsProfile?.DisplayName))
+                                        actAsName = actAsProfile!.DisplayName.Trim();
+                                }
+                                catch
+                                {
+                                    // A profile read failure degrades to the subject id
+                                    // (the section still renders — the switch still works).
+                                }
+                                <li class="px-3">
+                                    <form method="post" action="@("/acting-as/" + Uri.EscapeDataString(ownerId))" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button type="submit" class="btn btn-link text-dark text-decoration-none dropdown-item px-3 py-1 text-start">
+                                            <svg class="kmb-nav-icon kmb-icon" width="18" height="18" aria-hidden="true"><use href="#kmb-i-profile"/></svg>@actAsName
+                                        </button>
+                                    </form>
+                                </li>
+                            }
+                        </ul>
+                    </li>
+                }
                 @* IMPROVE-UX A12 (ADR 0304 D6 c) — the resident's "Invite a
                    neighbour" surface: rendered only when signed in AND the
                    A11 rule (GetResidentInvitePostureAsync) returns

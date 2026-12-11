@@ -25,5 +25,6 @@
   "nav.change_password": "Skift adgangskode",
   "nav.my_data": "Mine data",
   "nav.delete_account": "Slet konto",
-  "nav.invite": "Inviter en nabo"
+  "nav.invite": "Inviter en nabo",
+  "nav.act_as": "Handle som"
 }

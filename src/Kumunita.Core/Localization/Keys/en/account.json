@@ -104,5 +104,7 @@
   "account.invite_pending_approval": "Your invitation for {0} is pending approval. A GlobalAdmin will review it.",
   "account.invite_off": "Resident invitations are not enabled for this community. Please contact a GlobalAdmin.",
   "account.invite_invalid_email": "Not a valid email address.",
-  "account.invite_already_invited": "{0} already has a live invitation."
+  "account.invite_already_invited": "{0} already has a live invitation.",
+  "account.act_as_banner": "You're acting as",
+  "account.act_as_switch_back": "Switch back to yourself"
 }

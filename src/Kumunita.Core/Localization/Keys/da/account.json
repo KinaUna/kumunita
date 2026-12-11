@@ -104,5 +104,7 @@
   "account.invite_pending_approval": "Din invitation til {0} afventer godkendelse. En GlobalAdmin vil gennemg\u00E5 den.",
   "account.invite_off": "Borgerinvitationer er ikke aktiveret for dette f\u00E6llesskab. Venligst kontakt en GlobalAdmin.",
   "account.invite_invalid_email": "Ikke en gyldig e-mailadresse.",
-  "account.invite_already_invited": "{0} har allerede en aktiv invitation."
+  "account.invite_already_invited": "{0} har allerede en aktiv invitation.",
+  "account.act_as_banner": "Du handler som",
+  "account.act_as_switch_back": "Skift tilbage til dig selv"
 }

@@ -555,6 +555,11 @@
       "id": "src/Kumunita.Web/Views/Shared/_BoardCard.cshtml",
       "max": 644,
       "adr": "0308"
+    },
+    {
+      "id": "src/Kumunita.Web/Views/Shared/_AccountNav.cshtml",
+      "max": 614,
+      "adr": "0308"
     }
   ],
   "ts": [],

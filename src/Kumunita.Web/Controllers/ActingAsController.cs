@@ -48,11 +48,13 @@ public sealed class ActingAsController(
     /// switch-on.
     /// <returns>200 on success; 404 when the caller holds no live grant owned by
     /// <paramref name="ownerId"/> (non-leaky — no grant means no standing to
-    /// name).</returns>
+    /// name). When <paramref name="returnUrl"/> is a local url, a Redirect back
+    /// to it instead (the house nav-form idiom — the persistent banner then
+    /// renders on the return trip).</returns>
     /// <exception cref="InvalidOperationException">when the caller has no subject
     /// id (an authenticated principal always does; this is a fail-closed guard).</exception>
     [HttpPost("{ownerId}")]
-    public async Task<IActionResult> SwitchOn(string ownerId)
+    public async Task<IActionResult> SwitchOn(string ownerId, string? returnUrl = null)
     {
         var helperId = KumunitaPrincipal.SubjectId(User);
         if (string.IsNullOrWhiteSpace(helperId))
@@ -79,6 +81,12 @@ public sealed class ActingAsController(
         actingAs.SetActingAs(ownerId);
         await userInfo.RecordActingAsSwitchAsync(helperId, ownerId, "delegation.switch-on");
 
+        // The account-menu form supplies a returnUrl (the house /theme /language
+        // idiom) so the switch-back + the persistent banner render on the
+        // return trip; a returnUrl-less caller (the API-style 200 contract, the
+        // I37 tested shape) still gets Ok().
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return Redirect(returnUrl);
         return Ok();
     }
 
@@ -86,10 +94,12 @@ public sealed class ActingAsController(
     /// Switch <b>back</b> to themself: clears the data-protected marker cookie +
     /// the per-request context and audits the switch-clear. Idempotent — clearing
     /// with no marker still writes the audit row (the helper explicitly returned to
-    /// being themself).
+    /// being themself). When <paramref name="returnUrl"/> is a local url, a
+    /// Redirect back to it instead (the house nav-form idiom); a returnUrl-less
+    /// caller keeps the Ok() 200 contract.
     /// </summary>
     [HttpPost("clear")]
-    public async Task<IActionResult> SwitchClear()
+    public async Task<IActionResult> SwitchClear(string? returnUrl = null)
     {
         var helperId = KumunitaPrincipal.SubjectId(User);
         if (string.IsNullOrWhiteSpace(helperId))
@@ -106,6 +116,11 @@ public sealed class ActingAsController(
         // managed account to name).
         await userInfo.RecordActingAsSwitchAsync(helperId, null, "delegation.switch-clear");
 
+        // The banner's "switch back" form supplies a returnUrl (the house /theme
+        // /language idiom) so the banner disappears on the return trip; a
+        // returnUrl-less caller (the API-style 200 contract) still gets Ok().
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return Redirect(returnUrl);
         return Ok();
     }
 
