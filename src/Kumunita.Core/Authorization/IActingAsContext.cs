@@ -1,0 +1,31 @@
+namespace Kumunita.Core.Authorization;
+
+/// <summary>
+/// The request-scoped "acting as" context (ADR 0308 D9): the managed account a
+/// helper is currently acting for, <b>never</b> an identity claim (the
+/// thin-token invariant, ADR 0001 §B). Default <c>null</c> — no switch: the
+/// helper is themself and the pre-existing always-on grant resolution applies.
+/// <para>
+/// The <b>value</b> is the managed account's subject id (the grant's
+/// <c>OwnerId</c>). The Web unit that follows this resolution owns the
+/// data-protected cookie + the middleware that fills it; this seam is the
+/// resolution side's read of it (invariant C-4: the grant is re-resolved from
+/// the live rows on every decision, so a revoked grant refuses on the very
+/// next call — the cookie is never trusted as standing).
+/// </para>
+/// </summary>
+public interface IActingAsContext
+{
+    /// <summary>The managed account the helper acts for; null when no switch is set.</summary>
+    string? ActingAsOwnerId { get; }
+}
+
+/// <summary>
+/// The no-switch default (ADR 0308 D9): no acting-as marker. The DI
+/// registration binds this as the default <see cref="IActingAsContext"/>; the
+/// Web unit replaces it per request with the cookie-backed instance (I37).
+/// </summary>
+public sealed class NoActingAsContext : IActingAsContext
+{
+    public string? ActingAsOwnerId => null;
+}

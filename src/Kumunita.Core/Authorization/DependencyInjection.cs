@@ -27,6 +27,13 @@ public static class AuthorizationModule
     {
         services.AddTransient<IAuthorizationService, AuthorizationService>();
 
+        // ADR 0308 D9 — the acting-as context's default is **no switch** (the
+        // helper is themself; the pre-existing always-on grant resolution
+        // applies). The Web unit that follows owns the cookie-backed
+        // per-request instance (the middleware replaces this registration);
+        // the default keeps every non-acting request on the old behavior.
+        services.AddSingleton<IActingAsContext, NoActingAsContext>();
+
         // Step-7 (M1 plan §6.4): the AuditPurge tiering is per-instance
         // config, not improvised (§5: "the purge decision ... is set in the
         // job's config").

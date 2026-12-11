@@ -130,6 +130,107 @@ public sealed class UserInfoService(IDocumentStore store, IServiceProvider? serv
         return grants.FirstOrDefault(g => g.IsActiveAt(delegateId, now));
     }
 
+    /// <inheritdoc />
+    public async Task<DelegationGrant?> GetActiveGrantForOwnerAsync(string delegateId, string? ownerId)
+    {
+        // The named-owner form of the grant query (ADR 0308 D9): the "acting as"
+        // switch asks which grant the helper holds for the account it acts for.
+        // A blank owner is not a switch — the pre-existing always-on form above
+        // applies (the caller falls back to GetActiveGrantAsync). Live rows
+        // (ADR 0308 D9); "active" = DelegationGrant.IsActiveAt (the
+        // invariant-C-2 window predicate).
+        if (string.IsNullOrWhiteSpace(ownerId))
+            return null;
+
+        await using var session = store.QuerySession();
+        var grants = await session
+            .Query<DelegationGrant>()
+            .Where(g => g.DelegateId == delegateId && g.OwnerId == ownerId)
+            .ToListAsync()
+            .ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow;
+        return grants.FirstOrDefault(g => g.IsActiveAt(delegateId, now));
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> CanActForAsync(string helperId, string managedAccountId, string actionId)
+    {
+        // The acting-as resolution (ADR 0308 D3/D9): "may this actor perform
+        // actionId for managedAccountId?" — answered from the LIVE grant rows
+        // (invariant C-4: no projection, no identity claim). True only when the
+        // helper holds a live, unexpired, unrevoked grant owned by the managed
+        // account whose scope carries actionId. A Never id can never resolve
+        // true by construction (the narrowable-only rule — HelperScope.Narrow
+        // removes, never adds); expired/revoked grants refuse; a blank managed
+        // account id refuses. Audit-by-default: a refusal appends one
+        // delegation.resolve row (Outcome Deny, Via Delegation) in the same
+        // posture the Authorization service uses for denied reads; a successful
+        // read appends none (the ADR 0308 D4 display contract renders the name).
+        if (string.IsNullOrWhiteSpace(managedAccountId) || string.IsNullOrWhiteSpace(helperId)
+            || string.IsNullOrWhiteSpace(actionId))
+        {
+            await AppendRefusalAuditAsync(helperId, managedAccountId, actionId, targetId: null).ConfigureAwait(false);
+            return false;
+        }
+
+        DelegationGrant? grant;
+        await using (var session = store.QuerySession())
+        {
+            var grants = await session
+                .Query<DelegationGrant>()
+                .Where(g => g.DelegateId == helperId && g.OwnerId == managedAccountId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            var now = DateTimeOffset.UtcNow;
+            grant = grants.FirstOrDefault(g => g.IsActiveAt(helperId, now));
+        }
+
+        if (grant is null)
+        {
+            // No live grant owned by the managed account for this helper —
+            // the refusal's record (audit-by-default).
+            await AppendRefusalAuditAsync(helperId, managedAccountId, actionId, targetId: null).ConfigureAwait(false);
+            return false;
+        }
+
+        if (!grant.Scope.Contains(actionId))
+        {
+            // The grant exists but does not carry the action — refused, and
+            // recorded (the targetId names the grant that refused).
+            await AppendRefusalAuditAsync(helperId, managedAccountId, actionId, targetId: grant.Id).ConfigureAwait(false);
+            return false;
+        }
+
+        // Resolved — no audit row on the success path (a read; the display
+        // contract renders the name).
+        return true;
+    }
+
+    private async Task AppendRefusalAuditAsync(
+        string helperId, string managedAccountId, string actionId, string? targetId)
+    {
+        // The refusal's record (audit-by-default, ADR 0308 D3/D9): one
+        // delegation.resolve row, Outcome Deny, Via Delegation — the acting
+        // identity stays traceable (the acting-identity requirement, ADR
+        // 0308 D9). Written in its own commit
+        // (the caller owns no transaction here — the resolution is a read lane,
+        // the same posture as the Authorization service's standalone CanAsync).
+        await using var session = store.OpenSession(new SessionOptions());
+        session.Store(new Authorization.AccessAudit
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            At = DateTimeOffset.UtcNow,
+            ActorId = helperId,
+            EffectivePrincipalId = managedAccountId,
+            Action = "delegation.resolve",
+            TargetKind = "delegation_grant",
+            TargetId = targetId,
+            Via = Authorization.AccessVia.Delegation,
+            Outcome = Authorization.AccessOutcome.Deny
+        });
+        await session.SaveChangesAsync().ConfigureAwait(false);
+    }
+
     // ── Group lifecycle (plan step 4 — one session + one SaveChangesAsync) ──
 
     /// <inheritdoc />

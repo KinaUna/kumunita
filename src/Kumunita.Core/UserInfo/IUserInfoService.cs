@@ -37,6 +37,53 @@ public interface IUserInfoService
     Task<DelegationGrant?> GetActiveGrantAsync(string delegateId);
 
     /// <summary>
+    /// The delegate's active grant for one named managed account (ADR 0308 D9 —
+    /// the named-owner form of the grant query the "acting as" switch needs):
+    /// the live, unexpired, unrevoked grant the managed account
+    /// <paramref name="ownerId"/> granted to <paramref name="delegateId"/>.
+    /// Null when <paramref name="ownerId"/> is null/blank (no switch — the
+    /// pre-existing <see cref="GetActiveGrantAsync(string)"/> form applies),
+    /// or when no such grant exists (revoked / expired / not granted). One
+    /// helper may serve several managed accounts; this read is per named owner,
+    /// not first-grant-only.
+    /// </summary>
+    Task<DelegationGrant?> GetActiveGrantForOwnerAsync(string delegateId, string? ownerId);
+
+    /// <summary>
+    /// The acting-as resolution (ADR 0308 D3/D9): "may this actor perform
+    /// <paramref name="actionId"/> for managed account <paramref name="managedAccountId"/>?"
+    /// Answered from the **live** grant rows (invariant C-4: no projection,
+    /// no identity claim — thin-token, fat-authorization): true only when
+    /// <paramref name="helperId"/> holds a live, unexpired, unrevoked grant
+    /// <b>owned by</b> <paramref name="managedAccountId"/> whose scope carries
+    /// <paramref name="actionId"/>.
+    /// <para>
+    /// A <b>Never</b> action id (the closed helper vocabulary's excluded set —
+    /// account management, grant changes, export, delete, voting) can never
+    /// resolve true by construction: <see cref="HelperScope.Narrow"/> only
+    /// removes, so a Never id never enters a grant's scope, and the resolution
+    /// refuses it even if one were present. Expired grants (<c>To</c> &lt; now)
+    /// and revoked grants refuse. A blank/unknown <paramref name="managedAccountId"/>
+    /// refuses (no grant can be owned by it).
+    /// </para>
+    /// <para>
+    /// <b>Audit posture (audit-by-default):</b> a resolution that <b>refuses</b>
+    /// an action appends one <c>delegation.resolve</c> audit row
+    /// (<c>Outcome: Deny</c>, <c>Via: Delegation</c>, targetKind
+    /// "delegation_grant", targetId = the grant id when one was found) — the
+    /// refusal's record, in the caller's decision posture. A <b>successful</b>
+    /// resolution that is merely a read appends none (the ADR 0308 D4 display
+    /// contract renders the name; the audit row is the refusal's record).
+    /// </para>
+    /// </summary>
+    /// <param name="helperId">The acting helper's subject id.</param>
+    /// <param name="managedAccountId">The managed account the helper acts for.</param>
+    /// <param name="actionId">The action id from the closed helper vocabulary
+    /// (<see cref="HelperScope"/>).</param>
+    /// <returns>True when the helper's standing resolves for the action.</returns>
+    Task<bool> CanActForAsync(string helperId, string managedAccountId, string actionId);
+
+    /// <summary>
     /// Create a group (owner = the creator; membership starts as owner-only).
     /// <paramref name="isPrivate"/> (ADR 0010) sets <see cref="Group.IsPrivate"/>
     /// at creation — <c>false</c> (the default: a group is public unless the

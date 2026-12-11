@@ -57,7 +57,10 @@ namespace Kumunita.Core.Authorization;
 /// identity is traceable.
 /// </para>
 /// </summary>
-public sealed class AuthorizationService(IDocumentStore store, IUserInfoService userInfoService)
+public sealed class AuthorizationService(
+    IDocumentStore store,
+    IUserInfoService userInfoService,
+    IActingAsContext? actingAs = null)
     : IAuthorizationService
 {
     // ── Frozen §A signatures (the public contract) ───────────────────────
@@ -167,7 +170,10 @@ public sealed class AuthorizationService(IDocumentStore store, IUserInfoService 
         // Delegation (G·6, C2): an in-scope `read` grant ⇒ the **owner's**
         // standing; an out-of-scope grant ⇒ the delegate acts as themself
         // (M1's acting-identity rule) and still audits Via Delegation.
-        var grant = await userInfoService.GetActiveGrantAsync(actorId).ConfigureAwait(false);
+        // ADR 0308 D9 — the named-owner form: while a helper acts for a
+        // managed account, the grant resolved is the one the managed account
+        // granted them (null marker ⇒ the pre-existing always-on read).
+        var grant = await ResolveActiveGrantAsync(actorId).ConfigureAwait(false);
         var inScope = grant is not null && grant.Scope.Contains(AccessAction.Read.Id);
         var principal = inScope ? grant!.OwnerId : actorId;
         var isDelegated = grant is not null;
@@ -569,7 +575,7 @@ public sealed class AuthorizationService(IDocumentStore store, IUserInfoService 
             await userInfoService.GetEffectiveCommunityIdsAsync(actorId).ConfigureAwait(false),
             StringComparer.Ordinal);
 
-        var grant = await userInfoService.GetActiveGrantAsync(actorId).ConfigureAwait(false);
+        var grant = await ResolveActiveGrantAsync(actorId).ConfigureAwait(false);
         if (grant is null)
             return new ActorContext(actorId, groupIds, communityIdsSet, IsDelegated: false);
 
@@ -583,6 +589,24 @@ public sealed class AuthorizationService(IDocumentStore store, IUserInfoService 
         // true so the Deny row carries Via = Delegation (invariant C2, the
         // "acting identity" requirement).
         return new ActorContext(actorId, groupIds, communityIdsSet, IsDelegated: true);
+    }
+
+    // ── The acting-as grant resolution (ADR 0308 D9) ─────────────────────
+
+    private async Task<DelegationGrant?> ResolveActiveGrantAsync(string actorId)
+    {
+        // ADR 0308 D9 — the named-owner form of the grant query. While a
+        // helper acts for a managed account (the "acting as" marker, a
+        // data-protected cookie — never an identity claim), the grant
+        // resolved is the one the managed account granted the helper; with
+        // no marker the pre-existing always-on read applies (the helper's
+        // own active grant). Live rows re-resolved per call (invariant C-4):
+        // a revoked or expired grant refuses on the very next decision.
+        var actingAsOwnerId = actingAs?.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(actingAsOwnerId))
+            return await userInfoService.GetActiveGrantAsync(actorId).ConfigureAwait(false);
+
+        return await userInfoService.GetActiveGrantForOwnerAsync(actorId, actingAsOwnerId).ConfigureAwait(false);
     }
 
     private Task<bool> HasBreakGlassAsync(IDocumentSession session, string userId)
