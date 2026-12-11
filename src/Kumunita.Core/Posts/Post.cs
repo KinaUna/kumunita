@@ -174,4 +174,28 @@ public sealed class Post
     /// pin, F11).
     /// </summary>
     public IReadOnlyList<string> TagIds { get; set; } = [];
+
+    // ADR 0308 D4 acted-by ADD (ADR 0004 §B.1 additive — the 9th additive Post
+    // field after M3b's Status, ADR 0013's GroupId, ADR 0018's LanguageCode,
+    // ADR 0024's DeletedAt, RC's ImageIds, ATT's AttachmentIds, ADR 0037's
+    // IsDraft, TG's TagIds):
+    /// <summary>
+    /// The helper subject id that <b>acted</b> for <see cref="AuthorId"/>
+    /// (ADR 0308 D4 — the display contract's write side: authored content
+    /// renders *"Ingrid Hansen · via Per"*; the render is the follow-on
+    /// <c>_Byline</c> unit, this field is the storage half). <c>null</c> by
+    /// default — no acting-as switch is set, so the author is themself (the
+    /// thin-token invariant, ADR 0308 D9 + ADR 0001 §B: the acting-as state
+    /// is read from the per-request <c>IActingAsContext</c>, never from an
+    /// identity claim). Written **only** by the batch-1 write lanes while a
+    /// helper acts for a managed account (the create / reply lanes on
+    /// <see cref="PostService"/> and <see cref="GroupPostService"/>); it
+    /// records the pair alongside <see cref="AuthorId"/> (the managed account
+    /// the content is attributed to). The display contract is a render
+    /// contract, not a storage decision (ADR 0308 D4) — nothing else changes
+    /// semantics when this field is set. Additive — Marten's schema builder
+    /// picks up the new field on the existing doc-type surface (ADR 0004
+    /// §B.1); no seed reset, no schema-file change.
+    /// </summary>
+    public string? ActedById { get; set; }
 }

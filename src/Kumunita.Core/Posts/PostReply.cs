@@ -97,4 +97,25 @@ public sealed class PostReply
     /// idempotent, no seed reset; ADR 0034, C-ATT·5).
     /// </summary>
     public IReadOnlyList<string> AttachmentIds { get; set; } = [];
+
+    // ADR 0308 D4 acted-by ADD (ADR 0004 §B.1 additive — the 6th additive
+    // PostReply field after ADR 0016's Modified, ADR 0018's LanguageCode,
+    // ADR 0024's DeletedAt, RC's ImageIds, ATT's AttachmentIds):
+    /// <summary>
+    /// The helper subject id that <b>acted</b> for <see cref="AuthorId"/>
+    /// (ADR 0308 D4 — the display contract's write side; the render is the
+    /// follow-on <c>_Byline</c> unit, this field is the storage half).
+    /// <c>null</c> by default — no acting-as switch is set, so the replier is
+    /// themself (the thin-token invariant, ADR 0308 D9 + ADR 0001 §B: the
+    /// acting-as state is read from the per-request <c>IActingAsContext</c>,
+    /// never from an identity claim). Written **only** by the batch-1 reply
+    /// write lane (<see cref="PostService.CreateReplyAsync"/>, the single
+    /// lane-neutral reply method shared by the community and group-post lanes)
+    /// while a helper acts for a managed account; it records the pair
+    /// alongside <see cref="AuthorId"/> (the managed account the reply is
+    /// attributed to). Additive — Marten's schema builder picks up the new
+    /// field on the existing doc-type surface (ADR 0004 §B.1); no seed reset,
+    /// no schema-file change.
+    /// </summary>
+    public string? ActedById { get; set; }
 }

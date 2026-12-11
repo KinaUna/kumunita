@@ -69,6 +69,15 @@ public partial class PostService
     // `Mentions.MentionService` (composing the frozen `DirectoryService` read).
     private readonly Mentions.IMentionService? _mentions;
 
+    // ADR 0308 D4 — the request-scoped acting-as marker seam (the Web unit's
+    // cookie-backed instance; the Core default is the no-switch singleton).
+    // **Optional** (nullable default, the same CS1736 shape as `_tags` /
+    // `_notifications`) so the existing test call sites that construct
+    // `PostService` positionally keep compiling unchanged — with no marker the
+    // author is themself and `ActedById` stays null (the thin-token default,
+    // ADR 0308 D9). The DI registration passes the live `IActingAsContext`.
+    private readonly IActingAsContext? _actingAs;
+
     // ADR 0288 (IMPROVE-CODE C06) — the shared translation-variant write lane (a D6-legal
     // `record` in the Translations module). The six post/reply write methods below are thin
     // forwarders into these two lanes; the surface-specific data (standing matrix, the row's
@@ -81,7 +90,8 @@ public partial class PostService
     public PostService(IUserInfoService userInfo, IAuthorizationService authz, IDocumentStore store,
         ITagService? tags = null,
         INotificationEmitter? notifications = null,
-        Mentions.IMentionService? mentions = null)
+        Mentions.IMentionService? mentions = null,
+        IActingAsContext? actingAs = null)
     {
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
@@ -89,10 +99,13 @@ public partial class PostService
         _tags = tags;
         _notifications = notifications;
         _mentions = mentions;
+        _actingAs = actingAs;
         // C3-03 — the group-post lane (the 4 group-post methods live on this
         // seam; PostService keeps thin forwarders for the C08 test-compat
-        // facade). Same deps as PostService's group-post bodies used.
-        _groupPosts = new GroupPostService(store, authz, notifications, mentions);
+        // facade). Same deps as PostService's group-post bodies used (the
+        // acting-as marker passes through so the group reply lane records the
+        // same pair — ADR 0308 D4).
+        _groupPosts = new GroupPostService(store, authz, notifications, mentions, actingAs);
 
         PostTranslationLane = new TranslationLane<Post, PostTranslation>(new TranslationDescriptor<Post, PostTranslation>
         {
@@ -517,7 +530,7 @@ public partial class PostService
             AttachmentIds = draft.AttachmentIds ?? [], // ATT U4 (C-ATT·4) — populated server-side by the Web layer (AttachmentIds.ExtractAttachmentIds); null-coalesce to the POCO's non-null empty list.
             LanguageCode = await ResolveLanguageCodeAsync(draft.LanguageCode, session).ConfigureAwait(false), // ADR 0018
             IsDraft = draft.IsDraft ?? false, // ADR 0037 — draft mode: saved but invisible to all but the author.
-            Created = DateTimeOffset.UtcNow
+            ActedById = ResolveActedById(actorId), Created = DateTimeOffset.UtcNow // ADR 0308 D4 — the acting-as owner, recorded while acting
         };
 
         session.Store(post);
@@ -638,6 +651,34 @@ public partial class PostService
             return settings.DefaultLanguageCode;
 
         return "en";
+    }
+
+    /// <summary>
+    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for a batch-1 write
+    /// lane: the <b>acting-as owner</b> (the managed account the helper acts
+    /// for) while a helper acts for a managed account, <c>null</c> otherwise
+    /// (no acting-as switch is set — the author is themself, the thin-token
+    /// default, ADR 0308 D9). The acting-as state is read from the
+    /// request-scoped <see cref="IActingAsContext"/> seam (never an identity
+    /// claim — the thin-token invariant, ADR 0001 §B); the marker carries the
+    /// managed account the helper acts <b>for</b>, so the recorded pair is
+    /// <c>AuthorId = the authoring actor</c> (the signed-in principal the lane
+    /// receives) + <c>ActedById = the managed account</c> (the acting-as owner).
+    /// The display contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4)
+    /// keys off this pair — the <c>_Byline</c> unit resolves the helper's display
+    /// name from the grant. The action is within the grant's scope by the time
+    /// the lane runs — the Web layer's authorization gate (thin-token,
+    /// fat-authorization) has already resolved it against the live grant
+    /// (invariant C-2 / ADR 0308 D3); this lane records the pair, it does not
+    /// re-derive authorization.
+    /// </summary>
+    private string? ResolveActedById(string actorId)
+    {
+        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
+            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
+            return null;
+        return actingAsOwnerId;
     }
 
     /// <summary>
@@ -846,7 +887,7 @@ public partial class PostService
             Body = body ?? string.Empty,
             LanguageCode = await ResolveLanguageCodeAsync(languageCode, session).ConfigureAwait(false), // ADR 0018
             AttachmentIds = attachmentIds ?? [], // ATT U4 (C-ATT·4) — populated server-side by the Web layer (AttachmentIds.ExtractAttachmentIds); null-coalesce to the POCO's non-null empty list (the CreatePostAsync precedent).
-            Created = DateTimeOffset.UtcNow
+            ActedById = ResolveActedById(actorId), Created = DateTimeOffset.UtcNow // ADR 0308 D4 — the acting-as owner, recorded while acting (this lane is lane-neutral: community + group replies share it)
         };
 
         session.Store(reply);

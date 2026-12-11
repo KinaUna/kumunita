@@ -1,3 +1,4 @@
+using Kumunita.Core.Authorization;
 using Kumunita.Core.Mentions;
 using Kumunita.Core.Notifications;
 using Kumunita.Core.Tags;
@@ -24,7 +25,8 @@ public static class PostsModule
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<ITagService>(),
             sp.GetRequiredService<INotificationEmitter>(),
-            sp.GetRequiredService<IMentionService>()));
+            sp.GetRequiredService<IMentionService>(),
+            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
 
         // C3-03 — the group-post lane (ADR 0013) extracted from PostService as a
         // real part-vs-whole surface (the C3-00 EventRsvpGuardianService pattern).
@@ -35,7 +37,8 @@ public static class PostsModule
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<Core.Authorization.IAuthorizationService>(),
             sp.GetRequiredService<INotificationEmitter>(),
-            sp.GetRequiredService<IMentionService>()));
+            sp.GetRequiredService<IMentionService>(),
+            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
 
         return services;
     }
