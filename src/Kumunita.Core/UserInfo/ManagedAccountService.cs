@@ -30,7 +30,8 @@ namespace Kumunita.Core.UserInfo;
 public sealed class ManagedAccountService(
     IDocumentStore store,
     IIdentityService identity,
-    IUserInfoService userInfo) : IManagedAccountService
+    IUserInfoService userInfo,
+    IGuardianService guardian) : IManagedAccountService
 {
     /// <inheritdoc />
     public async Task RequestAsync(string requesterId, string displayName, DateTimeOffset consentAttested)
@@ -198,5 +199,52 @@ public sealed class ManagedAccountService(
         });
 
         await session.SaveChangesAsync().ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<ThinPrincipal> CreateManagedChildAsync(string guardianId, string displayName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(guardianId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+
+        // The child-shape guardian lane (ADR 0308 D2): the guardian creates the
+        // managed account and IS its helper. Three derivative rows, in the order
+        // the lanes sequence — the account first (the EF / identity schema, the
+        // primary domain op), then the rows that reference it:
+        //   1. the managed account (ADR 0308 D1 — no password, cannot sign in,
+        //      never mailed; its managed-account.create audit row rides the
+        //      Identity seam);
+        //   2. the helper grant (ADR 0308 D3 — owner = the managed account,
+        //      delegate = the guardian, scope = the fixed preset; the
+        //      delegation.grant audit row rides the grant seam);
+        //   3. the GuardianLink (the existing guardian lane, ADR 0028 —
+        //      controls OVER the child, the opposite direction of delegation; the
+        //      guardian.create audit row rides the link seam).
+        // The sequencing is the invitation-accept cross-store shape: the account
+        // creation first, the derivative rows second — a created-but-unlinked
+        // account can never exist (the GU formation lane's G·4 contract).
+
+        // 1. The account (the "never mailed" contract — the managed lane stages
+        //    nothing outward: no verify token, no OutboxEmail, no notification).
+        //    The createdById is the guardian (the creation lane's authority, the
+        //    ADR 0308 D1 posture — the approval lane passes the approving
+        //    GlobalAdmin, the guardian lane passes the guardian).
+        var principal = await identity.RegisterManagedAccountAsync(displayName, guardianId)
+            .ConfigureAwait(false);
+
+        // 2. The helper grant (ADR 0308 D3): owner = the managed account,
+        //    delegate = the guardian, scope = the fixed preset (no narrowing on
+        //    this lane — the narrowable-only lever belongs to the approval lane's
+        //    admin; the guardian's grant is the preset as-is).
+        await userInfo.CreateGrantAsync(principal.SubjectId, guardianId, actorId: guardianId)
+            .ConfigureAwait(false);
+
+        // 3. The guardian link (the existing GU formation seam, ADR 0028 G·4 —
+        //    idempotent for the (guardian, child) pair; writes the active row +
+        //    its guardian.create audit row in one commit).
+        await guardian.CreateGuardianLinkAsync(principal.SubjectId, guardianId)
+            .ConfigureAwait(false);
+
+        return principal;
     }
 }

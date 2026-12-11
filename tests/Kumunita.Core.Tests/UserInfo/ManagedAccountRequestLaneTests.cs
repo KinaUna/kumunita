@@ -40,7 +40,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
     public async Task RequestAsync_LandsPendingRowAndOneAuditRow_NoAccountNoGrantNoMail()
     {
         var boot = await BootAsync();
-        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo);
+        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo, boot.Guardian);
         var consentAttested = DateTimeOffset.UtcNow.AddMinutes(-5);
 
         await svc.RequestAsync("u-requester-1", "Ingrid Hansen", consentAttested);
@@ -81,7 +81,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
     public async Task ApproveAsync_CreatesManagedAccountAndGrant_FlipsRowToApproved()
     {
         var boot = await BootAsync();
-        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo);
+        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo, boot.Guardian);
 
         await svc.RequestAsync("u-requester-1", "Ingrid Hansen", DateTimeOffset.UtcNow);
         var row = await OneRowAsync(boot.Store);
@@ -132,7 +132,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
     public async Task ApproveAsync_ScopeArgument_NarrowsTheGrantedScope()
     {
         var boot = await BootAsync();
-        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo);
+        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo, boot.Guardian);
 
         await svc.RequestAsync("u-requester-1", "Ingrid Hansen", DateTimeOffset.UtcNow);
         var row = await OneRowAsync(boot.Store);
@@ -161,7 +161,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
     public async Task DeclineAsync_FlipsRowToDeclined_CreatesNoAccountNoGrant()
     {
         var boot = await BootAsync();
-        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo);
+        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo, boot.Guardian);
 
         await svc.RequestAsync("u-requester-1", "Ingrid Hansen", DateTimeOffset.UtcNow);
         var row = await OneRowAsync(boot.Store);
@@ -189,7 +189,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
     public async Task ApproveAsync_OnAlreadyResolvedRequest_Throws_AndSecondResolveIsRefused()
     {
         var boot = await BootAsync();
-        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo);
+        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo, boot.Guardian);
 
         await svc.RequestAsync("u-requester-1", "Ingrid Hansen", DateTimeOffset.UtcNow);
         var row = await OneRowAsync(boot.Store);
@@ -214,7 +214,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
     public async Task DeclineAsync_OnAlreadyResolvedRequest_Throws_AndMissingRowThrows()
     {
         var boot = await BootAsync();
-        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo);
+        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo, boot.Guardian);
 
         await svc.RequestAsync("u-requester-1", "Ingrid Hansen", DateTimeOffset.UtcNow);
         var row = await OneRowAsync(boot.Store);
@@ -238,7 +238,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
     public async Task RequestAsync_AfterResolution_ResetsTheRowToPending()
     {
         var boot = await BootAsync();
-        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo);
+        var svc = new ManagedAccountService(boot.Store, boot.Identity, boot.UserInfo, boot.Guardian);
 
         await svc.RequestAsync("u-requester-1", "Ingrid Hansen", DateTimeOffset.UtcNow);
         var row = await OneRowAsync(boot.Store);
@@ -290,7 +290,6 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
             CoreDocTypes.Configure(opts);
         });
         await store.Storage.Database.ApplyAllConfiguredChangesToDatabaseAsync(null, null, ct);
-
         // The identity schema — the only EF Core in the tree (ADR 0004), the
         // ManagedAccountTests boot shape (the approve lane crosses both stores).
         var dbOptions = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(conn).Options;
@@ -318,6 +317,11 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
         var userInfo = new UserInfoService(store);
         var recordingMailer = new RecordingMailer();
 
+        // The guardian seam (the child-shape managed-account lane takes it — the
+        // request-lane tests never call CreateManagedChildAsync, but the
+        // composition requires a live seam, the same shape as the DI wiring).
+        var guardian = new GuardianService(store);
+
         var identity = new IdentityService(
             userManager,
             store,
@@ -335,6 +339,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
             Identity = identity,
             UserManager = userManager,
             UserInfo = userInfo,
+            Guardian = guardian,
             RecordingMailer = recordingMailer
         };
     }
@@ -345,6 +350,7 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
         public required IdentityService Identity { get; init; }
         public required UserManager<User> UserManager { get; init; }
         public required IUserInfoService UserInfo { get; init; }
+        public required IGuardianService Guardian { get; init; }
         public required RecordingMailer RecordingMailer { get; init; }
     }
 

@@ -1,9 +1,16 @@
 using Kumunita.Core.Identity;
 
 namespace Kumunita.Core.UserInfo;
+// (The managed-account lanes: the adult-request shape + the child-shape
+// guardian lane, ADR 0308 D1/D2/D3.)
 
 /// <summary>
-/// The managed-account request lane (ADR 0308 D2): a resident requests a
+/// The managed-account lanes (ADR 0308): the adult-request shape (D2 — a
+/// resident requests, a GlobalAdmin approves) and the child-shape guardian lane
+/// (D2 — the guardian creates the managed account and IS its helper, no approval
+/// needed).
+/// <para>
+/// The adult-request lane: a resident requests a
 /// managed account for an adult, attesting consent; a GlobalAdmin approves or
 /// declines. <b>Approve</b> is the two-seam composition this lane exists for —
 /// the managed account itself (<see cref="IIdentityService.RegisterManagedAccountAsync"/>,
@@ -62,4 +69,47 @@ public interface IManagedAccountService
     /// <exception cref="InvalidOperationException">The request row does not exist,
     /// or is already resolved.</exception>
     Task DeclineAsync(string id, string adminId);
+
+    /// <summary>
+    /// The child-shape guardian lane (ADR 0308 D2 — "for a <b>child</b>, the
+    /// guardian lane applies unchanged — no approval needed"): the guardian
+    /// creates a <b>managed account</b> for a child without an email of their
+    /// own and becomes its <b>helper</b>. Three derivative rows land, in the
+    /// order the lanes sequence (the account first, then the rows that reference
+    /// it): (1) the managed account via
+    /// <see cref="Kumunita.Core.Identity.IIdentityService.RegisterManagedAccountAsync"/>
+    /// (ADR 0308 D1 — no password, cannot sign in, never mailed; the
+    /// <c>managed-account.create</c> audit row rides that seam); (2) the helper
+    /// grant via <see cref="IUserInfoService.CreateGrantAsync"/> (ADR 0308 D3
+    /// — owner = the managed account, delegate = the <b>guardian</b>, scope =
+    /// the fixed <see cref="HelperScope.Preset"/>); (3) the
+    /// <see cref="GuardianLink"/> via
+    /// <see cref="IGuardianService.CreateGuardianLinkAsync"/> (the existing
+    /// guardian lane, ADR 0028 — <b>controls over</b>, the opposite direction of
+    /// delegation: the guardian link does NOT confer the acting-as standing, the
+    /// grant does). The guardian IS the helper through the grant — the child
+    /// exists with no email, and the guardian can act for it (the done-when).
+    /// <para>
+    /// <b>No email, by construction:</b> the managed account carries the
+    /// synthetic <c>managed+{id}@kumunita.invalid</c> address only to satisfy
+    /// Identity's <c>RequireUniqueEmail</c> — it is never mailed and the
+    /// account cannot sign in. There is no email field on this seam.
+    /// </para>
+    /// <para>
+    /// The <b>standing check</b> lives with the caller (the guardian lane's own
+    /// formation rule — creation is the standing basis, ADR 0028 G·4): the seam
+    /// takes the guardian's subject id as a parameter and records it; no
+    /// authorization policy is invented here (the same posture as the grant write
+    /// seams and <see cref="RequestAsync"/>).
+    /// </para>
+    /// </summary>
+    /// <param name="guardianId">The acting guardian's subject id (the helper —
+    /// the grant's delegate + the <c>GuardianLink.GuardianId</c>).</param>
+    /// <param name="displayName">The child's display name (the managed
+    /// account's <see cref="Profile.DisplayName"/>).</param>
+    /// <returns>The created managed account's thin principal (its
+    /// <see cref="Kumunita.Core.Identity.ThinPrincipal.SubjectId"/> is the
+    /// child's subject id — the <c>childId</c> the derivative rows key on).</returns>
+    /// <exception cref="ArgumentException">A required argument is blank.</exception>
+    Task<ThinPrincipal> CreateManagedChildAsync(string guardianId, string displayName);
 }
