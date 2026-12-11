@@ -264,6 +264,59 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
         Assert.False(await svc.CanActForAsync(helper, managed, HelperScope.HelperActionId.Post));
     }
 
+    // ── 10 — the acting-as switch's audit row (audit-by-default, ADR 0308 D9) ──
+
+    [Fact]
+    public async Task RecordActingAsSwitchAsync_AppendsOneAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var svc = new UserInfoService(store);
+
+        const string helper = "u-helper-10";
+        const string managed = "u-managed-10";
+
+        // The switch-on row: one AccessAudit row (Action "delegation.switch-on",
+        // Via Delegation, Outcome Allow, TargetKind "delegation_grant", TargetId =
+        // the managed account). The effective principal is the managed account (the
+        // helper acts under that delegation).
+        await svc.RecordActingAsSwitchAsync(helper, managed, "delegation.switch-on");
+
+        await using (var session = store.QuerySession())
+        {
+            var rows = await session.Query<AccessAudit>()
+                .Where(a => a.Action == "delegation.switch-on")
+                .ToListAsync(TestContext.Current.CancellationToken);
+            Assert.Single(rows);
+            Assert.Equal(helper, rows[0].ActorId);
+            Assert.Equal(managed, rows[0].EffectivePrincipalId);
+            Assert.Equal("delegation.switch-on", rows[0].Action);
+            Assert.Equal("delegation_grant", rows[0].TargetKind);
+            Assert.Equal(managed, rows[0].TargetId);
+            Assert.Equal(AccessVia.Delegation, rows[0].Via);
+            Assert.Equal(AccessOutcome.Allow, rows[0].Outcome);
+        }
+
+        // The switch-clear row: one AccessAudit row (Action "delegation.switch-clear",
+        // Via Delegation, Outcome Allow, TargetKind "delegation_grant", TargetId =
+        // null — the helper returned to being themself, no managed account to name).
+        await svc.RecordActingAsSwitchAsync(helper, null, "delegation.switch-clear");
+
+        await using (var session = store.QuerySession())
+        {
+            var rows = await session.Query<AccessAudit>()
+                .Where(a => a.Action == "delegation.switch-clear")
+                .ToListAsync(TestContext.Current.CancellationToken);
+            Assert.Single(rows);
+            Assert.Equal(helper, rows[0].ActorId);
+            Assert.Equal(helper, rows[0].EffectivePrincipalId);   // the helper is themself
+            Assert.Equal("delegation.switch-clear", rows[0].Action);
+            Assert.Equal("delegation_grant", rows[0].TargetKind);
+            Assert.Null(rows[0].TargetId);
+            Assert.Equal(AccessVia.Delegation, rows[0].Via);
+            Assert.Equal(AccessOutcome.Allow, rows[0].Outcome);
+        }
+    }
+
     // ── shared bootstrap: fresh scratch DB + applied schema + document registrations ──
 
     private async Task<IDocumentStore> BootStoreAsync()

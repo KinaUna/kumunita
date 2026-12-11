@@ -471,4 +471,30 @@ public interface IUserInfoService
     // IAuthorizationService method, no AccessAction/AccessVia, no Decide()
     // branch. ──────────────────────────────────────────────────────────────────
 
+    // ── ADR 0308 D9 — the "acting as" switch's audit lane (additive) ─────
+    // One audit row per switch (switch-on AND switch-clear): the audit-by-default
+    // record of "who is acting for whom, when". The verb family mirrors the
+    // delegation.* verbs (delegation.switch-on / delegation.switch-clear,
+    // TargetKind "delegation_grant", Via Delegation) — no new AccessVia value
+    // (the existing Delegation suffices). The Web unit owns the cookie + the
+    // middleware that fills IActingAsContext; this lane is the audit write the
+    // switch rides.
+
+    /// <summary>
+    /// Records one <b>acting-as switch</b> audit row (ADR 0308 D9 —
+    /// audit-by-default): <paramref name="action"/> is
+    /// <c>delegation.switch-on</c> when the helper switches into the managed
+    /// account and <c>delegation.switch-clear</c> when they switch back to
+    /// themself; <paramref name="ownerId"/> names the managed account the
+    /// marker pointed at (the cookie value; for a switch-clear it is the
+    /// owner the marker named, or null when there was no marker). One
+    /// <see cref="Authorization.AccessAudit"/> row lands in its own commit
+    /// (the switch lane owns no transaction — the audit row IS the record;
+    /// the same standalone-posture as <see cref="CanActForAsync"/>'s refusal
+    /// row). <b>Via: Delegation</b> (the existing value — no new AccessVia,
+    /// the ADR 0308 D9 "mirror the delegation.* verb family" rule).
+    /// </summary>
+    /// <exception cref="ArgumentException">A required argument is blank.</exception>
+    Task RecordActingAsSwitchAsync(string helperId, string? ownerId, string action);
+
 }

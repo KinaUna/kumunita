@@ -681,6 +681,34 @@ public sealed class UserInfoService(IDocumentStore store, IServiceProvider? serv
         await session.SaveChangesAsync().ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task RecordActingAsSwitchAsync(string helperId, string? ownerId, string action)
+    {
+        // The acting-as switch's audit record (ADR 0308 D9 — audit-by-default):
+        // one row per switch (delegation.switch-on / delegation.switch-clear),
+        // Via Delegation (the existing value — no new AccessVia, the ADR 0308
+        // D9 "mirror the delegation.* verb family" rule). Written in its own
+        // commit (the switch lane owns no transaction — the audit row IS the
+        // record; the same standalone posture as the CanActForAsync refusal row).
+        ArgumentException.ThrowIfNullOrWhiteSpace(helperId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(action);
+
+        await using var session = store.OpenSession(new SessionOptions());
+        session.Store(new Authorization.AccessAudit
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            At = DateTimeOffset.UtcNow,
+            ActorId = helperId,
+            EffectivePrincipalId = string.IsNullOrWhiteSpace(ownerId) ? helperId : ownerId,
+            Action = action,
+            TargetKind = "delegation_grant",
+            TargetId = string.IsNullOrWhiteSpace(ownerId) ? null : ownerId,
+            Via = Authorization.AccessVia.Delegation,
+            Outcome = Authorization.AccessOutcome.Allow
+        });
+        await session.SaveChangesAsync().ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Validates a caller-supplied scope against the closed helper vocabulary
     /// (ADR 0308 D3): every entry must pass <see cref="HelperScope.IsKnownAction"/>;

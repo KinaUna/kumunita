@@ -384,6 +384,14 @@ if (builder.Environment.IsDevelopment())
 // so Web is the composition root and registers IUserInfoService (→ UserInfoService)
 // here; the service's only dependency is the IDocumentStore above.
 builder.Services.AddKumunitaCore();
+// The acting-as context (ADR 0308 D9): the Web-side per-request instance that
+// the middleware fills from the data-protected cookie marker (the thin-token
+// invariant, ADR 0001 §B — never an Identity claim). Registered AFTER
+// AddKumunitaCore (which binds the singleton NoActingAsContext default) so it
+// wins DI resolution — the scoped instance is what the per-request
+// ActingAsMiddleware + ActingAsController resolve. Core stays HTTP-free
+// (ADR 0006) — the cookie + the middleware are Web concerns.
+builder.Services.AddScoped<IActingAsContext, ActingAsContext>();
 // C03 (IMPROVE-CODE lane) — the INotificationEmitter emission contract (the
 // cross-module seam for the ~10 Core modules + the Web side-effects). A
 // separate Core-root extension (DependencyInjection.cs) so the registration
@@ -1210,6 +1218,17 @@ app.UseAuthentication();
 app.UseMiddleware<KioskLinkMiddleware>();
 
 app.UseMiddleware<BlockedAccountMiddleware>();
+
+// The acting-as switch gate (ADR 0308 D9 + the thin-token invariant, ADR
+// 0001 §B): the per-request enforcement of the data-protected kumunita.acting-as
+// cookie marker for authenticated principals. The marker is the owner's subject
+// id, validated every request against a live grant (invariant C-4 — a revoked
+// grant refuses on the very next call); stale → cleared, not honored. Registered
+// after UseAuthentication (so the principal is populated) and before the
+// session / stamp revocation gates — the acting-as standing is a narrower,
+// per-request read that must be filled before the downstream authorization
+// resolves through it. See ActingAsMiddleware for the full mechanism.
+app.UseMiddleware<ActingAsMiddleware>();
 
 // F5 (AUTH-04, Option B) — session-revocation enforcement: re-reads the DB
 // security stamp on every request for authenticated principals and signs them

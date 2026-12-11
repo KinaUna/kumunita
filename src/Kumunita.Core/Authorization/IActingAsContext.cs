@@ -18,6 +18,14 @@ public interface IActingAsContext
 {
     /// <summary>The managed account the helper acts for; null when no switch is set.</summary>
     string? ActingAsOwnerId { get; }
+
+    /// <summary>
+    /// Sets the acting-as marker for the current request (the Web lane's write —
+    /// the switch-on / switch-clear POST lanes call this). The grant is re-resolved
+    /// from the live rows on every request (invariant C-4), so this value is never
+    /// trusted as standing — a revoked grant refuses on the very next call.
+    /// </summary>
+    void SetActingAs(string? ownerId);
 }
 
 /// <summary>
@@ -28,4 +36,11 @@ public interface IActingAsContext
 public sealed class NoActingAsContext : IActingAsContext
 {
     public string? ActingAsOwnerId => null;
+
+    public void SetActingAs(string? ownerId)
+    {
+        // The no-switch default has no marker to set — the helper is always
+        // themself. This is a no-op (the Web unit replaces this registration
+        // per request with the cookie-backed instance).
+    }
 }
