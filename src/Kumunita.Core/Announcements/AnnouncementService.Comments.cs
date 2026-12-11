@@ -163,6 +163,7 @@ public partial class AnnouncementService
             Id = Guid.NewGuid().ToString("N"),
             AnnouncementId = announcementId,
             AuthorId = actorId,
+            ActedById = ResolveActedById(actorId), // ADR 0308 D4 — the acting-as owner, recorded while acting
             Body = body,
             Created = now,
             LanguageCode = await ResolveLanguageCodeAsync(languageCode, session).ConfigureAwait(false) // ADR 0018 — the authored-in tag (instance-default floor).
@@ -187,6 +188,34 @@ public partial class AnnouncementService
         session.Store(audit);
         await session.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
         return comment;
+    }
+
+    /// <summary>
+    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for an announcement
+    /// comment write: the <b>acting-as owner</b> (the managed account the helper
+    /// acts for) while a helper acts for a managed account, <c>null</c> otherwise
+    /// (no acting-as switch is set — the helper is themself, the thin-token
+    /// default, ADR 0308 D9). The acting-as state is read from the request-scoped
+    /// <see cref="Authorization.IActingAsContext"/> seam (never an identity claim
+    /// — the thin-token invariant, ADR 0001 §B); the marker carries the managed
+    /// account the helper acts <b>for</b>, so the recorded pair is
+    /// <c>AuthorId = the authoring actor</c> (the signed-in principal the lane
+    /// receives) + <c>ActedById = the managed account</c> (the acting-as owner).
+    /// The display contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4)
+    /// keys off this pair — the <c>_Byline</c> unit resolves the helper's display
+    /// name from the grant. The action is within the grant's scope by the time the
+    /// lane runs — the Web layer's authorization gate (thin-token,
+    /// fat-authorization) has already resolved it against the live grant
+    /// (invariant C-2 / ADR 0308 D3); this lane records the pair, it does not
+    /// re-derive authorization.
+    /// </summary>
+    private string? ResolveActedById(string actorId)
+    {
+        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
+            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
+            return null;
+        return actingAsOwnerId;
     }
 
     public async Task<AnnouncementComment> DeleteAnnouncementCommentAsync(

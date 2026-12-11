@@ -45,4 +45,15 @@ public sealed class InventoryCheckout
     // write is the `CheckedInAt` close flip; the usage history is read-only).
     // **No** `BorrowerName` / denormalized display (the Web view resolves the
     // display name server-side; the record stores the SubjectId only).
+
+    /// <summary>ADR 0308 D4 / D9 — the acting-as owner (<b>additive</b>, ADR
+    /// 0004 §B.1): <c>null</c> by default (no acting-as switch — the helper is
+    /// themself, the thin-token invariant, ADR 0001 §B); while a helper acts for a
+    /// managed account it records the acting-as owner alongside
+    /// <see cref="BorrowerId"/> (the managed account the check-out is attributed
+    /// to). Written only by the batch-2 write lanes while acting; the
+    /// "· via {helper}" display render keys off this pair (the later
+    /// <c>_Byline</c> unit). Additive — no seed reset, no schema-file change.
+    /// </summary>
+    public string? ActedById { get; set; }
 }

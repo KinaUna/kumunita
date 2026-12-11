@@ -27,7 +27,8 @@ public static class EventsModule
         services.AddTransient<IEventRsvpGuardian>(sp => new EventRsvpGuardianService(
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<Core.UserInfo.IUserInfoService>(),
-            sp.GetRequiredService<Core.Notifications.INotificationEmitter>()));
+            sp.GetRequiredService<Core.Notifications.INotificationEmitter>(),
+            sp.GetRequiredService<Core.Authorization.IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
         return services;
     }
 }

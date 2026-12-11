@@ -33,6 +33,13 @@ namespace Kumunita.Core.Projects;
 /// placeholder in place of the body — mirroring
 /// <see cref="Posts.PostReply.DeletedAt"/>.
 /// </para>
+/// <para>
+/// <see cref="ActedById"/> is the ADR 0308 D4 / D9 acting-as marker: <c>null</c>
+/// by default (the helper is themself); while a helper acts for a managed
+/// account it records the pair alongside <see cref="AuthorId"/>. Additive
+/// (ADR 0004 §B.1) — Marten's schema builder picks the field up on the
+/// existing doc-type surface.
+/// </para>
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A")]
@@ -65,4 +72,15 @@ public sealed class TodoComment
     /// <c>null</c> while it is live. The record is kept and the detail view
     /// shows a placeholder in place of the body.</summary>
     public DateTimeOffset? DeletedAt { get; set; }
+
+    /// <summary>ADR 0308 D4 / D9 — the acting-as owner (<b>additive</b>, ADR
+    /// 0004 §B.1): <c>null</c> by default (no acting-as switch — the helper is
+    /// themself, the thin-token invariant, ADR 0001 §B); while a helper acts for a
+    /// managed account it records the acting-as owner alongside
+    /// <see cref="AuthorId"/> (the managed account the comment is attributed to).
+    /// Written only by the batch-2 write lanes while acting; the
+    /// "· via {helper}" display render keys off this pair (the later
+    /// <c>_Byline</c> unit). Additive — no seed reset, no schema-file change.
+    /// </summary>
+    public string? ActedById { get; set; }
 }

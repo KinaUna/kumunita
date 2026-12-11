@@ -21,7 +21,8 @@ public static class InventoryModule
         services.AddTransient<Inventory.IInventoryService>(sp => new Inventory.InventoryService(
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<IAuthorizationService>(),
-            sp.GetRequiredService<IUserInfoService>()));
+            sp.GetRequiredService<IUserInfoService>(),
+            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
 
         return services;
     }

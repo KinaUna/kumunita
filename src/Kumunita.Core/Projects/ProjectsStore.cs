@@ -31,6 +31,14 @@ public abstract class ProjectsStore
     protected readonly ITagService? _tags;
     protected readonly Kumunita.Core.Mentions.IMentionService? _mentions;
 
+    // ADR 0308 D4 / D9 — the request-scoped acting-as marker seam. **Optional**
+    // (nullable default, the same CS1736 shape as `_mentions`) so the existing
+    // test call sites that construct the Projects cluster services positionally
+    // keep compiling unchanged — with no marker the helper is themself and
+    // `ActedById` stays null (the thin-token default, ADR 0308 D9). The DI
+    // registration passes the live `IActingAsContext`.
+    private readonly IActingAsContext? _actingAs;
+
     protected const int PageSize = 30;
     protected const string TargetKindTodo = "todo";
     protected const string TargetKindBoard = "board";
@@ -41,7 +49,8 @@ public abstract class ProjectsStore
         IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null)
+        Kumunita.Core.Mentions.IMentionService? mentions = null,
+        IActingAsContext? actingAs = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
@@ -51,6 +60,34 @@ public abstract class ProjectsStore
         _localization = localization;
         _tags = tags;
         _mentions = mentions;
+        _actingAs = actingAs;
+    }
+
+    /// <summary>
+    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for a Projects-cluster
+    /// write lane: the <b>acting-as owner</b> (the managed account the helper acts
+    /// for) while a helper acts for a managed account, <c>null</c> otherwise
+    /// (no acting-as switch is set — the helper is themself, the thin-token
+    /// default, ADR 0308 D9). The acting-as state is read from the request-scoped
+    /// <see cref="IActingAsContext"/> seam (never an identity claim — the
+    /// thin-token invariant, ADR 0001 §B); the marker carries the managed account
+    /// the helper acts <b>for</b>, so the recorded pair is <c>AuthorId = the
+    /// authoring actor</c> (the signed-in principal the lane receives) +
+    /// <c>ActedById = the managed account</c> (the acting-as owner). The display
+    /// contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4) keys off this
+    /// pair — the <c>_Byline</c> unit resolves the helper's display name from the
+    /// grant. The action is within the grant's scope by the time the lane runs —
+    /// the Web layer's authorization gate (thin-token, fat-authorization) has
+    /// already resolved it against the live grant (invariant C-2 / ADR 0308 D3);
+    /// this lane records the pair, it does not re-derive authorization.
+    /// </summary>
+    protected string? ResolveActedById(string actorId)
+    {
+        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
+            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
+            return null;
+        return actingAsOwnerId;
     }
 
     protected static void ProjectsTranslateContentOrBody(string? title, string? body)

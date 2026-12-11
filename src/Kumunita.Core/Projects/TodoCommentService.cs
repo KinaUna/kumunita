@@ -32,8 +32,9 @@ public sealed class TodoCommentService : ProjectsStore, ITodoCommentService
         IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null)
-        : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions)
+        Kumunita.Core.Mentions.IMentionService? mentions = null,
+        IActingAsContext? actingAs = null)
+        : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs)
     {
     }
 
@@ -91,6 +92,7 @@ public sealed class TodoCommentService : ProjectsStore, ITodoCommentService
             TodoId = todoId,
             ParentId = parentIdOrNull,                  // C-M5·7 — the sole hierarchy mechanism (null = top-level).
             AuthorId = actorId,
+            ActedById = ResolveActedById(actorId), // ADR 0308 D4 — the acting-as owner, recorded while acting
             Body = body,
             Created = DateTimeOffset.UtcNow,
             LanguageCode = await ResolveLanguageCodeAsync(languageCode, session, ct).ConfigureAwait(false) // ADR 0018 — the authored-in tag (instance-default floor).

@@ -72,7 +72,8 @@ public static class ProjectsModule
             sp.GetRequiredService<ITranslationProvider>(),
             sp.GetRequiredService<ILocalizationService>(),
             sp.GetRequiredService<ITagService>(),
-            sp.GetRequiredService<IMentionService>()));
+            sp.GetRequiredService<IMentionService>(),
+            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
 
         return services;
     }

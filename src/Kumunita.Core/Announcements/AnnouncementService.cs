@@ -65,6 +65,14 @@ public partial class AnnouncementService : IAnnouncementService
     // existing test call sites keep compiling unchanged.
     private readonly Kumunita.Core.Mentions.IMentionService? _mentions;
 
+    // ADR 0308 D4 / D9 — the request-scoped acting-as marker seam. **Optional**
+    // (nullable default, the same CS1736 shape as `_mentions`) so the existing
+    // test call sites that construct `AnnouncementService` positionally keep
+    // compiling unchanged — with no marker the helper is themself and `ActedById`
+    // stays null (the thin-token default, ADR 0308 D9). The DI registration
+    // passes the live `IActingAsContext`.
+    private readonly Authorization.IActingAsContext? _actingAs;
+
     // C06 (ADR 0288) — the one shared translation-variant write lane. The
     // announcements surface's add/update/remove translation methods are thin
     // forwarders into this (the descriptor names the announcements quirks: the
@@ -77,13 +85,15 @@ public partial class AnnouncementService : IAnnouncementService
     public AnnouncementService(IDocumentStore store, IUserInfoService userInfo,
         IProfileSettingsService profileSettings,
         INotificationEmitter? notifications = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null)
+        Kumunita.Core.Mentions.IMentionService? mentions = null,
+        Authorization.IActingAsContext? actingAs = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
         _profileSettings = profileSettings ?? throw new ArgumentNullException(nameof(profileSettings));
         _notifications = notifications;
         _mentions = mentions;
+        _actingAs = actingAs;
         _translationLane = new TranslationLane<Announcement, AnnouncementTranslation>(new TranslationDescriptor<Announcement, AnnouncementTranslation>
         {
             TargetKind = "announcement",

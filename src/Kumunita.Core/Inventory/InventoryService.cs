@@ -47,11 +47,21 @@ public sealed class InventoryService : IInventoryService
     private readonly IAuthorizationService _authorization;
     private readonly IUserInfoService _userInfo;
 
-    public InventoryService(IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo)
+    // ADR 0308 D4 / D9 — the request-scoped acting-as marker seam. **Optional**
+    // (nullable default, the same CS1736 shape as the Posts cluster) so the
+    // existing test call sites that construct `InventoryService` positionally keep
+    // compiling unchanged — with no marker the helper is themself and `ActedById`
+    // stays null (the thin-token default, ADR 0308 D9). The DI registration passes
+    // the live `IActingAsContext`.
+    private readonly IActingAsContext? _actingAs;
+
+    public InventoryService(IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
+        IActingAsContext? actingAs = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
+        _actingAs = actingAs;
     }
 
     // --- Read lanes (U02) -------------------------------------------------------
@@ -412,6 +422,7 @@ public sealed class InventoryService : IInventoryService
             Id = Guid.NewGuid().ToString("N"),
             ItemId = itemId,
             BorrowerId = actorId,
+            ActedById = ResolveActedById(actorId), // ADR 0308 D4 — the acting-as owner, recorded while acting
             CheckedOutAt = now,
             CheckedInAt = null,                     // open (the F1 witness predicate key).
             Note = note,
@@ -499,6 +510,33 @@ public sealed class InventoryService : IInventoryService
     /// shape).</summary>
     private static bool IsGlobalAdmin(IReadOnlySet<string> actorRoles)
         => actorRoles.Contains(Identity.Roles.GlobalAdmin);
+
+    /// <summary>
+    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for the inventory
+    /// check-out lane: the <b>acting-as owner</b> (the managed account the helper
+    /// acts for) while a helper acts for a managed account, <c>null</c> otherwise
+    /// (no acting-as switch is set — the helper is themself, the thin-token
+    /// default, ADR 0308 D9). The acting-as state is read from the request-scoped
+    /// <see cref="IActingAsContext"/> seam (never an identity claim — the
+    /// thin-token invariant, ADR 0001 §B); the marker carries the managed account
+    /// the helper acts <b>for</b>, so the recorded pair is <c>BorrowerId = the
+    /// authoring actor</c> (the signed-in principal the lane receives) +
+    /// <c>ActedById = the managed account</c> (the acting-as owner). The display
+    /// contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4) keys off this
+    /// pair — the <c>_Byline</c> unit resolves the helper's display name from the
+    /// grant. The action is within the grant's scope by the time the lane runs —
+    /// the Web layer's authorization gate (thin-token, fat-authorization) has
+    /// already resolved it against the live grant (invariant C-2 / ADR 0308 D3);
+    /// this lane records the pair, it does not re-derive authorization.
+    /// </summary>
+    private string? ResolveActedById(string actorId)
+    {
+        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
+            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
+            return null;
+        return actingAsOwnerId;
+    }
 
     /// <summary>Maps the standing branch the actor qualified under to the
     /// <see cref="AccessVia"/> audit tag (D5 / C-M16·4 — **no new

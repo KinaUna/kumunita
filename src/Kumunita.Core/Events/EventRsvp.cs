@@ -58,4 +58,16 @@ public sealed class EventRsvp
     /// <summary>The last write's instant (UTC) — the resident's latest RSVP
     /// timestamp.</summary>
     public DateTimeOffset At { get; set; }
+
+    /// <summary>ADR 0308 D4 / D9 — the acting-as owner (<b>additive</b>, ADR
+    /// 0004 §B.1): <c>null</c> by default (no acting-as switch — the helper is
+    /// themself, the thin-token invariant, ADR 0001 §B); while a helper acts for a
+    /// managed account it records the acting-as owner alongside
+    /// <see cref="UserId"/> (the managed account the RSVP is attributed to).
+    /// Written only by the batch-2 write lanes while acting; the RSVP marker
+    /// display keys off this pair (the later <c>_Byline</c> unit). Additive —
+    /// no seed reset, no schema-file change. **Not** part of the unique
+    /// <c>(EventId, UserId)</c> index — the last-write-wins key is unchanged.
+    /// </summary>
+    public string? ActedById { get; set; }
 }

@@ -45,12 +45,13 @@ public sealed class ProjectService : ProjectsStore, IProjectService, ITodoServic
         IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null) : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions)
+        Kumunita.Core.Mentions.IMentionService? mentions = null,
+        IActingAsContext? actingAs = null) : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs)
     {
         // C08 (ADR 0287) — board / todo lanes hosted by the sibling services
         // (same frozen seams); ProjectService forwards to them (see class doc).
         Boards = new BoardService(store, authorization, userInfo, notifications, translator, localization, tags, mentions);
-        Todos = new TodoService(store, authorization, userInfo, notifications, translator, localization, tags, mentions);
+        Todos = new TodoService(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs);
 
         ProjectTranslationLane = new TranslationLane<Project, ProjectTranslation>(new TranslationDescriptor<Project, ProjectTranslation>
         {
