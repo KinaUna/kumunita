@@ -10,6 +10,7 @@ related:
   - docs/plans-milestones/in-progress/i32-prompt.md
 lane: improve-society
 updated: 2026-12-11
+landed: 63f94e11
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
