@@ -20,7 +20,7 @@
          10.0.x the rest of the tree (Web, Core.Tests) already pins; makes the
          direct ADO.NET surface explicit instead of relying on Marten's transitive pull. -->
     <PackageReference Include="Npgsql" Version="10.0.3" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <!-- EF Core's Npgsql provider. Needed in Core (not just Web): the Identity schema's
          EF Core migrations live next to AppDbContext in this assembly (ADR 0004 —
          "standard EF Core migrations, applied at startup"), and the generated migration
