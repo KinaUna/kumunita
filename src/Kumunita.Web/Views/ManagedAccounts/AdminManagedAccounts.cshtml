@@ -1,0 +1,107 @@
+@model Kumunita.Web.Models.ManagedAccountsAdminViewModel
+@{
+    ViewData["Title"] = "Admin — Managed accounts";
+}
+
+<div class="mb-2"><a href="/admin" class="btn btn-link p-0">&larr; <kw-l key="nav.admin">Admin</kw-l></a></div>
+
+<h1 class="mt-2"><kw-l key="managed.admin.title">Managed-account requests</kw-l></h1>
+
+<p class="text-muted">
+    <kw-l key="managed.admin.lede">Residents request a managed account for someone (an account with no email and no own sign-in, acted for by a named helper). Approve creates the account and the helper grant; the helper's scope is the fixed preset, narrowable only by you.</kw-l>
+</p>
+
+@if (TempData["error"] is string error)
+{
+    <div class="alert alert-danger" role="alert">@error</div>
+}
+
+@if (Model.PendingRequests.Count == 0)
+{
+    <div class="alert alert-light border text-muted small">
+        <kw-l key="managed.admin.empty">No pending requests.</kw-l>
+    </div>
+}
+else
+{
+    <ul class="list-group mb-4">
+        @foreach (var row in Model.PendingRequests)
+        {
+            <li class="list-group-item p-3">
+                <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+                    <div>
+                        <div class="fw-semibold">
+                            <kw-l key="managed.admin.requested_person">Person</kw-l>:
+                            @row.DisplayName
+                        </div>
+                        <div class="text-muted">
+                            <kw-l key="managed.admin.requested_by">Requested by</kw-l>:
+                            @row.RequesterDisplayName
+                            <span class="ms-1">(@row.RequestedAt)</span>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        @*
+                            The approve form carries the narrowable scope
+                            checkboxes (the HelperScope.Narrow removes-only
+                            lever, ADR 0308 D3): each checkbox's value is the
+                            closed helper vocabulary's action id; unchecked ids
+                            are absent from the post, so the narrowed scope is
+                            always a subset of the preset.
+                        *@
+                        <form method="post" action="/admin/managed-accounts/@row.Id/approve">
+                            @Html.AntiForgeryToken()
+                            @foreach (var option in Model.ScopeOptions)
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           id="scope-@row.Id-@option.ActionId" name="scope" value="@option.ActionId" checked />
+                                    <label class="form-check-label small" for="scope-@row.Id-@option.ActionId">
+                                        <kw-l key="@option.LabelKey">@option.ActionId</kw-l>
+                                    </label>
+                                </div>
+                            }
+                            <button type="submit" class="btn btn-sm btn-primary mt-2"><kw-l key="managed.admin.approve">Approve</kw-l></button>
+                        </form>
+                        <form method="post" action="/admin/managed-accounts/@row.Id/decline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-outline-secondary mt-2"><kw-l key="managed.admin.decline">Decline</kw-l></button>
+                        </form>
+                    </div>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+<h2><kw-l key="managed.admin.helpers_title">Active helpers</kw-l></h2>
+<p class="text-muted"><kw-l key="managed.admin.helpers_lede">The live helper grants — one row per managed account a helper may act for, expiry ascending (the renewal window opening first). A null renewal date means the grant is valid until revoked.</kw-l></p>
+
+@if (Model.HelperGrants.Count == 0)
+{
+    <div class="alert alert-light border text-muted small">
+        <kw-l key="managed.admin.helpers_empty">No active helper grants.</kw-l>
+    </div>
+}
+else
+{
+    <table class="table table-sm align-middle">
+        <thead>
+            <tr>
+                <th scope="col"><kw-l key="managed.admin.helpers_owner">Managed account</kw-l></th>
+                <th scope="col"><kw-l key="managed.admin.helpers_renewal">Renewal date</kw-l></th>
+                <th scope="col"><kw-l key="managed.admin.helpers_scope">Scope size</kw-l></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var grant in Model.HelperGrants)
+            {
+                <tr>
+                    <td>@grant.OwnerDisplayName</td>
+                    <td>@(grant.To?.ToString("O") ?? "—")</td>
+                    <td>@grant.ScopeCount</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

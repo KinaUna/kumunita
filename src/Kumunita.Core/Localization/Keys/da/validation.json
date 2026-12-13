@@ -55,6 +55,8 @@
   "validation.domain_not_accepted_permanent": "E-mailomd\u00E6net \u201C{0}\u201D accepteres ikke til nye konti. Brug en permanent e-mailadresse.",
   "validation.pick_one_end": "V\u00E6lg pr\u00E6cis \u00E9n slutning: \u201CSlutter efter\u201D et antal forekomster eller \u201CSlutter den\u201D en dato.",
   "validation.guardian_consent": "Du skal acceptere vilk\u00E5rene for b\u00F8rnekonti, f\u00F8r du tilf\u00F8jer kontoen.",
+  "validation.managed_consent": "Du skal bekræfte, at denne person accepterer en administreret konto, før du anmoder.",
+  "validation.signin_managed_request": "Du skal være logget ind for at anmode om en administreret konto.",
   "validation.community_not_enabled": "Det f\u00E6llesskab er ikke aktiveret, eller du har ikke ret til at skrive i det.",
   "validation.not_member_yet": "Du er endnu ikke medlem af dette f\u00E6llesskab. En administrator kan tilf\u00F8je dig under /admin \u2192 Konti.",
   "validation.visibility_mode": "Synlighedstilstand er p\u00E5kr\u00E6vet (Enhver eller Alle).",

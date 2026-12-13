@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generated": "2026-11-03T00:00:00Z",
-  "generated_from": "code-hygiene U13 (2026-11-09) - re-baseline after improve-sec drift | I07 (IMPROVE-SOCIETY): 5 raises (EventController.cs 1249->1251, _BoardCard.cshtml 634->644, BoardsController.BoardDetail 190->191, EventController.Calendar 177->178, EventController.Index 117->118) - the authored-language lang=/dir= wrappers + additive view-model fields",
+  "generated_from": "code-hygiene U13 (2026-11-09) - re-baseline after improve-sec drift | I07 (IMPROVE-SOCIETY): 5 raises (EventController.cs 1249->1251, _BoardCard.cshtml 634->644, BoardsController.BoardDetail 190->191, EventController.Calendar 177->178, EventController.Index 117->118) - the authored-language lang=/dir= wrappers + additive view-model fields | I39 (IMPROVE-SOCIETY): 2 new boundary entries (Web->UserInfo:HelperScope, Web->UserInfo:HelperActionId) — the /admin/managed-accounts approve queue reads the closed helper vocabulary (ADR 0308 D3)",
   "ceilings": {
     "cs_file": 600,
     "method_lines": 80,
@@ -3712,6 +3712,20 @@
       "to": "UserInfo",
       "symbol": "ProfileToAuditableResource",
       "count": 1
+    },
+    {
+      "from": "Web",
+      "to": "UserInfo",
+      "symbol": "HelperScope",
+      "count": 1,
+      "adr": "0308 D3 — the /admin/managed-accounts approve queue reads the closed helper vocabulary (the narrowable preset) in ManagedAccountsController; the Web->UserInfo edge is the ADR 0006 module-boundary seam, the read is the ADR 0308 decision"
+    },
+    {
+      "from": "Web",
+      "to": "UserInfo",
+      "symbol": "HelperActionId",
+      "count": 1,
+      "adr": "0308 D3 — the approve queue's scope-label mapping keys off the closed helper vocabulary's action ids (ManagedAccountsController.ScopeLabelKey); same ADR 0006 boundary seam, same ADR 0308 decision"
     }
   ],
   "controllers_marten_allowlist": [

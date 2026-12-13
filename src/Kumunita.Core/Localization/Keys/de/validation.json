@@ -55,6 +55,8 @@
   "validation.domain_not_accepted_permanent": "Die E-Mail-Domain \u201E{0}\u201C wird f\u00FCr neue Konten nicht akzeptiert. Bitte nutze eine dauerhafte E-Mail-Adresse.",
   "validation.pick_one_end": "W\u00E4hle genau ein Ende: \u201EEndet nach\u201C einer Anzahl von Terminen oder \u201EEndet am\u201C einem Datum.",
   "validation.guardian_consent": "Du musst den Bedingungen f\u00FCr Kinderkonten zustimmen, bevor du das Konto hinzuf\u00FCgst.",
+  "validation.managed_consent": "Du musst best\u00E4tigen, dass die Person einem verwalteten Konto zustimmt, bevor du eine Anfrage stellst.",
+  "validation.signin_managed_request": "Du musst angemeldet sein, um ein verwaltetes Konto anzufordern.",
   "validation.community_not_enabled": "Diese Gemeinschaft ist nicht aktiviert, oder du hast dort kein Ver\u00F6ffentlichungsrecht.",
   "validation.not_member_yet": "Du bist noch kein Mitglied dieser Gemeinschaft. Ein Admin kann dich unter /admin \u2192 Konten hinzuf\u00FCgen.",
   "validation.visibility_mode": "Der Sichtbarkeitsmodus ist erforderlich (Beliebig oder Alle).",

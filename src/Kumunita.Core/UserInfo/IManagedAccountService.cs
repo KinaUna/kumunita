@@ -112,4 +112,30 @@ public interface IManagedAccountService
     /// child's subject id — the <c>childId</c> the derivative rows key on).</returns>
     /// <exception cref="ArgumentException">A required argument is blank.</exception>
     Task<ThinPrincipal> CreateManagedChildAsync(string guardianId, string displayName);
+
+    /// <summary>
+    /// The <c>/admin/managed-accounts</c> queue's read (ADR 0308 D2): the
+    /// <b>pending</b> <see cref="ManagedAccountRequest"/> rows, oldest first —
+    /// the standing check lives with the caller (the Web gate is
+    /// <c>[Authorize(Roles = GlobalAdmin)]</c>, the same posture as the grant
+    /// write seams: the seam records, it does not verify). The resolved rows
+    /// (approved / declined) are history, not queue — the queue is the pending
+    /// set only. One row per requesting resident (the unique business key on
+    /// <c>RequesterId</c>), so the list never carries two rows for one resident.
+    /// </summary>
+    /// <exception cref="ArgumentException">The actor id is blank.</exception>
+    Task<IReadOnlyList<ManagedAccountRequest>> GetPendingRequestsAsync(string adminId);
+
+    /// <summary>
+    /// The helper list for the <c>/admin/managed-accounts</c> queue (ADR 0308
+    /// D3/D9): every live, unexpired, unrevoked <see cref="DelegationGrant"/>
+    /// the platform holds, with the owner's display name resolved — the
+    /// "list helpers + renewal dates" column. Read-only: no write, no audit
+    /// row (a queue read, the same posture as the grant reads the account-menu
+    /// "Act as …" list uses). Sorted by expiry ascending — the grant whose
+    /// <see cref="DelegationGrant.To"/> is soonest (the renewal window opening)
+    /// first; a null <c>To</c> (valid until revoked) sorts last.
+    /// </summary>
+    /// <exception cref="ArgumentException">The actor id is blank.</exception>
+    Task<IReadOnlyList<HelperGrantSummary>> ListHelperGrantsAsync(string adminId);
 }

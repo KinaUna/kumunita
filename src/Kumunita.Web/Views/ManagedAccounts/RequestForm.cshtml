@@ -1,0 +1,45 @@
+@model Kumunita.Web.Models.ManagedAccountRequestForm
+@{
+    ViewData["Title"] = "Request a managed account";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1><kw-l key="managed.request.title">Request a managed account</kw-l></h1>
+        <p class="text-muted">
+            <kw-l key="managed.request.lede">A managed account is an account with no email and no own sign-in, acted for by a named helper. A community admin reviews every request.</kw-l>
+        </p>
+
+        <form method="post" action="/managed-accounts/request">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label for="DisplayName" class="form-label"><kw-l key="managed.request.name_label">The person's name</kw-l></label>
+                <input id="DisplayName" name="DisplayName" class="form-control" maxlength="100" required />
+                <div class="form-text">
+                    <kw-l key="managed.request.name_hint">The display name the managed account will carry once a community admin approves the request.</kw-l>
+                </div>
+            </div>
+
+            @*
+                The consent attestation — the AddChildForm.GuardianConsent
+                precedent: a bare [Required] on a bool accepts false, so the
+                controller checks it explicitly (the request is refused until it
+                is ticked). The requester attests the managed person consented to
+                the managed account (ADR 0308 D2 — the paper consent template
+                lives in governance docs).
+            *@
+            <div class="mb-3 border rounded p-3 bg-body-tertiary">
+                <div class="form-check">
+                    <input id="ConsentAttested" name="ConsentAttested" type="checkbox" value="true" class="form-check-input" required />
+                    <label class="form-check-label" for="ConsentAttested">
+                        <kw-l key="managed.request.consent_checkbox">I attest that this person has agreed to take part through a managed account, and that a community admin will review this request.</kw-l>
+                    </label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary"><kw-l key="managed.request.submit">Send request</kw-l></button>
+        </form>
+    </div>
+</div>

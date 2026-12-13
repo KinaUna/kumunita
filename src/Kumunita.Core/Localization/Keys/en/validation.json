@@ -55,6 +55,8 @@
   "validation.domain_not_accepted_permanent": "The email domain \u0027{0}\u0027 is not accepted for new accounts. Please use a permanent email address.",
   "validation.pick_one_end": "Pick exactly one end: \u0022Ends after\u0022 a number of occurrences, or \u0022Ends on\u0022 a date.",
   "validation.guardian_consent": "You must consent to the child-account terms before adding the account.",
+  "validation.managed_consent": "You must attest that the person consents to the managed account before requesting.",
+  "validation.signin_managed_request": "You must sign in to request a managed account.",
   "validation.community_not_enabled": "That community is not enabled, or you do not have a posting right on it.",
   "validation.not_member_yet": "You are not a member of this community yet. An admin can add you under /admin \u2192 Accounts.",
   "validation.visibility_mode": "Visibility mode is required (Any or All).",

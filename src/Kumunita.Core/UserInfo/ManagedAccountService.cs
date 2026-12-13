@@ -247,4 +247,76 @@ public sealed class ManagedAccountService(
 
         return principal;
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ManagedAccountRequest>> GetPendingRequestsAsync(string adminId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(adminId);
+
+        // The queue's read (ADR 0308 D2): the pending rows, oldest first — the
+        // standing check lives with the caller (the Web gate is
+        // [Authorize(Roles = GlobalAdmin)]; the seam records, it does not
+        // verify, the same posture as the grant write seams). A read — no
+        // audit row (the queue read is the standing itself, not a decision).
+        await using var session = store.QuerySession();
+        var rows = await session.Query<ManagedAccountRequest>()
+            .Where(r => r.Status == ManagedAccountRequestStatus.Pending)
+            .OrderBy(r => r.RequestedAt)
+            .ToListAsync()
+            .ConfigureAwait(false);
+        return rows;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<HelperGrantSummary>> ListHelperGrantsAsync(string adminId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(adminId);
+
+        // The helper list (ADR 0308 D3/D9 — the "list helpers + renewal dates"
+        // column): every live, unexpired, unrevoked grant the platform holds,
+        // expiry ascending (the renewal window opening first; a null To — valid
+        // until revoked — sorts last). The owner's display name is resolved per
+        // row (the ADR 0308 D4 display contract renders the name, not the
+        // subject id); a read — no audit row.
+        await using var session = store.QuerySession();
+        var now = DateTimeOffset.UtcNow;
+        var grants = await session.Query<DelegationGrant>()
+            .Where(g => g.RevokedBy == null && (g.To == null || g.To >= now))
+            .ToListAsync()
+            .ConfigureAwait(false);
+
+        var summaries = new List<HelperGrantSummary>(grants.Count);
+        foreach (var grant in grants)
+        {
+            var ownerProfile = await GetProfileOwnerDisplayNameAsync(session, grant.OwnerId)
+                .ConfigureAwait(false);
+            summaries.Add(new HelperGrantSummary(
+                grant.OwnerId,
+                ownerProfile ?? grant.OwnerId,
+                grant.To,
+                grant.Scope.Count));
+        }
+
+        // Expiry ascending, null To last (the renewal window opening first).
+        return summaries
+            .OrderBy(s => s.To ?? DateTimeOffset.MaxValue)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The owner display name for a grant's owner (the ADR 0308 D4 display
+    /// contract — the queue renders the name, not the subject id). Null when no
+    /// profile exists for the owner (the caller falls back to the subject id).
+    /// </summary>
+    private static async Task<string?> GetProfileOwnerDisplayNameAsync(IQuerySession session, string ownerId)
+    {
+        if (string.IsNullOrWhiteSpace(ownerId))
+            return null;
+        var profile = await session.Query<Profile>()
+            .Where(p => p.SubjectId == ownerId)
+            .Select(p => (string?)p.DisplayName)
+            .FirstOrDefaultAsync()
+            .ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(profile) ? null : profile;
+    }
 }
