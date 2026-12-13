@@ -10,6 +10,7 @@ related:
   - docs/plans-milestones/in-progress/i48-prompt.md
 lane: improve-society
 updated: 2026-12-13
+landed: 5b1c10df
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
