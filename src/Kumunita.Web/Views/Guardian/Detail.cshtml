@@ -67,6 +67,24 @@
         </p>
 
         @*
+            ADR 0308 D8 — the managed-account upgrade form, extracted into
+            the _GuardianUpgradeForm partial (the IMPROVE-CODE C11
+            _GuardianEventAttendance precedent — the block is fully
+            self-contained; it reads Model.ChildId + the controller's
+            ViewData["ChildIsManaged"] flag). Rendered ONLY while the account
+            IS managed (the M9 MessagingRestricted / ChildEmail precedent —
+            the MembershipEditorModel is a pinned record; the exact-projection
+            pin forbids adding a field).
+        *@
+        @{
+            var _childIsManaged = (bool)(ViewData["ChildIsManaged"] ?? false);
+        }
+        @if (_childIsManaged)
+        {
+            <partial name="_GuardianUpgradeForm" model="Model" />
+        }
+
+        @*
             GU (ADR 0028) — the per-child curation surface. Every section is
             membership ids/names only (G·1 — the child's posts, profile body, or
             any audience-restricted content never appears here, and there is no

@@ -141,5 +141,10 @@
   "guardian.handover_confirm": "Overtag dette konto til barnet? Dette oph\u00E6ver din for\u00E6ldremyndighed over det.",
   "guardian.remove_myself_confirm": "Fjerner du dig selv som v\u00E6rgemand for dette barn? Du kan derefter ikke administrere kontoen. Kontoen bevares, og de \u00F8vrige v\u00E6rgem\u00E6nd bliver ved.",
   "guardian.delete_child_confirm": "Slet denne barnkonto permanent? Dette fjerner login, profil og medlemskaber, og det kan ikke fortrydes.",
-  "guardian.subsection_empty_body": "Dette afsnit er tomt \u2014 der er intet, du kan handle p\u00E5 lige nu."
+  "guardian.subsection_empty_body": "Dette afsnit er tomt \u2014 der er intet, du kan handle p\u00E5 lige nu.",
+  "guardian.upgrade.title": "Giv denne konto sin egen login",
+  "guardian.upgrade.lede": "Tilknyt personens egen e-mailadresse til den administrerede konto. Der sendes en bekr\u00e6ftelses-e-mail til den adresse; kontoen opgraderes til en fuld beboer med egen login, f\u00f8rst n\u00e5r bekr\u00e6ftelseslinket \u00e5bnes. Indtil da forbliver kontoen administreret, og den kan ikke logge ind.",
+  "guardian.upgrade.email_label": "Personens egen e-mailadresse",
+  "guardian.upgrade.submit": "Tilknyt e-mail & send bekr\u00e6ftelse",
+  "guardian.upgrade.flash_attached": "En bekr\u00e6ftelses-e-mail er p\u00e5 vej; kontoen opgraderes, n\u00e5r linket \u00e5bnes."
 }

@@ -190,11 +190,49 @@ public partial class GuardianController(IUserInfoService userInfo, IGroupService
         // the U07 exact-projection pin).
         ViewData["IsSoleGuardian"] = (await ActiveGuardianCountAsync(childId)) == 1;
 
+        // The child-profile-derived ViewData seeding (messaging ceiling,
+        // community blocks, header identity, the managed-account upgrade flag,
+        // event attendance, time limits, the week anchor) — extracted into
+        // SeedChildProfileViewDataAsync so Detail stays within its ratchet max
+        // lines / CC (the code-ratchet baseline pins Detail at 88 lines / CC
+        // 25; the managed-account upgrade lane's flag would have pushed it
+        // over).
+        await SeedChildProfileViewDataAsync(childId, subject);
+
+        return View(new MembershipEditorModel(
+            childId,
+            groupIds.OrderBy(g => g, StringComparer.OrdinalIgnoreCase).ToList(),
+            communityIds.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList(),
+            invitations,
+            guardianItems,
+            pendingCommunityRequests));
+    }
+
+    /// <summary>
+    /// Seeds the <see cref="Detail"/> action's ViewData surface from the
+    /// child's profile (extracted verbatim from <see cref="Detail"/> — the
+    /// ratchet's per-method line / CC ceilings): the M9 messaging-restriction
+    /// ceiling (<c>MessagingRestricted</c> + <c>ChildMessagingOptIn</c>), the
+    /// guardian's block-and-hide set (<c>BlockedCommunityIds</c>), the header
+    /// identity (<c>ChildDisplayName</c> / <c>ChildEmail</c>), the ADR 0308 D8
+    /// managed-account upgrade flag (<c>ChildIsManaged</c> — the upgrade form
+    /// renders only while the account IS managed), the event-attendance lane
+    /// (<c>EventRsvpMode</c> + the pending / veto lists), the M28 time-limits
+    /// section (<c>TimeLimitsSection</c>), and the ADR 0169 week anchor
+    /// (<c>ChildFirstDayOfWeek</c>). Every entry is null-safe (a missing
+    /// profile degrades to the floor — "not restricted", "not managed", the
+    /// most-protective RSVP posture). The MembershipEditorModel is a pinned
+    /// record (the exact-projection pin forbids adding a field), so the
+    /// view data rides ViewData (the _AudienceEditor /
+    /// SeedGrantPickerOptionsAsync precedent).
+    /// </summary>
+    private async Task SeedChildProfileViewDataAsync(string childId, string subject)
+    {
         // M9 amendment — the guardian's messaging-restriction ceiling
         // (the child's Profile.MessagingRestricted flag, read through the
         // existing GetProfileAsync; null-safe — a missing profile degrades
         // to "not restricted", the floor). Exposed on ViewData (the
-        // MembershipEditorModel is a pinned 5-field record — the U07
+        // MembershipEditorModel is a pinned 5-field record — the
         // GuardianViewModelsTests.MembershipEditorModel_Is_Exact_Five_Field_Projection
         // pin forbids adding a field; the repo's _AudienceEditor /
         // SeedGrantPickerOptionsAsync precedent for non-model view data).
@@ -221,6 +259,17 @@ public partial class GuardianController(IUserInfoService userInfo, IGroupService
         // fallback).
         ViewData["ChildDisplayName"] = string.IsNullOrWhiteSpace(childProfile?.DisplayName) ? null : childProfile!.DisplayName;
         ViewData["ChildEmail"] = string.IsNullOrWhiteSpace(childProfile?.Email) ? null : childProfile!.Email;
+
+        // ADR 0308 D8 — the managed-account upgrade flag: whether the child's
+        // account is a managed one (a synthetic managed+{id}@kumunita.invalid
+        // address — never mailed, no sign-in). The Detail view renders the
+        // upgrade form (the AttachEmailAsync lane's Web half) only when the
+        // account IS managed; the flag rides ViewData (the
+        // MessagingRestricted / ChildEmail precedent — the
+        // MembershipEditorModel is a pinned record; the U07 exact-projection
+        // pin forbids adding a field). Null-safe — a missing profile degrades
+        // to "not managed" (the form stays hidden, the floor).
+        ViewData["ChildIsManaged"] = childProfile?.IsManaged ?? false;
 
         // The lane — the guardian's event-attendance policy over this child
         // (Profile.EventRsvpMode, read through the same profile read as
@@ -264,9 +313,9 @@ public partial class GuardianController(IUserInfoService userInfo, IGroupService
         // Exposed on ViewData (the MessagingRestricted / EventRsvpMode
         // precedent — the MembershipEditorModel is a pinned record; the U07
         // exact-projection pin forbids adding a field).
-        // The standing gate (ActiveLinkAsync) already ran above (the Detail
-        // action's 404 gate), so the GetChildTimeLimitAsync read's own gate
-        // passes here — the catch is the defensive floor.
+        // The standing gate (ActiveLinkAsync) already ran in Detail (its 404
+        // gate), so the GetChildTimeLimitAsync read's own gate passes here —
+        // the catch is the defensive floor.
         try
         {
             var schedule = await guardian.GetChildTimeLimitAsync(subject, childId);
@@ -280,9 +329,9 @@ public partial class GuardianController(IUserInfoService userInfo, IGroupService
         }
         catch (UnauthorizedAccessException)
         {
-            // Defensive floor — the Detail action's ActiveLinkAsync gate
-            // should have already 404'd; if the seam re-gates (the Core
-            // seam's own gate, C-M28·4), render the disabled state (C-M28·3).
+            // Defensive floor — Detail's ActiveLinkAsync gate should have
+            // already 404'd; if the seam re-gates (the Core seam's own gate),
+            // render the disabled state (the M28 floor).
             ViewData["TimeLimitsSection"] = new TimeLimitsSection(false, "blocked", [], []);
         }
 
@@ -295,14 +344,6 @@ public partial class GuardianController(IUserInfoService userInfo, IGroupService
         // exact-projection pin forbids adding a field), so this rides ViewData
         // (the MessagingRestricted / EventRsvpMode precedent).
         ViewData["ChildFirstDayOfWeek"] = Kumunita.Core.Query.WeekAnchor.Resolve(childProfile?.FirstDayOfWeek);
-
-        return View(new MembershipEditorModel(
-            childId,
-            groupIds.OrderBy(g => g, StringComparer.OrdinalIgnoreCase).ToList(),
-            communityIds.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList(),
-            invitations,
-            guardianItems,
-            pendingCommunityRequests));
     }
 
     /// <summary>
@@ -405,6 +446,81 @@ public partial class GuardianController(IUserInfoService userInfo, IGroupService
         }
         catch (InvalidOperationException ex)
         {
+            TempData["error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Detail), new { childId });
+    }
+
+    /// <summary>
+    /// ADR 0308 D8 — the managed-account <b>upgrade</b> lane (the Web
+    /// half): the guardian attaches the managed person's <b>own</b> email to
+    /// their managed account (POST <c>me/children/{childId}/upgrade</c>).
+    /// The only job of this layer is the caller identity — the acting
+    /// guardian's <see cref="KumunitaPrincipal.SubjectId"/> (the cookie
+    /// principal, never a form field) rides along as the seam's
+    /// <c>actorId</c>; the <b>caller gate</b> (the managed account's
+    /// guardian or a GlobalAdmin) is the <b>seam's</b>
+    /// (<see cref="IIdentityService.AttachEmailAsync"/>), not this
+    /// controller's — no new authorization policy is invented here (the
+    /// ADR 0308 standing-check posture).
+    /// <para>
+    /// <b>The upgrade completes on verify, not on attach</b> (ADR 0308 D8):
+    /// the success flash says so honestly — a verification email is staged
+    /// (the standard verify machinery, no new channel); the account upgrades
+    /// to a resident when the link is opened. The post-attach state is still
+    /// managed (the sign-in guard still refuses it). Failure shapes are the
+    /// lane's usual: <see cref="UnauthorizedAccessException"/> → 404 (the
+    /// ADR 0012/0013 "a non-guardian learns nothing" shape);
+    /// <see cref="DisallowedEmailDomainException"/> /
+    /// <see cref="InvalidOperationException"/> → the Detail page's
+    /// TempData error surface, never a 500.
+    /// </para>
+    /// </summary>
+    [HttpPost("{childId}/upgrade")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpgradeAccount(string childId, [FromForm] string? email)
+    {
+        var subject = SubjectId(User);
+        if (string.IsNullOrEmpty(subject) || string.IsNullOrEmpty(childId))
+            return NotFound();
+
+        var address = (email ?? string.Empty).Trim();
+        if (address.Length == 0)
+        {
+            TempData["error"] = await this.FlashAsync("validation.email_required", "An email is required.");
+            return RedirectToAction(nameof(Detail), new { childId });
+        }
+
+        try
+        {
+            // The caller gate is the seam's (the managed account's guardian or a
+            // GlobalAdmin — ADR 0308 D8): the seam takes the actor id and
+            // refuses anyone else. This layer contributes the actor identity
+            // only (the cookie principal — never a form field).
+            await identity.AttachEmailAsync(childId, address, subject);
+            TempData["info"] = await this.FlashAsync("guardian.upgrade.flash_attached", "A verification email is on its way; the account upgrades when the link is opened.");
+        }
+        catch (DisallowedEmailDomainException ex)
+        {
+            // The upgrade lane runs the signup lane's disposable-email
+            // validation (the same dedicated type must not be swallowed by the
+            // InvalidOperationException catch below — the AddChild lane's
+            // ordering precedent).
+            TempData["error"] = await this.FlashAsync("validation.domain_not_accepted_permanent", "The email domain '{0}' is not accepted for new accounts. Please use a permanent email address.", ex.Domain);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The Core seam refused the caller (not the managed account's
+            // guardian, not a GlobalAdmin) — fail closed with the lane's 404
+            // shape (the ADR 0012/0013 "a non-guardian learns nothing").
+            return NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // The account is not managed, or the email is already taken —
+            // user-presentable on the Detail page's error surface (the
+            // Suspend / Unsuspend / Dissolve precedent), never a 500.
             TempData["error"] = ex.Message;
         }
 

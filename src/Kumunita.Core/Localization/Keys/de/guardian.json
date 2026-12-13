@@ -141,5 +141,15 @@
   "guardian.handover_confirm": "Dieses Konto an das Kind \u00FCbergeben? Damit l\u00F6st du deine Vormundschaft \u00FCber es auf.",
   "guardian.remove_myself_confirm": "Nimmst du deine Vormundstellung f\u00FCr dieses Kind zur\u00FCck? Du kannst das Konto danach nicht mehr verwalten. Es bleibt erhalten, und die \u00FCbrigen Vorm\u00FCnder bleiben dabei.",
   "guardian.delete_child_confirm": "Dieses Kind-Konto dauerhaft l\u00F6schen? Damit werden Anmeldung, Profil und Mitgliedschaften entfernt \u2014 das kann nicht r\u00FCckg\u00E4ngig gemacht werden.",
-  "guardian.subsection_empty_body": "Dieser Bereich ist leer \u2014 es gibt derzeit nichts, worauf du reagieren kannst."
+  "guardian.subsection_empty_body": "Dieser Bereich ist leer — es gibt derzeit nichts, worauf du reagieren kannst.",
+  "guardian.upgrade.title": "Diesem Konto einen eigenen Login geben",
+  "guardian.upgrade.lede": "Hänge die eigene E-Mail-Adresse der Person an das verwaltete Konto an. Eine Bestätigungs-E-Mail wird an diese Adresse gesendet; das Konto wird erst, wenn der Bestätigungslink geöffnet wird, zu einer vollständigen Bewohnerin bzw. einem Bewohner mit eigenem Login upgraded. Bis dahin bleibt das Konto verwaltet und kann sich nicht anmelden.",
+  "guardian.upgrade.email_label": "Die eigene E-Mail-Adresse der Person",
+  "guardian.upgrade.submit": "E-Mail anhängen & Bestätigung senden",
+  "guardian.upgrade.flash_attached": "Eine Bestätigungs-E-Mail ist unterwegs; das Konto wird upgraded, wenn der Link geöffnet wird.",
+  "guardian.upgrade.title": "Diesem Konto einen eigenen Login geben",
+  "guardian.upgrade.lede": "H\u00e4nge die eigene E-Mail-Adresse der Person an das verwaltete Konto an. Eine Best\u00e4tigungs-E-Mail wird an diese Adresse gesendet; das Konto wird erst, wenn der Best\u00e4tigungslink ge\u00f6ffnet wird, zu einer vollst\u00e4ndigen Bewohnerin bzw. einem Bewohner mit eigenem Login upgraded. Bis dahin bleibt das Konto verwaltet und kann sich nicht anmelden.",
+  "guardian.upgrade.email_label": "Die eigene E-Mail-Adresse der Person",
+  "guardian.upgrade.submit": "E-Mail anh\u00e4ngen & Best\u00e4tigung senden",
+  "guardian.upgrade.flash_attached": "Eine Best\u00e4tigungs-E-Mail ist unterwegs; das Konto wird upgraded, wenn der Link ge\u00f6ffnet wird."
 }

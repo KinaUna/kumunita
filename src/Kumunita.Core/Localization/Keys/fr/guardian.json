@@ -141,5 +141,10 @@
   "guardian.handover_confirm": "Transf\u00E9rer ce compte \u00E0 l\u0027enfant ? Cela dissout ta tutelle sur ce compte.",
   "guardian.remove_myself_confirm": "Retirer ta tutelle sur ce compte ? Tu ne pourras plus g\u00E9rer le compte. Le compte est conserv\u00E9, et les autres tuteurs restent en place.",
   "guardian.delete_child_confirm": "Supprimer d\u00E9finitivement ce compte d\u0027enfant ? Cette op\u00E9ration retire la connexion, le profil et les adh\u00E9sions, et ne peut pas \u00EAtre annul\u00E9e.",
-  "guardian.subsection_empty_body": "Cette section est vide \u2014 il n\u0027y a rien sur quoi agir pour le moment."
+  "guardian.subsection_empty_body": "Cette section est vide \u2014 il n\u0027y a rien sur quoi agir pour le moment.",
+  "guardian.upgrade.title": "Donner \u00e0 ce compte sa propre connexion",
+  "guardian.upgrade.lede": "Associe l\u2019adresse e-mail personnelle de la personne \u00e0 son compte g\u00e9r\u00e9. Un e-mail de v\u00e9rification est envoy\u00e9 \u00e0 cette adresse ; le compte ne passe au statut de r\u00e9sident complet avec sa propre connexion que lorsque le lien de v\u00e9rification est ouvert. D\u2019ici l\u00e0, le compte reste g\u00e9r\u00e9 et ne peut pas se connecter.",
+  "guardian.upgrade.email_label": "L\u2019adresse e-mail personnelle de la personne",
+  "guardian.upgrade.submit": "Associer l\u2019e-mail & envoyer la v\u00e9rification",
+  "guardian.upgrade.flash_attached": "Un e-mail de v\u00e9rification est en route ; le compte passera au statut sup\u00e9rieur quand le lien sera ouvert."
 }

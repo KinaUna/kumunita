@@ -1,0 +1,26 @@
+@*
+    ADR 0308 D8 — the managed-account upgrade form: the managed person's OWN
+    email is attached (the AttachEmailAsync lane — the caller gate is the Core
+    seam's: the managed account's guardian or a GlobalAdmin; this partial
+    merely surfaces the refusal through the controller's TempData error). The
+    honest flash is "a verification email is on its way; the account upgrades
+    when the link is opened" — the form does NOT promise "you are now a
+    resident" on post (the upgrade completes on verify, ADR 0308 D8). The
+    partial is rendered by Detail.cshtml ONLY while the account IS managed
+    (the controller's ViewData["ChildIsManaged"] flag — the
+    MessagingRestricted / ChildEmail precedent: the MembershipEditorModel is
+    a pinned record; the exact-projection pin forbids adding a field). No
+    inline on* handler, no <script> block (the SecGate tests).
+*@
+@model Kumunita.Web.Models.MembershipEditorModel
+<h2 class="mt-4"><kw-l key="guardian.upgrade.title">Give this account its own sign-in</kw-l></h2>
+<p class="text-muted"><kw-l key="guardian.upgrade.lede">Attach the person's own email address to their managed account. A verification email is sent to that address; the account upgrades to a full resident with their own sign-in only when the verification link is opened. Until then the account stays managed and cannot sign in.</kw-l></p>
+<form method="post" action="@Url.Action("UpgradeAccount", "Guardian", new { childId = Model.ChildId })">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+    <div class="mb-3">
+        <label for="upgradeEmail" class="form-label"><kw-l key="guardian.upgrade.email_label">The person's own email address</kw-l></label>
+        <input name="email" id="upgradeEmail" type="email" class="form-control" autocomplete="email" />
+    </div>
+    <button type="submit" class="btn btn-primary"><kw-l key="guardian.upgrade.submit">Attach email &amp; send verification</kw-l></button>
+</form>

@@ -141,5 +141,10 @@
   "guardian.handover_confirm": "Hand over this account to the child? This dissolves your guardianship over it.",
   "guardian.remove_myself_confirm": "Remove yourself as this child\u0027s guardian? You will no longer be able to manage their account. They keep their account, and their other guardian(s) continue.",
   "guardian.delete_child_confirm": "Delete this child account permanently? This removes their sign-in, profile, and memberships, and cannot be undone.",
-  "guardian.subsection_empty_body": "This section is empty \u2014 there\u0027s nothing to act on right now."
+  "guardian.subsection_empty_body": "This section is empty \u2014 there\u0027s nothing to act on right now.",
+  "guardian.upgrade.title": "Give this account its own sign-in",
+  "guardian.upgrade.lede": "Attach the person\u2019s own email address to their managed account. A verification email is sent to that address; the account upgrades to a full resident with their own sign-in only when the verification link is opened. Until then the account stays managed and cannot sign in.",
+  "guardian.upgrade.email_label": "The person\u2019s own email address",
+  "guardian.upgrade.submit": "Attach email & send verification",
+  "guardian.upgrade.flash_attached": "A verification email is on its way; the account upgrades when the link is opened."
 }
