@@ -9,7 +9,7 @@ related:
   - docs/plans-milestones/plan-improve-society.md
   - docs/plans-milestones/in-progress/i37-prompt.md
 lane: improve-society
-updated: 2026-12-11
+updated: 2026-12-13
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
@@ -20,7 +20,9 @@ updated: 2026-12-11
 > it for:** the next coding agent (fresh context). **When to read the rest:**
 > when starting I39 — I33 landed at `46fb267d` (`ManagedAccountRequest` + the
 > `IManagedAccountService` Request/Approve/Decline lane), I32 landed at
-> `3697735f` (the guardian child-shape lane); read ADR 0308 D2 first.
+> `3697735f` (the guardian child-shape lane), and **I51 landed at `e2f10521`**
+> (the SEC review of the cluster — it verified the Core seams this unit wires
+> to the Web); read ADR 0308 D2/D3 first.
 
 # Fresh-context prompt: IMPROVE-SOCIETY I39
 
@@ -31,7 +33,9 @@ at `46fb267d`** (the `ManagedAccountRequest` doc + the
 `IManagedAccountService.RequestAsync` / `ApproveAsync` / `DeclineAsync` lane),
 **I34 landed at `f5fa84a1`**, **I35 landed at `b199cc4c`**, **I36 landed at
 `f9f03464`**, **I32 landed at `3697735f`** (the guardian "add a child without
-email" lane). The next unit is **I39**:
+email" lane), and the cluster's SEC review **I51 landed at `e2f10521`** (the
+review verified the Core seams below — no finding required an in-lane fix, so
+the state it describes stands). The next unit is **I39**:
 
 > **I39** — Resident form "Request a managed account for someone" (name,
 > consent attestation) + `/admin/managed-accounts` queue (approve with
