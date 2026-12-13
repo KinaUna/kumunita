@@ -9,7 +9,7 @@ related:
   - docs/plans-milestones/plan-improve-society.md
   - docs/plans-milestones/in-progress/i46-prompt.md
 lane: improve-society
-updated: 2026-12-09
+updated: 2026-12-13
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
@@ -17,7 +17,9 @@ updated: 2026-12-09
 > `ActedById` ≠ author, plus the RSVP marker. **Done when:** label visible
 > on all surfaces. **Who is it for:** the next coding agent (fresh
 > context). **When to read the rest:** when starting I47 (I44 shipped at
-> `ff22a4b0`, I45 at `43458e9b`, I46 at `59bb88f8`).
+> `ff22a4b0`, I45 at `43458e9b`, I46 at `59bb88f8`; the write-side
+> `ActedById` lanes I41 `b7f9c260`, I42 `8cb7e890`, I43 `64fba44b` are
+> landed).
 
 # Fresh-context prompt: IMPROVE-SOCIETY I47
 
@@ -48,13 +50,15 @@ Current state you are building on:
   hoist their when-line into
   `@{ var _bylineWhen = (RenderFragment)(@<text>…); }` before the
   `<partial>` call (the I44/I45/I46 pattern).
-- **Dependency check first — the plan says I47 depends on I41–I46, but
-  I41–I43 (`ActedById` on the write lanes) are NOT landed.** Grep the
-  source for `ActedById` / `ActingAs`: today it appears ONLY in the
-  `_Byline` header comment (the forward reference). The "· via {helper}"
-  label needs the acted-on-behalf-of id to exist on the domain documents
-  first. Do NOT widen I47 into the helper core (I30–I40) — that is a
-  separate, large lane; verify the state and stop at the dependency.
+- **Dependency state (verified 2026-12-13): I41–I43 ARE landed** — the
+  `ActedById` write-side fields exist on `Post` / `PostReply` / `GroupPost`
+  / `GroupPostReply` (I41 `b7f9c260`), `AnnouncementComment` / `TodoComment`
+  / `EventRsvp` / `InventoryCheckout` (I42 `8cb7e890`), and `Message` /
+  `GroupMessage` (I43 `64fba44b`). Re-grep the source for `ActedById` /
+  `ActingAs` to confirm the current shape before writing; the "· via
+  {helper}" label renders off the recorded pair (sender/author id +
+  `ActedById`). Do NOT widen I47 into the helper core (I30–I40) — that is
+  a separate, large lane; verify the state and stop at the dependency.
 
 ## Rules
 
