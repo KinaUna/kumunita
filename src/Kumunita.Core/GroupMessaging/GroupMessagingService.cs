@@ -40,16 +40,25 @@ public sealed class GroupMessagingService : IGroupMessagingService
     private readonly INotificationEmitter? _notifications;
     private readonly Kumunita.Core.Mentions.IMentionService? _mentions;
 
+    // ADR 0308 D4 — the acting-as marker seam: the request-scoped "acting as"
+    // state read by the send lane while a helper acts for a managed account.
+    // **Optional** (nullable default, the same CS1736 shape as `_mentions`) so
+    // the existing positional test call sites keep compiling unchanged; the DI
+    // registration passes the live `IActingAsContext`.
+    private readonly Kumunita.Core.Authorization.IActingAsContext? _actingAs;
+
     public GroupMessagingService(
         IDocumentStore store,
         IUserInfoService? userInfo = null,
         INotificationEmitter? notifications = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null)
+        Kumunita.Core.Mentions.IMentionService? mentions = null,
+        Kumunita.Core.Authorization.IActingAsContext? actingAs = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _userInfo = userInfo;
         _notifications = notifications;
         _mentions = mentions;
+        _actingAs = actingAs;         // null = no acting-as seam (the no-switch default)
     }
 
     /// <summary>
@@ -502,6 +511,7 @@ public sealed class GroupMessagingService : IGroupMessagingService
             Id = messageId,
             ConversationId = convo.Id,
             SenderId = actorId,
+            ActedById = ResolveActedById(actorId), // ADR 0308 D4 — the acting-as owner, recorded while acting
             Body = body,
             Created = now,
             ReadBy = null,
@@ -615,6 +625,34 @@ public sealed class GroupMessagingService : IGroupMessagingService
     }
 
     // ── Private helpers ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for the batch-3 send
+    /// lane: the <b>acting-as owner</b> (the managed account the helper acts
+    /// for) while a helper acts for a managed account, <c>null</c> otherwise
+    /// (no acting-as switch is set — the sender is themself, the thin-token
+    /// default, ADR 0308 D9). The acting-as state is read from the
+    /// request-scoped <see cref="Kumunita.Core.Authorization.IActingAsContext"/>
+    /// seam (never an identity claim — the thin-token invariant, ADR 0001 §B);
+    /// the marker carries the managed account the helper acts <b>for</b>, so the
+    /// recorded pair is <c>SenderId = the sending actor</c> (the signed-in
+    /// principal the lane receives) + <c>ActedById = the managed account</c>.
+    /// The display contract's *"· via {helper}"* render (ADR 0308 D4) keys off
+    /// this pair — the <c>_Byline</c> unit resolves the helper's display name
+    /// from the grant. The action is within the grant's scope by the time the
+    /// lane runs — the Web layer's authorization gate (thin-token,
+    /// fat-authorization) has already resolved it against the live grant
+    /// (invariant C-2 / ADR 0308 D3); this lane records the pair, it does not
+    /// re-derive authorization.
+    /// </summary>
+    private string? ResolveActedById(string actorId)
+    {
+        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
+            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
+            return null;
+        return actingAsOwnerId;
+    }
 
     /// <summary>
     /// Upsert a pending <see cref="GroupMessagingInvitation"/> row for the

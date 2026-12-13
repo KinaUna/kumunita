@@ -22,7 +22,8 @@ public static class GroupMessagingModule
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<IUserInfoService>(),
             sp.GetRequiredService<INotificationEmitter>(),
-            sp.GetRequiredService<IMentionService>()));
+            sp.GetRequiredService<IMentionService>(),
+            sp.GetRequiredService<Authorization.IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
 
         return services;
     }
