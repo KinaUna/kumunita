@@ -24,7 +24,11 @@ namespace Kumunita.Core.Identity;
 /// (<see cref="GuardianTimeLimitSchedule"/> / <see cref="GuardianEventRequest"/> /
 /// <see cref="CommunityMembershipRequest"/>) and the three pseudonymizations
 /// (<see cref="ErrorReport"/> + <see cref="EscalationToken"/> +
-/// <see cref="UsageEvent"/>). The [DataClass] rows are the spec; this class is
+/// <see cref="UsageEvent"/>). The ADR 0308 lane adds the
+/// managed-account request row (<see cref="ManagedAccountRequest"/> — the
+/// requester-scoped resolution record, the <see cref="DeletionRequest"/> /
+/// <see cref="CommunityMembershipRequest"/> request-row shape). The [DataClass]
+/// rows are the spec; this class is
 /// the execution (one fact lives in one place — the same part-vs-whole
 /// contract as <see cref="ResidentContentEraser"/> and
 /// <see cref="ResidentThreadPseudonymizer"/>).
@@ -78,6 +82,7 @@ public static class ResidentAccountRowsEraser
         typeof(DeletionRequest),              // ADR 0301 (R11) — block 13: the pending self-delete request (never exportable; erased with the account, the GuardianLink shape)
         typeof(KioskLink),                    // ADR 0302 (R15) — block 14: the shared kiosk link credential (owner-scoped, never exportable; erased with the owner account, the DeletionRequest shape — the R19 SEC review confirms this seam)
         typeof(Invitation),                   // ADR 0304 (A07) — block 15: the email invitation credential (inviter-scoped, never exportable; erased with the inviter's account, the KioskLink shape — the ADR 0304 D7 erasure rule)
+        typeof(ManagedAccountRequest),        // ADR 0308 (D2) — block 16: the managed-account request row (requester-scoped, never exportable; erased with the account, the DeletionRequest / CommunityMembershipRequest request-row shape)
     };
 
     /// <summary>
@@ -126,6 +131,7 @@ public static class ResidentAccountRowsEraser
         touched += await EraseDeletionRequestAsync(session, residentSubjectId, ct).ConfigureAwait(false);
         touched += await EraseKioskLinksAsync(session, residentSubjectId, ct).ConfigureAwait(false);
         touched += await EraseInvitationsAsync(session, residentSubjectId, ct).ConfigureAwait(false);
+        touched += await EraseManagedAccountRequestsAsync(session, residentSubjectId, ct).ConfigureAwait(false);
 
         if (logger is not null)
         {
@@ -401,6 +407,25 @@ public static class ResidentAccountRowsEraser
     {
         var rows = await session.Query<Invitation>()
             .Where(i => i.InviterSubjectId == residentSubjectId)
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var row in rows)
+            session.Delete(row);
+        return rows.Count;
+    }
+
+    // 16. ManagedAccountRequest — the managed-account request row (ADR 0308 D2,
+    //     IMPROVE-SOCIETY). Owner field: RequesterId (the requesting
+    //     resident's subject id; the unique business key in CoreDocTypes).
+    //     [DataClass] Delete (ADR 0308 D2 — a resolution record, never
+    //     exportable): the request is the resident's action; deleting the
+    //     account drops it (the DeletionRequest / CommunityMembershipRequest
+    //     request-row shape — the ADR 0308 D2 request-row seam owns the
+    //     resolution/state-machine rows).
+    private static async Task<int> EraseManagedAccountRequestsAsync(
+        IDocumentSession session, string residentSubjectId, CancellationToken ct)
+    {
+        var rows = await session.Query<ManagedAccountRequest>()
+            .Where(r => r.RequesterId == residentSubjectId)
             .ToListAsync(ct).ConfigureAwait(false);
         foreach (var row in rows)
             session.Delete(row);

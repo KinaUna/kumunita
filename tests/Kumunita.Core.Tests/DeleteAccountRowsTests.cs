@@ -483,6 +483,65 @@ public sealed class DeleteAccountRowsTests(PostgresFixture fixture)
         Assert.Equal(other, otherUsage.ActorId);
     }
 
+    // ── ADR 0308 (D2): the managed-account request row is eraser-handled ───
+
+    [Fact]
+    public async Task DeleteAccount_ManagedAccountRequest_Removed()
+    {
+        var boot = await BootAsync();
+        var actor  = await SeedAccountAsync(boot, "ga-actor@examplium.com", globalAdmin: true);
+        var target = await SeedAccountAsync(boot, "rows-mar@examplium.com", globalAdmin: false);
+        var other  = await SeedAccountAsync(boot, "rows-mar-other@examplium.com", globalAdmin: false);
+
+        var now = DateTimeOffset.UtcNow;
+        await using (var session = boot.Store.LightweightSession())
+        {
+            // The managed-account request row (ADR 0308 D2, IMPROVE-SOCIETY):
+            // one row per requesting resident (the unique business key
+            // in CoreDocTypes). [DataClass] AuditModeration / Delete / Never —
+            // the request is the resident's action; deleting the account drops
+            // it (the DeletionRequest / CommunityMembershipRequest request-row
+            // shape; ResidentAccountRowsEraser block 16).
+            session.Store(new ManagedAccountRequest
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                RequesterId = target,
+                DisplayName = "Synthetic Requester",
+                ConsentAttested = now,
+                Status = ManagedAccountRequestStatus.Pending,
+                RequestedAt = now
+            });
+            session.Store(new ManagedAccountRequest
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                RequesterId = other,
+                DisplayName = "Synthetic Other",
+                ConsentAttested = now,
+                Status = ManagedAccountRequestStatus.Pending,
+                RequestedAt = now
+            });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await boot.Identity.DeleteAccountAsync(target, adminSubjectId: actor);
+
+        // The requesting resident's request row is gone…
+        await using (var qs = boot.Store.QuerySession())
+        {
+            var targetRows = await Marten.QueryableExtensions.ToListAsync(
+                qs.Query<ManagedAccountRequest>().Where(r => r.RequesterId == target),
+                TestContext.Current.CancellationToken);
+            Assert.Empty(targetRows);
+
+            // …while the OTHER resident's request row survives (the delete is
+            // requester-scoped, not a blanket wipe).
+            var otherRows = await Marten.QueryableExtensions.ToListAsync(
+                qs.Query<ManagedAccountRequest>().Where(r => r.RequesterId == other),
+                TestContext.Current.CancellationToken);
+            Assert.Single(otherRows);
+        }
+    }
+
     // ── Harness (mirrors DeleteAccountThreadTests / IdentityServiceDeleteLaneGdprTests) ──
 
     private sealed record Boot
