@@ -517,8 +517,8 @@
     },
     {
       "id": "src/Kumunita.Core/Identity/IIdentityService.cs::Kumunita.Core.Identity.IIdentityService",
-      "max": 34,
-      "adr": "0295"
+      "max": 40,
+      "adr": "0295, 0308 D8 — the AttachEmailAsync upgrade lane adds one member (the managed-account lane's ADR)"
     },
     {
       "id": "src/Kumunita.Core/Localization/ILocalizationService.cs::Kumunita.Core.Localization.ILocalizationService",
@@ -1547,7 +1547,8 @@
       "from": "Identity",
       "to": "UserInfo",
       "symbol": "DelegationGrant",
-      "count": 1
+      "count": 2,
+      "adr": "0308 D8 — the upgrade-in-place lane reads DelegationGrant in IdentityService (the grant-revocation step); the Identity->UserInfo edge is the ADR 0006 module-boundary seam, the read is the ADR 0308 decision"
     },
     {
       "from": "Identity",
@@ -1565,7 +1566,7 @@
       "from": "Identity",
       "to": "UserInfo",
       "symbol": "GuardianLink",
-      "count": 2,
+      "count": 3,
       "adr": "0301"
     },
     {

@@ -298,6 +298,175 @@ public partial class IdentityService(
         return new ThinPrincipal(user.Id, user.ExternalId, IsVerifiedResident: false, ThinPrincipal.NoRoles);
     }
 
+    /// <inheritdoc />
+    public async Task AttachEmailAsync(string managedId, string email, string actorId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(managedId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actorId);
+
+        // ADR 0308 D8 — the upgrade in place: attach the managed person's own
+        // email so the standard verification machinery can promote the account to
+        // a resident with the SAME subject id and history (no delete-and-recreate).
+        // The caller gate (the managed account's guardian or a GlobalAdmin —
+        // ADR 0003 roles) is enforced here: the lane refuses anyone else. The
+        // standing-check posture the grant write seams share — the seam takes the
+        // actor id and refuses (the Web caller surfaces the refusal).
+        var actor = await userManager.FindByIdAsync(actorId);
+        if (actor is null)
+            throw new UnauthorizedAccessException(
+                $"Account '{actorId}' is not the guardian of managed account '{managedId}' nor a GlobalAdmin.");
+        if (!await RequireUpgradeAuthorityAsync(actor, managedId))
+            throw new UnauthorizedAccessException(
+                $"Account '{actorId}' is not the guardian of managed account '{managedId}' nor a GlobalAdmin.");
+
+        var managed = await userManager.FindByIdAsync(managedId)
+            ?? throw new InvalidOperationException($"No managed account '{managedId}' exists.");
+        if (await userManager.FindByEmailAsync(email) is { } existing && existing.Id != managed.Id)
+            throw new InvalidOperationException($"An account with email '{email}' already exists.");
+
+        // The same disposable-email validation the signup lane runs, so an
+        // upgrade cannot launder a blocked address into a verified resident.
+        if (DisallowedEmailDomains.IsDisposable(email))
+        {
+            var blockedDomain = email[(email.LastIndexOf('@') + 1)..];
+            logger.LogInformation(
+                "Upgrade refused: disposable-email domain {Domain} (email {EmailDomain}).",
+                blockedDomain, LogRedact.EmailDomain(email));
+            throw new DisallowedEmailDomainException(email, blockedDomain);
+        }
+
+        var profile = await userInfo.GetProfileAsync(managedId);
+        if (profile is null || !profile.IsManaged)
+            throw new InvalidOperationException($"Account '{managedId}' is not a managed account — the upgrade lane upgrades managed accounts only (ADR 0308 D8).");
+
+        var now = DateTimeOffset.UtcNow;
+
+        // 1. The EF-side account rows (the primary domain op, the cross-store
+        //    ordering the Identity module uses): the real email replaces the
+        //    synthetic managed+{id}@kumunita.invalid address (the
+        //    RequireUniqueEmail shape is satisfied by the real address now).
+        var set = await userManager.SetEmailAsync(managed, email);
+        if (!set.Succeeded)
+            throw new InvalidOperationException(
+                "Failed to attach the email to the managed account: " +
+                string.Join("; ", set.Errors.Select(e => e.Description)));
+        var userNameSet = await userManager.SetUserNameAsync(managed, email);
+        if (!userNameSet.Succeeded)
+            throw new InvalidOperationException(
+                "Failed to attach the email to the managed account: " +
+                string.Join("; ", userNameSet.Errors.Select(e => e.Description)));
+        // The stamp rotates so no stale session survives the identity change.
+        await userManager.UpdateSecurityStampAsync(managed);
+
+        // 2. The mt-side rows — the standard verification machinery (the
+        //    RegisterCoreAsync shape: a single-use KindVerify token + the staged
+        //    verify email, no new channel) + the upgrade audit row, in ONE
+        //    session, one commit (invariant C-3). The Profile's Email +
+        //    IsManaged=false wait for the verify lane (the upgrade completes ON
+        //    VERIFY, ADR 0308 D8) — only the audit row lands at attach.
+        var token = NewVerifyToken(managedId, now);
+        await using var session = documentStore.OpenSession(new Marten.Services.SessionOptions());
+        session.Store(token);
+        var verifyLink = VerificationLink(token.Id);
+        var (verifySubject, verifyBody) = await BuildVerificationEmailAsync(
+            profile.DisplayName, verifyLink, preferredLanguage: profile.EmailLanguage, requiresPassword: false);
+        await mailer.StageAsync(session,
+                    idempotencyKey: $"verify:{managedId}:{token.Attempt}:upgrade",
+                    recipient: email,
+                    subject: verifySubject,
+                    body: verifyBody,
+                    ct: default);
+
+        var isGuardian = await IsGuardianOfAsync(actorId, managedId);
+        session.Store(AuditRow(now, actorId, actorId, "managed-account.upgrade", AccountKind, managedId,
+            isGuardian ? Authorization.AccessVia.Guardian : Authorization.AccessVia.Admin,
+            Authorization.AccessOutcome.Allow));
+        await session.SaveChangesAsync();
+
+        logger.LogInformation(
+            "Attached email {EmailDomain} to managed account {UserId} (by {Actor}).",
+            LogRedact.EmailDomain(email), managedId, actorId);
+    }
+
+    /// <summary>
+    /// ADR 0308 D8 — the upgrade lane's caller gate: the managed account's
+    /// guardian (an <b>active</b> <see cref="GuardianLink"/> row, the GU
+    /// formation shape) or a GlobalAdmin (the ADR 0003 roles). Pure standing
+    /// read; no audit row (a refusal is logged, not audited — the same posture
+    /// as the sign-in guard's generic refusal).
+    /// </summary>
+    private async Task<bool> RequireUpgradeAuthorityAsync(User actor, string managedId)
+    {
+        var roles = await userManager.GetRolesAsync(actor);
+        if (roles.Contains(Roles.GlobalAdmin))
+            return true;
+        return await IsGuardianOfAsync(actor.Id ?? string.Empty, managedId);
+    }
+
+    private async Task<bool> IsGuardianOfAsync(string actorId, string childId)
+    {
+        await using var session = documentStore.OpenSession(new SessionOptions());
+        return await session.Query<GuardianLink>()
+            .Where(l => l.GuardianId == actorId
+                        && l.ChildId == childId
+                        && l.Status == GuardianLinkStatus.Active)
+            .AnyAsync()
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// ADR 0308 D8 — the upgrade-in-place completion the verify lanes run when
+    /// the verifying account is a managed one: <c>Profile.IsManaged</c> flips to
+    /// <c>false</c>, the Profile's email is the real attached address, and
+    /// <b>every grant owned by the account is revoked</b> (the helper the person
+    /// acted for no longer needs a grant — the account is now a resident
+    /// themself), each revocation audited through the grant seam's own audit
+    /// row. Same subject id, same history — no delete-and-recreate.
+    /// </summary>
+    private async Task CompleteManagedUpgradeIfNeededAsync(string subjectId)
+    {
+        int revokedCount;
+        await using (var session = documentStore.OpenSession(new Marten.Services.SessionOptions()))
+        {
+            var found = await session.LoadAsync<Profile>(subjectId).ConfigureAwait(false);
+            if (found is null || !found.IsManaged)
+                return;
+
+            // The upgrade-in-place flip (the same session: the Profile write +
+            // the upgrade audit row, one commit — invariant C-3).
+            found.IsManaged = false;
+            session.Store(found);
+            session.Store(AuditRow(DateTimeOffset.UtcNow, subjectId, subjectId, "managed-account.upgrade",
+                AccountKind, subjectId, Authorization.AccessVia.Owner, Authorization.AccessOutcome.Allow));
+            await session.SaveChangesAsync().ConfigureAwait(false);
+        }
+
+        // Every grant owned by the account is revoked (the grant seam's own
+        // audit row rides each revocation — the RevokedBy history precedent).
+        await using (var session = documentStore.OpenSession(new Marten.Services.SessionOptions()))
+        {
+            var owned = await session.Query<DelegationGrant>()
+                .Where(g => g.OwnerId == subjectId && g.RevokedBy == null)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            revokedCount = owned.Count;
+            foreach (var grant in owned)
+            {
+                grant.RevokedBy = subjectId;
+                session.Store(grant);
+                session.Store(AuditRow(DateTimeOffset.UtcNow, subjectId, subjectId, "delegation.revoke",
+                    "delegation_grant", grant.Id, Authorization.AccessVia.Owner, Authorization.AccessOutcome.Allow));
+            }
+            if (owned.Count > 0)
+                await session.SaveChangesAsync().ConfigureAwait(false);
+        }
+
+        logger.LogInformation(
+            "Managed account {UserId} upgraded in place — IsManaged cleared, {GrantCount} owned grant(s) revoked.",
+            subjectId, revokedCount);
+    }
+
     /// <summary>
     /// IMPROVE-SOCIETY managed-account lane (ADR 0308 D1) — the synthetic email a
     /// managed account carries so Identity's <c>RequireUniqueEmail</c> (Program.cs) is
@@ -502,6 +671,11 @@ public partial class IdentityService(
 
         await session.SaveChangesAsync();
 
+        // ADR 0308 D8 — the upgrade completes on verify: a managed account
+        // verifying through the standard machinery is upgraded in place (same
+        // subject id; IsManaged clears; every owned grant is revoked + audited).
+        await CompleteManagedUpgradeIfNeededAsync(token.UserId).ConfigureAwait(false);
+
         // Member is implicit on a verified resident (no EF role needed for the base standing).
         logger.LogInformation("Verified resident {UserId}.", token.UserId);
         return profile;
@@ -565,6 +739,11 @@ public partial class IdentityService(
 
         await session.SaveChangesAsync();
 
+        // ADR 0308 D8 — the upgrade completes on verify (the same
+        // CompleteManagedUpgradeIfNeededAsync the plain verify lane runs; a
+        // managed account that verifies here is upgraded in place).
+        await CompleteManagedUpgradeIfNeededAsync(token.UserId).ConfigureAwait(false);
+
         // The credential write rotated nothing yet (a fresh account, no prior
         // sessions) — the stamp rotation is belt-and-braces, matching the
         // ChangePasswordAsync lane.
@@ -599,6 +778,11 @@ public partial class IdentityService(
         session.Store(AuditRow(now, adminSubjectId, adminSubjectId, "manual-verify", AccountKind, targetSubjectId,
             Authorization.AccessVia.Admin, Authorization.AccessOutcome.Allow));
         await session.SaveChangesAsync();
+
+        // ADR 0308 D8 — the upgrade completes on verify (the manual-verify
+        // valve included: a managed account manually verified is upgraded in
+        // place — IsManaged clears, every owned grant is revoked + audited).
+        await CompleteManagedUpgradeIfNeededAsync(targetSubjectId).ConfigureAwait(false);
 
         logger.LogInformation("Admin {Admin} manually verified {Target}.", adminSubjectId, targetSubjectId);
         return profile;

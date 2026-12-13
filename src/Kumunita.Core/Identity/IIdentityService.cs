@@ -99,6 +99,43 @@ public interface IIdentityService
     Task<ThinPrincipal> RegisterManagedAccountAsync(string displayName, string createdById);
 
     /// <summary>
+    /// IMPROVE-SOCIETY managed-account lane (ADR 0308 D8) — the **upgrade in
+    /// place** lane: attach the managed person's own email to a managed account
+    /// so it can become a standard resident. The caller gate (the managed
+    /// account's guardian / a GlobalAdmin — ADR 0003 roles) is enforced here:
+    /// the lane refuses anyone else with <see cref="UnauthorizedAccessException"/>.
+    /// <para>
+    /// Attaching stages the **standard** verification machinery (the same
+    /// <c>KindVerify</c> token + <see cref="OutboxEmail"/> row the signup lane
+    /// stages — no new verification channel): the account is still managed and
+    /// still cannot sign in until the link is redeemed. The upgrade completes
+    /// **on verify**, not on attach (the verify lanes complete it: same subject
+    /// id, history preserved — ADR 0308 D8's "same id and history" contract,
+    /// no delete-and-recreate): <c>Profile.IsManaged</c> flips to <c>false</c>
+    /// and <b>every grant owned by the account is revoked</b> (the helpers no
+    /// longer need a grant — the account is now a resident themself), each
+    /// revocation audited through the grant seam. Past "· via" labels stay —
+    /// they are history, not a defect.
+    /// </para>
+    /// <para>
+    /// The attach step writes one <c>managed-account.upgrade</c> audit row (via:
+    /// Guardian when the actor is the child's guardian, otherwise Admin) in the
+    /// same Marten commit as the token + the staged mail (invariant C-3). The
+    /// attach is idempotent per account: a second attach replaces the staged
+    /// address and mints a fresh verify attempt (the
+    /// <see cref="ResendVerificationEmailAsync"/> attempt shape).
+    /// </para>
+    /// </summary>
+    /// <param name="managedId">The managed account's subject id (the account being upgraded — it must carry <see cref="UserInfo.Profile.IsManaged"/> = <c>true</c>).</param>
+    /// <param name="email">The managed person's own email (the standard verification lane validates it: disposable domains and duplicate accounts are refused the same way the signup lane refuses them).</param>
+    /// <param name="actorId">The acting actor's subject id — the managed account's guardian or a GlobalAdmin (the lane's caller gate).</param>
+    /// <exception cref="ArgumentException">A required argument is blank.</exception>
+    /// <exception cref="DisallowedEmailDomainException">The email's domain is on the instance's disposable blocklist (the signup lane's posture).</exception>
+    /// <exception cref="UnauthorizedAccessException">The actor is neither the managed account's guardian nor a GlobalAdmin (the caller gate — the lane refuses anyone else).</exception>
+    /// <exception cref="InvalidOperationException">The target is not a managed account, or its email is already held by another account.</exception>
+    Task AttachEmailAsync(string managedId, string email, string actorId);
+
+    /// <summary>
     /// Resend signup verification for an existing *unverified* account (the resident
     /// retries signup and gets the "account already exists" error — their email was
     /// lost or never arrived): mints a fresh <see cref="IdentityToken"/> (kind
