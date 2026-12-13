@@ -13,7 +13,7 @@ related:
   - docs/ops/hardening-checklist.md
   - docs/adr/0002-deployment-topology.md
   - docs/adr/0003-roles-and-moderator-scoping.md
-updated: 2026-11-02
+  updated: 2026-12-13
 ---
 
 > **Abstract:** the audit program — *how often the controls actually hold is
@@ -77,3 +77,35 @@ self-contained and links back to the others):
 ([upgrade](ops/upgrade.md)).
 A release that skips C-full + D is not done — same bar as a feature that
 ships without its guide ([`CONVENTIONS.md`](guides/CONVENTIONS.md) consistency loop).
+
+## 3. Cluster reviews — the SEC review of the managed-account lane cluster (IMPROVE-SOCIETY I51, 2026-12-13)
+
+The IMPROVE-SEC review of the managed-account lane cluster **I31–I50**
+([ADR 0308](adr/0308-managed-accounts-and-helpers.md) D1–D4, D8, D9), read
+against ADR 0308 + ADR [0298](adr/0298-data-classes-in-code.md) +
+[SECURITY.md](SECURITY.md). **Done when:** every finding is fixed in-lane,
+recorded as a known-red, or filed as a follow-up unit.
+
+### Verdict per review lens
+
+| Lens | Verdict | Evidence |
+|------|---------|----------|
+| **Audit-by-default** — every write lane carries its audit row | **HOLDS** | `managed-account.request` / `.approve` / `.decline` each land one `AccessAudit` row in the same Marten commit (`ManagedAccountService.cs`); `managed-account.create` rides `IdentityService.RegisterManagedAccountAsync`; `managed-account.upgrade` rides `AttachEmailAsync`; the verify-completion flip + every owned-grant revocation are audited (`CompleteManagedUpgradeIfNeededAsync`); every grant verb (`delegation.grant` / `.narrow` / `.renew` / `.revoke` / `.switch-on` / `.switch-clear` / `.resolve` (Deny)) appends its row (`UserInfoService.cs`, `ActingAsController.cs`). No write lane is silent. |
+| **Thin token, fat authorization** — no relational data in the Identity token | **HOLDS** | The acting-as marker is a data-protected cookie (`ActingAsCookie` — `HttpOnly`, `SameSite=Lax`), never a claim; `ActingAsMiddleware` re-validates it against a live grant every request (stale → cleared, fail-closed on an unprotectable value); `AuthorizationService.ResolveActiveGrantAsync` resolves standing per request from the live rows (invariant C-4). `Profile.IsManaged` is never shaped into a claim. |
+| **Audience-bearing reads** — decided in-method or `// SEC-READ:` | **HOLDS** | The guardian lane's G·1 posture holds: the child pages read ids/names only (membership rows, pending invitations, `IsManaged` flag) — never the child's posts or profile body (`GuardianController.cs`). The cluster added no unmarked reads of an audience-bearing type (the `DecisionFreeReadGateTests` gate stays green). |
+| **PII in log templates** — never a PII placeholder | **HOLDS** | The upgrade / attach lanes log `LogRedact.EmailDomain(email)`, never the address (`IdentityService.AttachEmailAsync`); the synthetic managed address is an id-shaped token, not PII. The `LogTemplatePiiGateTests` source gate stays green. |
+| **`[DataClass]` / erasure / export** — I50 coverage | **HOLDS** | `ManagedAccountRequest` carries `[DataClass(AuditModeration, Erasure.Delete, ExportScope.Never)]`, is in exactly one eraser (`ResidentAccountRowsEraser.HandledTypes`, block 16) and out of the export scope by construction (`ExportScope.Never` — the request-row posture). The SecGate `DataClassCoverageTests` pins agree; the erasure execution is pinned by `DeleteAccountRowsTests.DeleteAccount_ManagedAccountRequest_Removed`. |
+
+### Findings
+
+| # | Finding | Posture |
+|---|---------|---------|
+| F1 | The managed-account sign-in guard refuses via `Profile.IsManaged` read per sign-in attempt; the synthetic `managed+{id}@kumunita.invalid` address satisfies `RequireUniqueEmail` without weakening it (the in-code rationale at `IdentityService.cs` is the settled decision — recorded, not re-opened). | **verified — no action** |
+| F2 | The acting-as cookie is validated against a live grant every request; a revoked grant refuses on the very next call; the middleware never trusts the cookie as standing. | **verified — no action** |
+| F3 | The `HelperScope` preset ∩ Never = ∅ is test-pinned (`HelperScopeTests`); `Narrow` removes only, so a Never id can never enter a grant's scope by construction. | **verified — no action** |
+| F4 | E11 (plan-improve-society.md): the in-scope delegated `ActorContext` carries the owner's id but the delegate's group/community sets. **Confirmed as designed, not a defect** — the acting-as resolution (I36, `f9f03464`) resolves standing per request through the live grant rows; the group/community sets are the *actor's own* (the helper is a real signed-in resident whose own memberships bound what they can do while acting), and the ADR 0308 D9 contract is that acting resolves within the grant scope over the actor's standing. No seam mismatch: the owner's id is recorded on the audit row (`EffectivePrincipalId`) and in the `ActedById` write lanes (D4), never substituted into the actor's membership sets. | **confirmed — E11 dismissed with rationale** |
+| F5 | The audit chain identity → grant → action → record is complete: every acted write lane stores `ActedById` alongside the author id (I41–I43), and both identities land on the audit rows (`AccessAudit.ActorId` / `.EffectivePrincipalId`). The D4 render contract ("· via {helper}") is the `_Byline` partial's follow-on unit (I47, brief on file) — a *display* concern, not a security gap: the storage half the review covers is landed. | **verified — render follow-on already planned** |
+
+No finding required an in-lane fix; no known-red was added (the two pre-existing
+M2 agreement reds in `Kumunita.Web.Tests` — `DataClassCoverageTests` gates 1 and
+2 — remain the IS-lane successor's scope, untouched by this review).

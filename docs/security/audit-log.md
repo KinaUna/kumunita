@@ -29,6 +29,7 @@ lane). No PII — checklist IDs and a one-line summary only.
 |------------|------------------------------------|------------|---------------------------------|----------------------|
 |            | e.g. `C+D — release 2026-09-XX`    |            | pass / `C-8: Deny row missing`  |                      |
 | 2026-10-31 | `C — SEC remediation (audit of `main` @ `bdcaff7`)` | dev | 14 fixed · 1 n/a · 2 parked (see lane rows below) | SEC lane; `6dafb783` |
+| 2026-12-13 | `C — SEC review of the managed-account lane cluster I31–I50 (IMPROVE-SOCIETY I51)` | dev | all 5 lenses hold · 5 findings recorded (F4 = E11 confirmed-as-designed) · 0 fixed in-lane, 0 new known-reds | [`SECURITY-AUDIT.md` §3](../SECURITY-AUDIT.md); ADR [0308](../adr/0308-managed-accounts-and-helpers.md) |
 
 ### SEC remediation lane — per-finding rows (2026-10-31)
 
