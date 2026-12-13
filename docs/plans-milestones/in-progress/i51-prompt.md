@@ -10,6 +10,7 @@ related:
   - docs/plans-milestones/in-progress/i50-prompt.md
 lane: improve-society
 updated: 2026-12-13
+landed: e2f10521
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent running the IMPROVE-SEC
