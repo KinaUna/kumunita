@@ -10,6 +10,19 @@
             <kw-l key="managed.request.lede">A managed account is an account with no email and no own sign-in, acted for by a named helper. A community admin reviews every request.</kw-l>
         </p>
 
+        @*
+            The done-when link — the guide reachable from the request form
+            (the ADR 0308 D2 governance guidance): the resident-facing
+            "Helping a neighbor" guide (help/helping-a-neighbor, ADR 0308),
+            the consent template + the helper responsibilities + the 12-month
+            review. A plain href to the seeded page's canonical path — the
+            same shape the tree browse renders (/pages/<path>), no new
+            resident-facing page.
+        *@
+        <p>
+            <a href="/pages/help/helping-a-neighbor"><kw-l key="managed.request.guide_link">How to help a neighbor — the guide</kw-l></a>
+        </p>
+
         <form method="post" action="/managed-accounts/request">
             @Html.AntiForgeryToken()
             <div asp-validation-summary="All" class="text-danger mb-3"></div>

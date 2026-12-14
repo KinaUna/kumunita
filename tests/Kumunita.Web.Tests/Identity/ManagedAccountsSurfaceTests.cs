@@ -104,6 +104,7 @@ public sealed class ManagedAccountsSurfaceTests
             "managed.request.consent_checkbox",
             "managed.request.submit",
             "managed.request.submitted",
+            "managed.request.guide_link",
             "managed.admin.title",
             "managed.admin.lede",
             "managed.admin.empty",

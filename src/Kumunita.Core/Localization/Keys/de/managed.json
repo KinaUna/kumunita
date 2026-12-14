@@ -6,6 +6,7 @@
   "managed.request.consent_checkbox": "Ich bestätige, dass diese Person zugestimmt hat, über ein verwaltetes Konto teilzunehmen, und dass ein Community-Admin diese Anfrage prüft.",
   "managed.request.submit": "Anfrage senden",
   "managed.request.submitted": "Deine Anfrage wurde an die Admins gesendet. Ein Community-Admin prüft sie.",
+  "managed.request.guide_link": "Wie man einem nachbarn hilft — der Leitfaden",
   "managed.admin.title": "Anfragen für verwaltete Konten",
   "managed.admin.lede": "Bewohner:innen fordern ein verwaltetes Konto für jemanden an (ein Konto ohne E-Mail und ohne eigene Anmeldung, für das ein benannter Helper handelt). Genehmigung legt das Konto und die Helper-Berechtigung an; der Umfang des Helpers ist der feste Preset, den nur du einschränken kannst.",
   "managed.admin.empty": "Keine offenen Anfragen.",

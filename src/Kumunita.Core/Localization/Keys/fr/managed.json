@@ -6,6 +6,7 @@
   "managed.request.consent_checkbox": "J'atteste que cette personne a accepté de participer via un compte géré, et qu'un administrateur de la communauté examinera cette demande.",
   "managed.request.submit": "Envoyer la demande",
   "managed.request.submitted": "Votre demande a été envoyée aux administrateurs. Un administrateur de la communauté l'examinera.",
+  "managed.request.guide_link": "Comment aider un·e voisin·e — le guide",
   "managed.admin.title": "Demandes de comptes gérés",
   "managed.admin.lede": "Les résidents demandent un compte géré pour quelqu'un (un compte sans e-mail et sans connexion propre, pour lequel un assistant nommé agit). Approuver crée le compte et la délégation de l'assistant ; le périmètre de l'assistant est le préréglage fixe, restreignable uniquement par vous.",
   "managed.admin.empty": "Aucune demande en attente.",

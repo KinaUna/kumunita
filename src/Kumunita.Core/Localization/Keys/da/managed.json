@@ -6,6 +6,7 @@
   "managed.request.consent_checkbox": "Jeg bekræfter, at denne person har accepteret at deltage gennem en administreret konto, og at en community-administrator gennemgår denne anmodning.",
   "managed.request.submit": "Send anmodning",
   "managed.request.submitted": "Din anmodning er sendt til administratorerne. En community-administrator gennemgår den.",
+  "managed.request.guide_link": "Sådan hjælper du en nabo — guiden",
   "managed.admin.title": "Anmodninger om administrerede konti",
   "managed.admin.lede": "Beboere anmoder om en administreret konto for nogen (en konto uden e-mail og uden eget login, som en nævnt hjælper handler for). Godkendelse opretter kontoen og hjælperens delegationsberettigelse; hjælperens omfang er det faste præsæt, som kun du kan indskrænke.",
   "managed.admin.empty": "Ingen afventende anmodninger.",
