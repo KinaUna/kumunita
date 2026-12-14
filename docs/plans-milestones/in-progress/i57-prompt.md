@@ -10,6 +10,7 @@ related:
   - docs/plans-milestones/in-progress/i56-prompt.md
 lane: improve-society
 updated: 2026-12-14
+landed: 4d5e4b00
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
@@ -21,6 +22,10 @@ updated: 2026-12-14
 > coding agent (fresh context). **When to read the rest:** when starting
 > I57 — I56 landed at `0ffc19cb` (the en batch-2 rewrites); read the
 > plan's Plain-language (E8) section first.
+> **Landed:** `4d5e4b00` (2026-12-14) — all 24 batch-3 guides driven
+> to 0; the whole `en` set now measures 0 (no survivors). The baseline
+> finding (plan says ≤ 5; baseline reads 89) is recorded in the commit
+> message.
 
 # Fresh-context prompt: IMPROVE-SOCIETY I57
 
