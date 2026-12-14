@@ -1,6 +1,6 @@
 ## Admin: platform
 
-**Platform**-fanen er, hvor en global admin holder platformens *egne* ting i orden — de sider, den leverer, standardværdierne, den anvender, og de ting, den lader beboere overskrive.
+Platform-fanen er, hvor en global admin holder platformens *egne* ting i orden — de sider, den leverer, standardværdierne, den anvender, og de ting, den lader beboere overskrive.
 
 **Platformsiderne.** Betingelserne, hjælpeguiderne, privacybemærkningen og adfærdsretningslinjerne er platformens egne sider. En global admin kan redigere dem, og nulstille en side til dens leverede tekst, når de vil have den nyeste ordlyd.
 

@@ -1,6 +1,6 @@
 ## Gruppeindstillinger
 
-**Indstillinger**-fanen i en gruppe er, hvor gruppens *egne* detaljer gemmes — dens navn, dens beskrivelse, om den er privat, og dens oversættelser. Den er for **gruppen**, ikke for dig: den er synlig for gruppeejeren og en global admin.
+Indstillinger-fanen i en gruppe er, hvor gruppens *egne* detaljer gemmes — dens navn, dens beskrivelse, om den er privat, og dens oversættelser. Den er for **gruppen**, ikke for dig: den er synlig for gruppeejeren og en global admin.
 
 **Beskrivelsen.** Gruppens korte beskrivelse vises, hvor gruppen optræder. Ejeren (eller en global admin) redigerer den til enhver tid.
 

@@ -1,6 +1,6 @@
 ## Admin: analyser
 
-**Analyser**-fanen er, hvor en global admin ser instansens egen form over tid — hvor meget der bruges, hvor meget der er opbevaret, og om kapaciteten er tilstrækkelig til kvarteret fremad.
+Analyser-fanen er, hvor en global admin ser instansens egen form over tid — hvor meget der bruges, hvor meget der er opbevaret, og om kapaciteten er tilstrækkelig til kvarteret fremad.
 
 **Hvad den viser.** Instansens aktivitet og opbevaring over et vindue, du vælger (en nylig dag, en måned, et år): skrevne indlæg, brugt lagerplads, og trenden. Det er operatørens svar på *er denne instans stor nok?*
 

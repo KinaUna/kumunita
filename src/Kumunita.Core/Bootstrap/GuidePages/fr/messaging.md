@@ -1,6 +1,6 @@
 ## Messagerie
 
-La **messagerie** est la conversation entre résidents sur la plateforme — une note directe d'un voisin à l'autre, séparée du flux public et des groupes.
+**La messagerie** est la conversation entre résidents sur la plateforme — une note directe d'un voisin à l'autre, séparée du flux public et des groupes.
 
 **Est-elle activée ?** La messagerie est un interrupteur d'exploitant : l'instance décide si les résidents peuvent s'envoyer des messages du tout. Si elle est activée, tu as aussi ton propre **oui/non** — ouvre **Paramètres → Messagerie** et choisis. Si elle est désactivée pour toi (ou pour l'instance), la surface est simplement absente — pas d'explication, juste pas d'entrée.
 

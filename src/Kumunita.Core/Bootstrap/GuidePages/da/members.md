@@ -1,6 +1,6 @@
 ## Gruppemedlemmer
 
-**Medlemmer**-fanen i en gruppe er, hvor gruppens mennesker lever — hvem der er i den, og (for ejeren) hvem der kan tilføjes eller fjernes.
+Medlemmer-fanen i en gruppe er, hvor gruppens mennesker lever — hvem der er i den, og (for ejeren) hvem der kan tilføjes eller fjernes.
 
 **Sådan ser du, hvem der er i den.** Åbn en gruppe, så **Medlemmer**-fanen. Listen viser gruppens medlemmer.
 

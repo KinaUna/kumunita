@@ -1,6 +1,6 @@
 ## Admin: fællesskaber
 
-**Fællesskaber**-fanen er, hvor en global admin holder kvarterets fællesskaber — de navngivne grupper af beboere (et bygning, en gade, et fælles projekt), som indhold kan publikum-begrænse til.
+Fællesskaber-fanen er, hvor en global admin holder kvarterets fællesskaber — de navngivne grupper af beboere (et bygning, en gade, et fælles projekt), som indhold kan publikum-begrænse til.
 
 **Sådan tilføjer eller redigerer du én.** Opret et fællesskab, giv det et navn og en kort beskrivelse, og rediger dem til enhver tid. Et fællesskab er en organisationsenhed — ikke en feed og ikke en gruppe, men det, en gruppe, et indlæg eller et publikum kan pege på.
 

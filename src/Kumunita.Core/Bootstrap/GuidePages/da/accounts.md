@@ -1,6 +1,6 @@
 ## Admin: konti
 
-**Konti**-fanen er, hvor en global admin holder kvarterets konti i orden — verificere nye, blokere eller afblokke en beboer, og afgøre, hvem der bærer hvilken højtstående rolle.
+Konti-fanen er, hvor en global admin holder kvarterets konti i orden — verificere nye, blokere eller afblokke en beboer, og afgøre, hvem der bærer hvilken højtstående rolle.
 
 **Sådan verificerer du en ny konto.** En beboer, der har skrevet sig op, er i en vventende tilstand, indtil verificeret. Åbn kontoen, bekræft identiteten, og verificer — kontoen kommer fuldt online.
 

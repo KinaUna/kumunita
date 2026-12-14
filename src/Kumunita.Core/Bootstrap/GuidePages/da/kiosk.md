@@ -1,6 +1,6 @@
 ## Kiosk
 
-**Kiosken** er en fuldskærmsvisning på **/kiosk**, der viser det, du vælger — en tavle, kalenderen, en opgave, et projekt, en begivenhed, en side, en meddelelse, et opslag fra fællesskabet eller en gruppe — det ene efter det andet, og holder øje med ændringer i det, der vises, så det er opdateret. Den er tænkt til en vægskærm, et tv eller en ledig skærm: log ind én gang, åbn **/kiosk**, og den kører af sig selv.
+Kiosken er en fuldskærmsvisning på **/kiosk**, der viser det, du vælger — en tavle, kalenderen, en opgave, et projekt, en begivenhed, en side, en meddelelse, et opslag fra fællesskabet eller en gruppe — det ene efter det andet, og holder øje med ændringer i det, der vises, så det er opdateret. Den er tænkt til en vægskærm, et tv eller en ledig skærm: log ind én gang, åbn **/kiosk**, og den kører af sig selv.
 
 **Den er din.** Hver bruger, der er logget ind, har sin **egen** kiosk-afspilningsliste (gemt på din konto, ligesom dine andre indstillinger), så det, din **/kiosk** viser, afhænger kun af dit valg. Et element, du ikke kunne se på dets egen side, viser i stedet en kort besked om manglende adgang (kiosken viser dig aldrig mere, end du i forvejen kan se).
 

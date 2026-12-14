@@ -1,6 +1,6 @@
 ## Admin: sikkerhed
 
-**Sikkerhed**-fanen er, hvor en global admin ser platformens revisionstrad — optagelsen af hver adgangsbeslutning og hver adminhandling — og nødfunktionerne, når de almindelige kanaler ikke recker.
+Sikkerhed-fanen er, hvor en global admin ser platformens revisionstrad — optagelsen af hver adgangsbeslutning og hver adminhandling — og nødfunktionerne, når de almindelige kanaler ikke recker.
 
 **Revisionstraden.** Hver gang, en beboer læser publikumsbegrænset indhold, og hver admin- og moderatorhandling, skrives i traden: hvem, hvad, hvornår, og udfaldet (tilladt eller nægtet). Traden er platformens bevis for at publikums-default holdt — den læses til gennemgang, ikke til overvågning.
 

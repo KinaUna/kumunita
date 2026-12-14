@@ -1,6 +1,6 @@
 ## Kalender
 
-**Kalenderen** er hændelseslisten arrangeret efter dato, så du kan se på et blik, hvad der melder sig i kvarteret, frem for at scrolle en liste. Den lever i **Kalender**-fanen i Hændelser.
+Kalenderen er hændelseslisten arrangeret efter dato, så du kan se på et blik, hvad der melder sig i kvarteret, frem for at scrolle en liste. Den lever i Kalender-fanen i Hændelser.
 
 **Sådan ser du den.** Åbn **Hændelser**, så **Kalender**-fanen. Månen viser hver dag, og hændelserne på den dag.
 

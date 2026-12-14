@@ -1,6 +1,6 @@
 ## Heures de silence
 
-Les **heures de silence** sont la fenêtre de la journée pendant laquelle la plateforme retient tes notifications au lieu de t'alerter — pour qu'une réponse tardive ou une publication matinale ne te réveille pas.
+**Les heures de silence** sont la fenêtre de la journée pendant laquelle la plateforme retient tes notifications au lieu de t'alerter — pour qu'une réponse tardive ou une publication matinale ne te réveille pas.
 
 **Comment les définir.** Ouvre **Paramètres → Heures de silence** et choisis la fenêtre (dans ton propre fuseau horaire). Elle est enregistrée sur ton compte.
 
