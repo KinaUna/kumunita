@@ -96,5 +96,11 @@
   "notifications.preference.guardian.community_invite.label": "N\u00E5r en community tilf\u00F8jer dit barn",
   "notifications.kind.instance.full-export": "Fuld eksport af instansen godkendt",
   "notification.instance.full-export.subject": "Fuld eksport af instansen godkendt",
-  "notification.instance.full-export.body": "En operat\u00f8r har godkendt en fuld eksport af denne instans. Eksporten blev udf\u00f8rt og er registreret i revisionsloggen."
+  "notification.instance.full-export.body": "En operat\u00f8r har godkendt en fuld eksport af denne instans. Eksporten blev udf\u00f8rt og er registreret i revisionsloggen.",
+  "notifications.kind.managed.request": "Anmodning om administreret konto",
+  "notifications.preference.managed.request.label": "N\u00e5r en beboer anmoder om en administreret konto",
+  "notifications.kind.managed.decided": "Anmodning om administreret konto besluttet",
+  "notifications.preference.managed.decided.label": "N\u00e5r min anmodning om administreret konto bliver besluttet",
+  "notifications.kind.helper.renewal": "Fornyelse af helperfuldmagt",
+  "notifications.preference.helper.renewal.label": "N\u00e5r et fornyelsesvindue for en helperfuldmagt \u00e5bner"
 }

@@ -1,4 +1,5 @@
 using Kumunita.Core.Authorization;
+using Kumunita.Core.Identity;
 using Kumunita.Core.UserInfo;
 using Marten;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,7 +35,14 @@ public static class UserInfoModule
         services.AddTransient<ICommunityMembershipService, CommunityMembershipService>();
         services.AddTransient<IGuardianService, GuardianService>();
         services.AddTransient<IProfileSettingsService, ProfileSettingsService>();
-        services.AddTransient<IManagedAccountService, ManagedAccountService>();
+        services.AddTransient<IManagedAccountService, ManagedAccountService>(sp =>
+            new ManagedAccountService(
+                sp.GetRequiredService<Marten.IDocumentStore>(),
+                sp.GetRequiredService<IIdentityService>(),
+                sp.GetRequiredService<IUserInfoService>(),
+                sp.GetRequiredService<IGuardianService>(),
+                sp.GetService<Notifications.INotificationEmitter>(),
+                sp.GetService<Microsoft.Extensions.Logging.ILogger>()));
 
         // M2 (plan U5) + IMPROVE-CODE-2 C2-03: the directory-side composition
         // root. Registered against both the concrete (for the existing

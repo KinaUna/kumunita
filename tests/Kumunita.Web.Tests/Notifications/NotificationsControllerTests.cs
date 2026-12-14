@@ -297,7 +297,13 @@ public class NotificationsControllerTests(PostgresFixture fixture)
         // channel (the E10 "SMTP may be what failed, so email is unreliable"
         // fix); its settings-toggle label is
         // notifications.preference.ops.alarm.label).
-        Assert.Equal(37, vm.AllKinds.Count);
+        // 37 → 40 (IMPROVE-SOCIETY — the managed-account notification lane
+        // joins the closed set: managed.request (the admin-lane fan-out to the
+        // GlobalAdmins), managed.decided (the requester-facing decision nudge)
+        // and helper.renewal (the scheduled 30-days-before-To sweep); the
+        // settings-toggle labels are notifications.preference.managed.request.label
+        // / .managed.decided.label / .helper.renewal.label).
+        Assert.Equal(40, vm.AllKinds.Count);
         // Lean-default: no stored preference yet → KindsEnabled is null.
         Assert.Null(vm.KindsEnabled);
     }

@@ -459,6 +459,61 @@ public static class NotificationKinds
     /// </summary>
     public const string GuardianEventRsvp = "guardian.event_rsvp";
 
+    // ── The managed-account notification lane (ADR 0308 D2/D3) ────────────
+
+    /// <summary>
+    /// IMPROVE-SOCIETY (ADR 0308 D2) — a resident <b>requested</b> a managed
+    /// account for an adult (<see
+    /// cref="Kumunita.Core.UserInfo.IManagedAccountService.RequestAsync"/>).
+    /// An <b>admin-lane</b> kind — the recipient is a <c>GlobalAdmin</c>, not
+    /// the requesting resident (the <see cref="StorageRequest"/> / <see
+    /// cref="AccountSignup"/> admin-lane precedent, which also trail the
+    /// resident-facing kinds in <see cref="Known"/>). Best-effort (the ADR
+    /// 0077 D5 posture — the request being made is the durable fact; a notify
+    /// failure is swallowed + logged). Emitter:
+    /// <see cref="Kumunita.Core.UserInfo.ManagedAccountService.RequestAsync"/>
+    /// (one row per GlobalAdmin — the per-recipient idempotency key
+    /// <c>notification:managed.request:{requestId}:{adminId}</c>, the ADR
+    /// 0077 fan-out shape; the body carries the requested person's display
+    /// name — the admin knows *who* is being requested; <c>LinkPath =
+    /// /admin/managed-accounts</c>, the approve queue).
+    /// </summary>
+    public const string ManagedRequest = "managed.request";
+
+    /// <summary>
+    /// IMPROVE-SOCIETY (ADR 0308 D2) — the managed-account request the
+    /// requesting resident made was <b>decided</b> (approved or declined by a
+    /// GlobalAdmin; <see
+    /// cref="Kumunita.Core.UserInfo.IManagedAccountService.ApproveAsync"/> /
+    /// <see cref="Kumunita.Core.UserInfo.IManagedAccountService.DeclineAsync"/>).
+    /// Resident-facing (the requester is a resident), opt-OUT default (not in
+    /// <see cref="OptInKinds"/> — the same posture as <see
+    /// cref="GuardianGroupInvite"/>). Best-effort (the ADR 0077 D5 posture —
+    /// the resolved request row is the durable fact). Emitter: the same two
+    /// seams above (one row to the requester — the idempotency key
+    /// <c>notification:managed.decided:{requestId}</c>; the body carries the
+    /// requested person's display name; <c>LinkPath =
+    /// /managed-accounts/request</c>, the resident's request form — there is
+    /// no resident-facing "my requests" page yet, so the link points at the
+    /// form that exists).
+    /// </summary>
+    public const string ManagedDecided = "managed.decided";
+
+    /// <summary>
+    /// IMPROVE-SOCIETY (ADR 0308 D3) — a helper grant's 30-days-before-<c>To</c>
+    /// renewal window opened (the scheduled <c>HelperRenewalTick</c> read —
+    /// "renewal is deliberate, not silent"). The recipients are the grant's
+    /// <b>helper</b> (the delegate) + the <c>GlobalAdmin</c>s, one row per
+    /// recipient (the per-recipient idempotency key
+    /// <c>notification:helper.renewal:{grantId}:{recipientId}</c> — the key
+    /// carries the grant id and the renewal date, so a renewed grant opens a
+    /// fresh window and re-emits; a deduped re-run is a no-op). The body
+    /// carries the managed account's display name + the renewal date;
+    /// <c>LinkPath = /admin/managed-accounts</c> (the queue's helper list —
+    /// the renewal column). Opt-OUT default (not in <see cref="OptInKinds"/>).
+    /// </summary>
+    public const string HelperRenewal = "helper.renewal";
+
     // ── IS29 (ADR 0299 §4, D10) — the operator-lane transparency kind ──────
 
     /// <summary>
@@ -529,5 +584,10 @@ public static class NotificationKinds
         GroupMessageNew, GroupMessageMention, GroupMessageInvite,
         GuardianGroupInvite, GuardianCommunityInvite, GuardianAssign,
         GuardianEventRequest, GuardianEventRsvp,
+        // The managed-account notification lane (ADR 0308 D2/D3): managed.request
+        // is an admin-lane kind (the recipient is a GlobalAdmin, so it trails the
+        // resident-facing kinds with the other admin-lane kinds); managed.decided
+        // and helper.renewal are resident-facing (the requester / the helper).
+        ManagedRequest, ManagedDecided, HelperRenewal,
     ];
 }

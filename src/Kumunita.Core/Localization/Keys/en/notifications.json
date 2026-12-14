@@ -98,5 +98,11 @@
   "notifications.preference.group.message.invite.label": "Group message invitations",
   "notifications.kind.instance.full-export": "Full instance export authorised",
   "notification.instance.full-export.subject": "Full instance export authorised",
-  "notification.instance.full-export.body": "An operator authorised a full export of this instance. The export was performed and recorded in the audit log."
+  "notification.instance.full-export.body": "An operator authorised a full export of this instance. The export was performed and recorded in the audit log.",
+  "notifications.kind.managed.request": "Managed-account request",
+  "notifications.preference.managed.request.label": "When a resident requests a managed account",
+  "notifications.kind.managed.decided": "Managed-account request decided",
+  "notifications.preference.managed.decided.label": "When my managed-account request is decided",
+  "notifications.kind.helper.renewal": "Helper grant renewal",
+  "notifications.preference.helper.renewal.label": "When a helper grant renewal window opens"
 }

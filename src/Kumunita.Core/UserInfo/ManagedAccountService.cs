@@ -1,7 +1,9 @@
 using Kumunita.Core.Authorization;
 using Kumunita.Core.Identity;
+using Kumunita.Core.Notifications;
 using Marten;
 using Marten.Services;
+using Microsoft.Extensions.Logging;
 
 namespace Kumunita.Core.UserInfo;
 
@@ -31,7 +33,9 @@ public sealed class ManagedAccountService(
     IDocumentStore store,
     IIdentityService identity,
     IUserInfoService userInfo,
-    IGuardianService guardian) : IManagedAccountService
+    IGuardianService guardian,
+    INotificationEmitter? notifications = null,
+    ILogger? logger = null) : IManagedAccountService
 {
     /// <inheritdoc />
     public async Task RequestAsync(string requesterId, string displayName, DateTimeOffset consentAttested)
@@ -89,6 +93,12 @@ public sealed class ManagedAccountService(
         });
 
         await session.SaveChangesAsync().ConfigureAwait(false);
+
+        // The admin-lane notify (ADR 0308 D2): one row per GlobalAdmin, the
+        // ADR 0077 fan-out shape (the RequestStorageQuotaIncreaseAsync
+        // precedent). Best-effort — the pending row + audit row above are the
+        // durable fact; a notify failure never fails the request.
+        await EmitManagedRequestAsync(row.Id, requesterId, displayName).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -155,6 +165,11 @@ public sealed class ManagedAccountService(
 
             await session.SaveChangesAsync().ConfigureAwait(false);
         }
+
+        // The resident-facing notify (ADR 0308 D2): the requester hears back
+        // that their request was decided. Best-effort — the resolved row is the
+        // durable fact.
+        await EmitManagedDecidedAsync(row.Id, row.RequesterId, row.DisplayName).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -199,6 +214,10 @@ public sealed class ManagedAccountService(
         });
 
         await session.SaveChangesAsync().ConfigureAwait(false);
+
+        // The resident-facing notify (ADR 0308 D2) — the requester hears back
+        // that their request was decided (declined). Best-effort.
+        await EmitManagedDecidedAsync(row.Id, row.RequesterId, row.DisplayName).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -318,5 +337,81 @@ public sealed class ManagedAccountService(
             .FirstOrDefaultAsync()
             .ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(profile) ? null : profile;
+    }
+
+    // ── The notification lane (ADR 0308 D2/D3) — best-effort emissions ────
+    // The ADR 0077 D5 posture (the RequestStorageQuotaIncreaseAsync shape):
+    // the state write is the durable fact; a missing emitter or an emit error
+    // is swallowed + logged — a notification failure never fails the lane.
+
+    /// <summary>
+    /// The admin-lane <c>managed.request</c> fan-out (ADR 0308 D2): one row
+    /// per GlobalAdmin, the per-recipient idempotency key
+    /// <c>notification:managed.request:{requestId}:{adminId}</c> (the ADR 0077
+    /// fan-out shape — the recipient is part of the key). Best-effort.
+    /// </summary>
+    private async Task EmitManagedRequestAsync(string requestId, string requesterId, string displayName)
+    {
+        if (notifications is null)
+            return;
+
+        try
+        {
+            var admins = await identity.ListGlobalAdminsAsync().ConfigureAwait(false);
+            if (admins.Count == 0)
+                return;   // a fresh instance with no GlobalAdmin — nothing to notify
+
+            await using var session = store.OpenSession(new SessionOptions());
+            foreach (var adminId in admins)
+            {
+                if (string.IsNullOrWhiteSpace(adminId))
+                    continue;
+                await notifications.EmitAsync(
+                    session,
+                    recipientId: adminId,
+                    kind: NotificationKinds.ManagedRequest,
+                    idempotencyKey: $"notification:{NotificationKinds.ManagedRequest}:{requestId}:{adminId}",
+                    body: displayName,
+                    linkPath: "/admin/managed-accounts").ConfigureAwait(false);
+            }
+            await session.SaveChangesAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex,
+                "The managed-account request {RequestId} was not notified to the GlobalAdmins.", requestId);
+        }
+    }
+
+    /// <summary>
+    /// The resident-facing <c>managed.decided</c> emission (ADR 0308 D2): one
+    /// row to the requester, the idempotency key
+    /// <c>notification:managed.decided:{requestId}</c> (a re-request after a
+    /// decline resets the row to Pending — a fresh decision of the same request
+    /// id dedupes against the earlier row; the resident-facing posture keeps
+    /// the key stable per request). Best-effort.
+    /// </summary>
+    private async Task EmitManagedDecidedAsync(string requestId, string requesterId, string displayName)
+    {
+        if (notifications is null)
+            return;
+
+        try
+        {
+            await using var session = store.OpenSession(new SessionOptions());
+            await notifications.EmitAsync(
+                session,
+                recipientId: requesterId,
+                kind: NotificationKinds.ManagedDecided,
+                idempotencyKey: $"notification:{NotificationKinds.ManagedDecided}:{requestId}",
+                body: displayName,
+                linkPath: "/managed-accounts/request").ConfigureAwait(false);
+            await session.SaveChangesAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex,
+                "The managed-account decision on request {RequestId} was not notified to the requester.", requestId);
+        }
     }
 }

@@ -1475,6 +1475,14 @@ await bus.PublishAsync(new Kumunita.Core.Identity.DeletionDueTick());
 // flush is a no-op when no rows are due (U04's GATE-4 pin proves this), so a
 // double-schedule across two consecutive boots is harmless (the §6.4 shape).
 await bus.PublishAsync(new NotificationFlushTick());
+// ADR 0308 D3 — the managed-account helper-renewal sweep tick (the
+// HelperRenewalTickHandler self-reschedules 1 day ahead after each run; this
+// seed is the first-boot scheduling). Without this line the handler never fires
+// and a helper grant's 30-days-before-To renewal window never opens — the
+// RetentionTickHandler / MailAlarmsHandler seed precedent. A no-op when no
+// DelegationGrant is in its renewal window, so a double-schedule across two
+// consecutive boots is harmless (the idempotent-sweep shape).
+await bus.PublishAsync(new Kumunita.Core.UserInfo.HelperRenewalTick());
 
 try
 {

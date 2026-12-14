@@ -96,5 +96,11 @@
   "notifications.preference.group.message.invite.label": "Einladungen zu Gruppennachrichten",
   "notifications.kind.instance.full-export": "Vollst\u00e4ndiger Instanz-Export freigegeben",
   "notification.instance.full-export.subject": "Vollst\u00e4ndiger Instanz-Export freigegeben",
-  "notification.instance.full-export.body": "Ein Operator hat einen vollst\u00e4ndigen Export dieser Instanz freigegeben. Der Export wurde durchgef\u00fchrt und im Pr\u00fcfprotokoll erfasst."
+  "notification.instance.full-export.body": "Ein Operator hat einen vollst\u00e4ndigen Export dieser Instanz freigegeben. Der Export wurde durchgef\u00fchrt und im Pr\u00fcfprotokoll erfasst.",
+  "notifications.kind.managed.request": "Anfrage f\u00fcr ein verwaltetes Konto",
+  "notifications.preference.managed.request.label": "Wenn eine Bewohnerin oder ein Bewohner ein verwaltetes Konto anfragt",
+  "notifications.kind.managed.decided": "Anfrage f\u00fcr ein verwaltetes Konto entschieden",
+  "notifications.preference.managed.decided.label": "Wenn meine Anfrage f\u00fcr ein verwaltetes Konto entschieden wird",
+  "notifications.kind.helper.renewal": "Helfer-Vollmachtserneuerung",
+  "notifications.preference.helper.renewal.label": "Wenn ein Erneuerungsfenster f\u00fcr eine Helfer-Vollmacht offen ist"
 }

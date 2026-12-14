@@ -96,5 +96,11 @@
   "notifications.preference.guardian.community_invite.label": "Quand une communaut\u00E9 ajoute ton enfant",
   "notifications.kind.instance.full-export": "Export complet de l'instance autoris\u00e9",
   "notification.instance.full-export.subject": "Export complet de l'instance autoris\u00e9",
-  "notification.instance.full-export.body": "Un op\u00e9rateur a autoris\u00e9 un export complet de cette instance. L'export a \u00e9t\u00e9 effectu\u00e9 et consign\u00e9 dans le journal d'audit."
+  "notification.instance.full-export.body": "Un op\u00e9rateur a autoris\u00e9 un export complet de cette instance. L'export a \u00e9t\u00e9 effectu\u00e9 et consign\u00e9 dans le journal d'audit.",
+  "notifications.kind.managed.request": "Demande de compte g\u00e9r\u00e9",
+  "notifications.preference.managed.request.label": "Quand un r\u00e9sident demande un compte g\u00e9r\u00e9",
+  "notifications.kind.managed.decided": "Demande de compte g\u00e9r\u00e9 d\u00e9cid\u00e9e",
+  "notifications.preference.managed.decided.label": "Quand ma demande de compte g\u00e9r\u00e9 est d\u00e9cid\u00e9e",
+  "notifications.kind.helper.renewal": "Renouvellement de la procuration d'assistant",
+  "notifications.preference.helper.renewal.label": "Quand une fen\u00eatre de renouvellement de procuration d'assistant s'ouvre"
 }
