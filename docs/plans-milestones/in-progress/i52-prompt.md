@@ -19,7 +19,8 @@ updated: 2026-12-14
 > review. **Done when:** the guide is reachable from the request form.
 > **Who is it for:** the next coding agent (fresh context). **When to
 > read the rest:** when starting I52 — I39 landed at `8c56db38` (the Web
-> surfaces), I48–I51 landed; read ADR 0308 D1–D4 first.
+> surfaces), I40 at `bba7dd35` (the notification lane); read ADR 0308
+> D1–D4 first.
 
 # Fresh-context prompt: IMPROVE-SOCIETY I52
 
