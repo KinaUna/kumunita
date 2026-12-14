@@ -10,6 +10,7 @@ related:
   - docs/plans-milestones/in-progress/i57-prompt.md
 lane: improve-society
 updated: 2026-12-14
+landed: 72347954
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
@@ -20,8 +21,13 @@ updated: 2026-12-14
 > counterpart and the society gate is green. **Who is it for:** the next
 > coding agent (fresh context). **When to read the rest:** when starting
 > I58 — I57 landed at `4d5e4b00` (the en batch-3 rewrites); read the
-> plan's Plain-language (E8) section first.
-
+> plan's Plain-language (E8) section first.> **Landed:** `72347954` (2026-12-14) — structure parity verified:
+> 0 heading drift and 0 bold-paragraph drift across all four languages
+> (45 slugs each); 12 bodies touched (9 da un-bolded leads, 3 fr
+> bolded leads). The en-relative vs de/fr/da-absolute link-target
+> difference is the documented convention (SeededContentCatalog.cs),
+> not drift. Society + ux gates exit 0; check.ps1 -Fast red set
+> identical to baseline.
 # Fresh-context prompt: IMPROVE-SOCIETY I58
 
 You are working in the Kumunita repository on `development`. The plan
