@@ -9,7 +9,9 @@ related:
   - docs/plans-milestones/plan-improve-society.md
   - docs/plans-milestones/in-progress/i39-prompt.md
 lane: improve-society
-updated: 2026-12-13
+updated: 2026-12-14
+landed: bba7dd35
+landed: bba7dd35
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
