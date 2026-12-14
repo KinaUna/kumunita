@@ -1,6 +1,6 @@
 ## Notifications
 
-Kumunita lets you know when something happens to the things you're part of — a reply on your post, an RSVP on your event, a new post in one of your groups, a to-do that lands with you.
+Kumunita lets you know when something happens to the things you're part of. A reply on your post, an RSVP on your event, a new post in one of your groups, a to-do that lands with you.
 
 **Where to find them.** Open the **bell** in the top bar. It shows how many notifications are new, and a short list of the latest. Open the **inbox** for the full list, newest first. The inbox always records every notification — it's the reliable record.
 

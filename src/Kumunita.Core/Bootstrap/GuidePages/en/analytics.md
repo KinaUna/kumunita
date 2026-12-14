@@ -1,8 +1,8 @@
 ## Admin: analytics
 
-The **Analytics** tab is where a global admin sees the instance's own shape over time — how much is being used, how much is stored, and whether the capacity is sufficient for the neighborhood going forward.
+The **Analytics** tab is where a global admin sees the instance's own shape over time. It shows how much is being used, how much is stored, and whether the capacity is sufficient for the neighborhood going forward.
 
-**What it shows.** The instance's activity and storage over a window you choose (a recent day, a month, a year): posts written, storage used, and the trend. It is the operator's answer to *is this instance big enough?*
+**What it shows.** The instance's activity and storage over a window you choose: a recent day, a month, or a year. It covers posts written, storage used, and the trend. It is the operator's answer to *is this instance big enough?*
 
 **What it is for.** Capacity planning. A rising storage trend says *back up sooner, and plan for more room*. A flat one says *you are fine*. It is a reading of the instance, not of the residents.
 

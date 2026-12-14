@@ -1,6 +1,6 @@
 ## Settings
 
-Settings is the one place where the platform follows *you* rather than the neighborhood: your language, your time zone, your date format, how many items a page shows, which home page you open on, your quiet hours, your messaging preferences, your children's accounts, and your password. Everything here is saved on *your* account — the platform's defaults apply only where you have not chosen your own.
+Settings is the one place where the platform follows *you* rather than the neighborhood. It holds your language, your time zone, your date format, and how many items a page shows. It also holds which home page you open on, your quiet hours, your messaging preferences, your children's accounts, and your password. Everything here is saved on *your* account — the platform's defaults apply only where you have not chosen your own.
 
 **Where to find it.** Open **Settings** in the account menu. Each section below is a tab; the active one is where you land.
 

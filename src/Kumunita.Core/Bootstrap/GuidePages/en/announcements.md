@@ -1,6 +1,6 @@
 ## Announcements
 
-Announcements are notices that the platform shows on their own — separate from the community feed — for things the whole neighborhood should know: a maintenance window, a water cut, a road work day.
+Announcements are notices that the platform shows on their own. They sit separate from the community feed. They carry things the whole neighborhood should know: a maintenance window, a water cut, a road work day.
 
 **Where to find them.** The **Announcements** link in the top bar opens the announcements list. Pinned announcements also appear at the top of every page.
 

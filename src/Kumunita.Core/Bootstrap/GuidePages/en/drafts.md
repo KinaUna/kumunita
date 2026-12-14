@@ -8,4 +8,4 @@ A draft is a post you've written but not yet shared.
 
 **To publish.** Open the draft and click **Publish**. It becomes visible under the audience you set. Until then, only you can see it.
 
-Drafts are yours — only the author and a global admin can see or change them, and a global admin can remove a draft that shouldn't be there.
+Drafts are yours. Only the author and a global admin can see or change them. A global admin can remove a draft that shouldn't be there.

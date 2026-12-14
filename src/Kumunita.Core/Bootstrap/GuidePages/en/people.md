@@ -1,6 +1,6 @@
 ## People
 
-The **People** page is a find — a way to find residents who have something in common, by a tag or by a word in their profile.
+The **People** page is a find. It finds residents who have something in common, by a tag or by a word in their profile.
 
 **To find by tag.** Open **People**, pick **Find by tag**, and choose a tag. The page lists the residents whose profile carries that tag — the tag is the resident's own pick, not an assignment.
 

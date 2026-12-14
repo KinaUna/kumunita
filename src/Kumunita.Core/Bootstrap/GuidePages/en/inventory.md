@@ -1,6 +1,6 @@
 ## Inventory
 
-Inventory is the neighborhood's shared shelf — the list of things the neighborhood keeps that a neighbor might borrow or lend: the ladder, the drill, the spare chair.
+Inventory is the neighborhood's shared shelf. It lists things the neighborhood keeps that a neighbor might borrow or lend: the ladder, the drill, the spare chair.
 
 **What a kind means.** Each item carries a **kind**:
 - **Shared** — the neighborhood's, for anyone in the neighborhood to use.

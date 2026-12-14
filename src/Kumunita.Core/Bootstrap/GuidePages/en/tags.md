@@ -1,6 +1,6 @@
 ## Tags
 
-A tag is a short word you put on a post, a reply, a group, or a profile — a way to say "this is about that."
+A tag is a short word you put on a post, a reply, a group, or a profile. It is a way to say "this is about that."
 
 **To find by tag.** Open **Tags** in the top bar and pick a tag. The page shows the posts, replies, groups, and profiles that carry the tag, and — if the tag has a description — the tag's description.
 

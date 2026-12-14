@@ -2,7 +2,7 @@
 
 A group gathers residents around a shared thing — a building, a project, a hobby.
 
-**Public and private.** A **public** group is anyone's to join; a **private** group is by invitation, and only its members can see it, post to it, or be added to a post's audience through it. Both kinds let you organize the neighborhood.
+**Public and private.** A **public** group is anyone's to join. A **private** group is by invitation. Only its members can see it, post to it, or be added to a post's audience through it. Both kinds let you organize the neighborhood.
 
 **To create one.** Pick **Create a group**, give it a name and a short description, and choose whether it's public or private. You can edit the name and description any time.
 

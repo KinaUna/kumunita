@@ -1,6 +1,6 @@
 ## Documents
 
-Documents is the neighborhood's file shelf — the place for files that are about the neighborhood, not a post's attachment: the meeting notes, the budget, the bylaws.
+Documents is the neighborhood's file shelf. It holds files that are about the neighborhood, not a post's attachment: the meeting notes, the budget, the bylaws.
 
 **To upload one.** Open **Documents** and pick **Upload a document**. Choose the file, write a one-line description if you want, and pick who can see it. Click **Upload document**.
 
@@ -10,4 +10,4 @@ Documents is the neighborhood's file shelf — the place for files that are abou
 
 **To update one.** The document's uploader (or a global admin) can replace the file or edit the description. A new file replaces the old one — the old one is gone.
 
-**A document is not a post's attachment.** A post's attachment is part of the post — it lives with the post and carries the post's audience. A document is a file on its own, with its own audience and its own shelf.
+**A document is not a post's attachment.** A post's attachment is part of the post. It lives with the post and carries the post's audience. A document is a file on its own, with its own audience and its own shelf.

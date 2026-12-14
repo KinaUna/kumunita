@@ -1,6 +1,6 @@
 ## Bookmarks
 
-A bookmark is a mark you put on something so you can find it again — a post, an event, a to-do, an announcement, a page.
+A bookmark is a mark you put on something so you can find it again. It can go on a post, an event, a to-do, an announcement, or a page.
 
 **To bookmark one.** Open the thing and click **Bookmark**. The thing is on your list. Click the same button again (now showing "Bookmarked") to remove it.
 

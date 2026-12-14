@@ -1,6 +1,6 @@
 ## Items per page
 
-**Items per page** is how many things a list shows before you scroll to the next page — posts in the feed, to-dos in the list, entries in the directory.
+**Items per page** is how many things a list shows before you scroll to the next page. It applies to posts in the feed, to-dos in the list, and entries in the directory.
 
 **To set yours.** Open **Settings → Items per page** and pick a number. It is saved on your account.
 

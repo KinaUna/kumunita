@@ -9,6 +9,6 @@ Audience is the choice, made when you post, of who can see the post. The platfor
 
 You can combine the picks — for example, a group *and* a specific person. Whatever you pick becomes the post's audience, and nothing else.
 
-**A reply doesn't have its own audience.** It is visible under the post's single audience choice, and it keeps a thread readable for the people already in the room.
+**A reply doesn't have its own audience.** It is visible under the post's single audience choice. That keeps a thread readable for the people already in the room.
 
-**You can't change the audience of a post after you've published it.** To share it with more people, start a new post with the wider audience — the original stays with the people you first chose.
+**You can't change the audience of a post after you've published it.** To share a post more widely, start a new post instead. The original stays with the people you first chose.
