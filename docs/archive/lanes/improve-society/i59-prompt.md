@@ -6,11 +6,12 @@ kind: plan
 status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society.md
-  - docs/plans-milestones/in-progress/i58-prompt.md
-  - docs/plans-milestones/in-progress/i57-prompt.md
+  - docs/archive/lanes/improve-society/plan-improve-society.md
+  - docs/archive/lanes/improve-society/i58-prompt.md
+  - docs/archive/lanes/improve-society/i57-prompt.md
 lane: improve-society
-updated: 2026-12-14
+updated: 2026-12-15
+landed: db07ba9f
 ---
 
 > **Abstract:** copy-ready prompt for a fresh agent implementing
