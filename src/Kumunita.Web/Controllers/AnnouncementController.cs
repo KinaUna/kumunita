@@ -238,7 +238,8 @@ public partial class AnnouncementController(
 
         var rows = visible
             .Select(a => new AnnouncementRow(a.Id, a.Scope, a.Title ?? string.Empty, a.Body, a.Created,
-                                             authorNames[a.AuthorId], a.AuthorId, a.Pinned, a.CommunityId, a.CommunityId is not null && componentNames.TryGetValue(a.CommunityId, out var cn) ? cn : null))
+                                             authorNames[a.AuthorId], a.AuthorId, a.Pinned, a.CommunityId, a.CommunityId is not null && componentNames.TryGetValue(a.CommunityId, out var cn) ? cn : null,
+                                             AuthorActedById: a.ActedById))
             .ToList();
 
         // M7 (ADR 0090 D5) — the pager (F2 one-page no-render pin: null on a
@@ -409,7 +410,9 @@ public partial class AnnouncementController(
             // ADR 0101 — the resident-comment surface (signed-in + toggle-on).
             CanComment:       canComment,
             Comments:         comments,
-            CommentLanguages: commentLanguages));
+            CommentLanguages: commentLanguages,
+            // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the acting-as owner, recorded while acting.
+            AuthorActedById: a.ActedById));
     }
 
     private async Task<string> ResolveComposeDefaultLanguageAsync()

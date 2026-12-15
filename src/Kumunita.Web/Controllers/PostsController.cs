@@ -254,7 +254,8 @@ public sealed class PostsController(
                 post.Created,
                 profile?.DisplayName ?? post.AuthorId,
                 post.AuthorId,
-                ReplyCount: replyCounts.GetValueOrDefault(post.Id)));
+                ReplyCount: replyCounts.GetValueOrDefault(post.Id),
+                AuthorActedById: post.ActedById));
         }
 
         return View(new FeedViewModel
@@ -439,7 +440,8 @@ public sealed class PostsController(
                 post.AuthorId,
                 nameByComponentId.TryGetValue(post.ComponentId, out var name) ? name : null,
                 post.ComponentId,
-                replyCounts.GetValueOrDefault(post.Id)));
+                replyCounts.GetValueOrDefault(post.Id),
+                AuthorActedById: post.ActedById));
         }
 
         return View("Index", new FeedViewModel
@@ -679,6 +681,7 @@ public sealed class PostsController(
             Post = result.Post,
             AuthorDisplayName = authorProfile?.DisplayName ?? result.Post.AuthorId,
             AuthorSubjectId = result.Post.AuthorId,
+            AuthorActedById = result.Post.ActedById,
             Replies = replyItems,
             IsAuthor = result.Post.AuthorId == actor,
             PostTranslations = postTranslations,

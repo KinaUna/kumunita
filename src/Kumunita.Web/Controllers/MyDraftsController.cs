@@ -109,7 +109,8 @@ public sealed class MyDraftsController(
                 authorName,
                 p.AuthorId,
                 laneLabel,
-                isGroupLane ? p.GroupId : (p.ComponentId is { Length: > 0 } ? p.ComponentId : null)));
+                isGroupLane ? p.GroupId : (p.ComponentId is { Length: > 0 } ? p.ComponentId : null),
+                AuthorActedById: p.ActedById));
         }
 
         // The actor's own draft announcements (the same author-only read).

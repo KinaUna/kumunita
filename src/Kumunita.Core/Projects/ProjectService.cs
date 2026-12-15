@@ -50,7 +50,7 @@ public sealed class ProjectService : ProjectsStore, IProjectService, ITodoServic
     {
         // C08 (ADR 0287) — board / todo lanes hosted by the sibling services
         // (same frozen seams); ProjectService forwards to them (see class doc).
-        Boards = new BoardService(store, authorization, userInfo, notifications, translator, localization, tags, mentions);
+        Boards = new BoardService(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs);
         Todos = new TodoService(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs);
 
         ProjectTranslationLane = new TranslationLane<Project, ProjectTranslation>(new TranslationDescriptor<Project, ProjectTranslation>
@@ -215,6 +215,7 @@ public sealed class ProjectService : ProjectsStore, IProjectService, ITodoServic
             Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description, // blank → null (the create-path normalization).
             ComponentId = request.ComponentId,             // a filter, never a gate (C-M3·2) — written verbatim.
             AuthorId = actorId,                            // C-PL·2 — the author becomes the standing owner.
+            ActedById = ResolveActedById(actorId),          // ADR 0308 D4 — the acting-as owner, recorded while acting
             Audience = request.Audience,                   // ADR 0001-B — written verbatim; never mutated.
             IsDeleted = false,                             // live on creation (D8a — no draft lane).
             LanguageCode = request.LanguageCode ?? "",     // ADR 0018 — materialized below.
@@ -415,6 +416,7 @@ public sealed class ProjectService : ProjectsStore, IProjectService, ITodoServic
             DueAt = request.DueAt,                            // ADR 0079 — `null` = no date (C-PL·5).
             ComponentId = request.ComponentId,                // a filter, never a gate (C-M3·2) — written verbatim.
             AuthorId = actorId,                               // C-PL·2 — the author becomes the standing owner.
+            ActedById = ResolveActedById(actorId),             // ADR 0308 D4 — the acting-as owner, recorded while acting
             Audience = request.Audience,                      // ADR 0001-B — written verbatim; never mutated.
             IsDeleted = false,                                // live on creation (D8a — no draft lane).
             LanguageCode = request.LanguageCode ?? "",        // ADR 0018 — materialized below.

@@ -446,7 +446,12 @@ public sealed record EventRow(
     // the `Event.LanguageCode` shape); the Event/Calendar view wraps the
     // per-event body templates in `lang`/`dir` from it (fail-safe: blank ⇒
     // no attributes). Additive display field, default "" — never a gate.
-    string LanguageCode = "");
+    string LanguageCode = "",
+    // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the acting-as owner's subject id
+    // (the `Event.ActedById` additive field; null on the common path, the
+    // author is themself). The "· via {helper}" label render keys off this
+    // pair. Additive display field, default null — never a gate.
+    string? AuthorActedById = null);
 
 /// <summary>
 /// The <b>feed</b> view model (the <c>GET /events</c> read surface —
@@ -681,7 +686,12 @@ public sealed record EventDetailViewModel(
     /// <summary>True when the actor is author ∪ GlobalAdmin (C-M18·4) — gates the skip / undelete buttons (F3).</summary>
     bool CanSkipOrUndelete = false,
     /// <summary>The head's rule (for the chip's "Repeats {type}, every {N} {unit}" + the optional Count / Ends suffix). Non-null when <see cref="IsPartOfSeries"/>.</summary>
-    Kumunita.Core.Events.EventRecurrenceRule? Rule = null)
+    Kumunita.Core.Events.EventRecurrenceRule? Rule = null,
+    // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the acting-as owner's subject id
+    // (the `Event.ActedById` additive field; null on the common path, the
+    // author is themself). The "· via {helper}" label render keys off this
+    // pair. Additive display field, default null — never a gate.
+    string? AuthorActedById = null)
 {
     /// <summary>The event's translations, coalesced to a non-null empty list (a
     /// never-blank shape for the view).</summary>
@@ -703,7 +713,17 @@ public sealed record EventDetailViewModel(
 /// </summary>
 public sealed record EventRsvpEntry(
     Kumunita.Core.Events.EventRsvp Rsvp,
-    string DisplayName);
+    string DisplayName,
+    /// <summary>The acting-as owner's display name (ADR 0308 D4 — the D4
+    /// "· via {helper}" display contract carried to the RSVP marker: the
+    /// RSVP row renders "*{rsvper} · via {helper}*" when the RSVP's
+    /// <see cref="Kumunita.Core.Events.EventRsvp.ActedById"/> is non-blank
+    /// and distinct from the rsvper's own id). Resolved by the controller
+    /// (the same <c>GetProfileAsync</c> read idiom as <see
+    /// cref="DisplayName"/>); <c>null</c> on the common path (the rsvper is
+    /// themself — the thin-token default, ADR 0308 D9). A display
+    /// convenience, never a gate.</summary>
+    string? HelperDisplayName = null);
 
 /// <summary>
 /// ADR 0115 D2 (M14 interlock) — one **linked to-do** row on the event

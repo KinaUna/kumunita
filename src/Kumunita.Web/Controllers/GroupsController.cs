@@ -395,7 +395,8 @@ public sealed class GroupsController(
                 post.Created,
                 profile?.DisplayName ?? post.AuthorId,
                 post.AuthorId,
-                ReplyCount: replyCounts.GetValueOrDefault(post.Id)));
+                ReplyCount: replyCounts.GetValueOrDefault(post.Id),
+                AuthorActedById: post.ActedById));
         }
 
         // CanPost: the SAME rule the CreateGroupPost gate enforces (G·3) —
@@ -424,7 +425,8 @@ public sealed class GroupsController(
                 preview,
                 ev.Start,
                 authorProfile?.DisplayName ?? ev.AuthorId,
-                ev.AuthorId));
+                ev.AuthorId,
+                AuthorActedById: ev.ActedById));
         }
 
         // CanCreateEvent: the SAME rule the CreateGroupEvent gate enforces
@@ -1645,6 +1647,7 @@ public sealed class GroupsController(
             Post = result.Post,
             AuthorDisplayName = authorProfile?.DisplayName ?? result.Post.AuthorId,
             AuthorSubjectId = result.Post.AuthorId,
+            AuthorActedById = result.Post.ActedById,
             Replies = replyItems,
             IsAuthor = result.Post.AuthorId == actor,
             PostTranslations = postTranslations,
@@ -2275,7 +2278,17 @@ public sealed class GroupsController(
         {
             var p = await userInfo.GetProfileAsync(rsvp.UserId);
             var name = p?.DisplayName is not null && p.DisplayName.Length > 0 ? p.DisplayName : rsvp.UserId;
-            rsvps.Add(new EventRsvpEntry(rsvp, name));
+            // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the "· via {helper}" label's
+            // helper half: resolved from the RSVP's ActedById pair while a helper
+            // acted for the managed account (the thin-token default stays null).
+            string? helperName = null;
+            if (!string.IsNullOrWhiteSpace(rsvp.ActedById)
+                && !string.Equals(rsvp.ActedById, rsvp.UserId, StringComparison.Ordinal))
+            {
+                var hp = await userInfo.GetProfileAsync(rsvp.ActedById);
+                helperName = hp?.DisplayName is { Length: > 0 } hd ? hd : rsvp.ActedById;
+            }
+            rsvps.Add(new EventRsvpEntry(rsvp, name, helperName));
         }
 
         // The group's display name (the ADR 0026 floor, the group-post detail's
@@ -2298,6 +2311,7 @@ public sealed class GroupsController(
             Event = @event,
             AuthorDisplayName = authorProfile?.DisplayName ?? @event.AuthorId,
             AuthorSubjectId = @event.AuthorId,
+            AuthorActedById = @event.ActedById,
             IsAuthor = isAuthor,
             MyRsvp = myRsvp,
             Rsvps = rsvps,

@@ -44,9 +44,10 @@ public partial class BoardService : ProjectsStore, IBoardService
         IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null) : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions)
+        Kumunita.Core.Mentions.IMentionService? mentions = null,
+        IActingAsContext? actingAs = null) : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs)
     {
-        _lanes = new BoardLaneService(store, authorization, userInfo, notifications, translator, localization, tags, mentions);
+        _lanes = new BoardLaneService(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs);
         BoardTranslationLane = new TranslationLane<KanbanBoard, BoardTranslation>(new TranslationDescriptor<KanbanBoard, BoardTranslation>
         {
             TargetKind = TargetKindBoard,
@@ -357,6 +358,7 @@ public partial class BoardService : ProjectsStore, IBoardService
             Description = request.Description,
             ComponentId = request.ComponentId,             // a filter, never a gate (C-M3·2) — written verbatim.
             AuthorId = actorId,                            // C-M5·6 — the author becomes the standing owner.
+            ActedById = ResolveActedById(actorId),          // ADR 0308 D4 — the acting-as owner, recorded while acting
             Audience = request.Audience,                   // ADR 0001-B — written verbatim; never mutated.
             IsDeleted = false,                             // live on creation (D8a — no draft lane).
             LanguageCode = request.LanguageCode ?? "",     // ADR 0018 — materialized below.

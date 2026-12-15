@@ -172,7 +172,13 @@ public sealed record PostListItem(
     /// display convenience read per feed page via
     /// <c>PostService.CountRepliesAsync</c>; <c>0</c> where a surface does not
     /// load it (drafts, tests).</summary>
-    int ReplyCount = 0);
+    int ReplyCount = 0,
+    /// <summary>The acting-as owner's subject id (ADR 0308 D4 — the
+    /// <see cref="Kumunita.Core.Posts.Post"/>'s additive <c>ActedById</c>
+    /// field; <c>null</c> on the common path, the author is themself). The
+    /// "· via {helper}" label (I47) renders off this pair — a display
+    /// convenience, never a gate.</summary>
+    string? AuthorActedById = null);
 
 /// <summary>
 /// Model of the shared <c>_PostCardFoot</c> partial (ADR 0226): where the card's

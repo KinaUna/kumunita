@@ -93,6 +93,16 @@ public sealed class Event
     /// matrix's standing owner (ADR 0054 §3.4).</summary>
     public string AuthorId { get; set; } = string.Empty;
 
+    /// <summary>ADR 0308 D4 / D9 — the acting-as owner (<b>additive</b>, ADR
+    /// 0004 §B.1): <c>null</c> by default (no acting-as switch — the author is
+    /// themself, the thin-token invariant, ADR 0001 §B); while a helper acts for
+    /// a managed account it records the acting-as owner alongside
+    /// <see cref="AuthorId"/> (the managed account the event is attributed to).
+    /// Written only by the create write lane while acting; the "· via {helper}"
+    /// display render keys off this pair (the <c>_Byline</c> unit). Additive — no
+    /// seed reset, no schema-file change.</summary>
+    public string? ActedById { get; set; }
+
     /// <summary>The event's start instant (UTC). The feed ordering key and the
     /// reminder window's anchor (§3.6).</summary>
     public DateTimeOffset Start { get; set; }

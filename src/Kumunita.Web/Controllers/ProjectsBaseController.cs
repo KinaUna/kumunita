@@ -715,7 +715,9 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
             // ADR 0115 (M14 interlock carried to the board surface) — the
             // stored event association (may dangle — display only); the
             // "Link to event…" picker preselects it.
-            EventId: board.EventId);
+            EventId: board.EventId,
+            // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the acting-as owner, recorded while acting.
+            AuthorActedById: board.ActedById);
     }
 
     /// <summary>

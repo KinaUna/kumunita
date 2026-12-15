@@ -22,10 +22,24 @@
      extraction is invisible (the "justified survivor" branch). *@
 @model Kumunita.Web.Views.Shared.BylineModel
 @using Kumunita.Web.Security
-@* The avatar's subject id (the audited serving lane's target, GET
-   /profile/avatar/{subjectId}) rides on the model — the caller owns the
-   slot around the stack; the partial renders the author stack itself. *@
+@using Microsoft.AspNetCore.Components
+@* I47 (ADR 0308 D4) — the "· via {helper}" label when the ADR 0004 §B.1
+   additive ActedById field records a helper who acted for the author. The
+   label is a render contract, not a storage decision: the write lanes store
+   the pair (AuthorId + ActedById), this partial renders both identities.
+   The HelperDisplayName is resolved by the CALLING VIEW (the same idiom as
+   AuthorDisplayName — a read convenience, the partial never resolves a name
+   of its own). null/blank ActedById is the common path (the author is
+   themself — the thin-token default, ADR 0308 D9), so the label renders
+   nothing and the served markup is byte-identical to the pre-I47 shape. *@
+@{
+    var _viaHelper = !string.IsNullOrWhiteSpace(Model.ActedById)
+        && !string.Equals(Model.ActedById, Model.SubjectId, StringComparison.Ordinal);
+}
 <span class="airy-post-author" data-byline-subject="@Model.SubjectId">
-    <span class="name">@Model.DisplayName</span>
+    <span class="name">@Model.DisplayName@if (_viaHelper)
+    {
+        <span class="via-helper text-muted"> · via @Model.HelperDisplayName</span>
+    }</span>
     <span class="when">@Model.WhenHtml</span>
 </span>

@@ -35,6 +35,17 @@ public sealed class TodoItem
     public string? ProjectId { get; set; }                     // a feed filter, never a gate (C-M3·2) — the Project association (ADR 0086 D4)
     public string? EventId { get; set; }                       // a feed filter / association, NEVER a gate (C-M14·1) — the Event association (ADR 0115, the ProjectId shape, ADR 0086 D4)
     public string AuthorId { get; set; } = string.Empty;       // the standing owner (C-M5·6)
+
+    /// <summary>ADR 0308 D4 / D9 — the acting-as owner (<b>additive</b>, ADR
+    /// 0004 §B.1): <c>null</c> by default (no acting-as switch — the author is
+    /// themself, the thin-token invariant, ADR 0001 §B); while a helper acts for
+    /// a managed account it records the acting-as owner alongside
+    /// <see cref="AuthorId"/> (the managed account the to-do is attributed to).
+    /// Written only by the create write lane while acting; the "· via {helper}"
+    /// display render keys off this pair (the <c>_Byline</c> unit). Additive — no
+    /// seed reset, no schema-file change.</summary>
+    public string? ActedById { get; set; }
+
     public string? AssigneeId { get; set; }                    // a SubjectId — display + standing, NEVER a gate (C-M5·3 / C-M5·6)
     public string? Status { get; set; }                         // nullable string state label; `null` = no status — NOT an enum (C-M5·4)
     public string? ParentId { get; set; }                       // the sole hierarchy mechanism; `null` = top-level (C-M5·7)

@@ -94,5 +94,6 @@
   "events.skip_occurrence_confirm": "Diesen Termin \u00FCberspringen? Du kannst ihn sp\u00E4ter wiederherstellen.",
   "events.rsvp_status_going": "Geht",
   "events.rsvp_status_maybe": "Vielleicht",
-  "events.rsvp_status_no": "Nein"
+  "events.rsvp_status_no": "Nein",
+  "events.via_label": "via"
 }

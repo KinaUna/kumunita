@@ -333,6 +333,7 @@ public partial class AnnouncementService : IAnnouncementService
         if (string.IsNullOrEmpty(announcement.Id))
             announcement.Id = Guid.NewGuid().ToString("N");
         announcement.AuthorId = actorId;
+        announcement.ActedById = ResolveActedById(actorId); // ADR 0308 D4 — the acting-as owner, recorded while acting
         announcement.Created  = DateTimeOffset.UtcNow;
         announcement.LanguageCode = await ResolveLanguageCodeAsync(announcement.LanguageCode, session).ConfigureAwait(false); // ADR 0018
 

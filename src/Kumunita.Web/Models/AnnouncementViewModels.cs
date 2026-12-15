@@ -21,7 +21,13 @@ public sealed record AnnouncementRow(
     string AuthorSubjectId,
     bool Pinned,
     string? CommunityId,
-    string? CommunityDisplayName);
+    string? CommunityDisplayName,
+    /// <summary>The acting-as owner's subject id (ADR 0308 D4 — the
+    /// <see cref="Announcement"/>'s additive <c>ActedById</c> field;
+    /// <c>null</c> on the common path, the author is themself). The
+    /// "· via {helper}" label (I47) renders off this pair — a display
+    /// convenience, never a gate.</summary>
+    string? AuthorActedById = null);
 
 /// <summary>The /announcements read surface (GET): the caller-visible
 /// <see cref="Announcement"/> set (public scope always; community scope when
@@ -184,7 +190,14 @@ public sealed record AnnouncementDetailViewModel(
     /// translation) but is set to <c>false</c> for the shared record's shape.
     /// Populated only when <see cref="CanComment"/> is true (the controller
     /// passes an empty list otherwise).</summary>
-    IReadOnlyList<LanguageOption> CommentLanguages);
+    IReadOnlyList<LanguageOption> CommentLanguages,
+
+    /// <summary>The acting-as owner's subject id (ADR 0308 D4 — the
+    /// <see cref="Announcement"/>'s additive <c>ActedById</c> field;
+    /// <c>null</c> on the common path, the author is themself). The
+    /// "· via {helper}" label (I47) renders off this pair — a display
+    /// convenience, never a gate.</summary>
+    string? AuthorActedById = null);
 
 /// <summary>
 /// One <see cref="Kumunita.Core.Announcements.AnnouncementComment"/> as a

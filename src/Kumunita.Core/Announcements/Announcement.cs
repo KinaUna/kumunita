@@ -44,6 +44,17 @@ public sealed class Announcement
 {
     public string Id { get; set; } = string.Empty;
     public string AuthorId { get; set; } = string.Empty;
+
+    /// <summary>ADR 0308 D4 / D9 — the acting-as owner (<b>additive</b>, ADR
+    /// 0004 §B.1): <c>null</c> by default (no acting-as switch — the author is
+    /// themself, the thin-token invariant, ADR 0001 §B); while a helper acts for
+    /// a managed account it records the acting-as owner alongside
+    /// <see cref="AuthorId"/> (the managed account the announcement is attributed
+    /// to). Written only by the create write lane while acting; the
+    /// "· via {helper}" display render keys off this pair (the <c>_Byline</c>
+    /// unit). Additive — no seed reset, no schema-file change.</summary>
+    public string? ActedById { get; set; }
+
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
 

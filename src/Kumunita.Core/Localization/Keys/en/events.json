@@ -94,5 +94,6 @@
   "events.skip_occurrence_confirm": "Skip this occurrence? You can restore it later.",
   "events.rsvp_status_going": "Going",
   "events.rsvp_status_maybe": "Maybe",
-  "events.rsvp_status_no": "No"
+  "events.rsvp_status_no": "No",
+  "events.via_label": "via"
 }

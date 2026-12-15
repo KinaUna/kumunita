@@ -614,6 +614,11 @@
                                 <span class="d-inline-flex align-items-center">
                                     <kw-avatar subject="@rsvp.Rsvp.UserId" mono="@rsvpInitial" />
                                     <span class="ms-2">@rsvp.DisplayName</span>
+                                    @* I47 (ADR 0308 D4) — the RSVP marker: "· via {helper}" when a helper acted for the rsvper. *@
+                                    @if (!string.IsNullOrWhiteSpace(rsvp.HelperDisplayName))
+                                    {
+                                        <span class="via-helper text-muted"> · via @rsvp.HelperDisplayName</span>
+                                    }
                                 </span>
                                 <span>
                                     <span class="kmb-rsvp-badge @(rsvp.Rsvp.Status == RsvpStatus.Going ? "is-going" : (rsvp.Rsvp.Status == RsvpStatus.Maybe ? "is-maybe" : "is-no"))">

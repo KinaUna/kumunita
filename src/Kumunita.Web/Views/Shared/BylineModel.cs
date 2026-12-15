@@ -26,4 +26,19 @@ using Microsoft.AspNetCore.Components;
 /// on the detail surfaces). A <see cref="Func{TResult}"/> of the render
 /// fragment so the calling view threads its own markup without the partial
 /// re-deriving it.</param>
-public sealed record BylineModel(string DisplayName, string SubjectId, RenderFragment WhenHtml);
+/// <param name="ActedById">The acting-as owner's subject id (ADR 0308 D4 —
+/// the ADR 0004 §B.1 additive <c>ActedById</c> field on the authored doc),
+/// carried **additively** as a trailing positional (the TD·6 idiom: the
+/// shared record is untouched for the existing call sites). The "· via
+/// {helper}" label (I47) renders when this is non-blank **and** distinct
+/// from <see cref="SubjectId"/> — the managed-account helper acted for the
+/// author. <c>null</c>/blank is the common path (the author is themself,
+/// the thin-token default, ADR 0308 D9).</param>
+/// <param name="HelperDisplayName">The acting-as owner's display name — the
+/// label's "{helper}" half, resolved by the calling view (the same
+/// <c>GetProfileAsync</c> read idiom as <see cref="DisplayName"/>, the
+/// caller owns the lookup; the partial never resolves a name of its own).
+/// <c>null</c>/blank when <see cref="ActedById"/> is null/blank; the label
+/// renders the raw id as the fallback when the profile row is missing (the
+/// <see cref="DisplayName"/> fallback idiom).</param>
+public sealed record BylineModel(string DisplayName, string SubjectId, RenderFragment WhenHtml, string? ActedById = null, string? HelperDisplayName = null);

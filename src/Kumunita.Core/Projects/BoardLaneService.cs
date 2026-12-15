@@ -36,8 +36,9 @@ public sealed class BoardLaneService : ProjectsStore, IBoardLaneService
         IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null)
-        : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions)
+        Kumunita.Core.Mentions.IMentionService? mentions = null,
+        IActingAsContext? actingAs = null)
+        : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs)
     {
     }
 

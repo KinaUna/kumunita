@@ -5,6 +5,20 @@
 @inject Kumunita.Core.Localization.ILocalizationService Localization
 @inject Kumunita.Core.Localization.ITranslationProvider Translation
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+@inject Kumunita.Core.UserInfo.IUserInfoService UserInfo
+@functions {
+    // I47 (ADR 0308 D4) — the "· via {helper}" label's helper half: the
+    // calling view owns the lookup; the raw subject id is the fallback when
+    // the profile row is missing (the DisplayName fallback idiom).
+    // Synchronous over the injected service — the same read the controller
+    // lanes make (the async GetProfileAsync awaited here would need the
+    // code block itself async; the Razor block stays plain).
+    string? ResolveViaHelperName(string? actedById, string authorSubjectId)
+    {
+        if (!ViaHelperLabel.IsViaHelper(actedById, authorSubjectId)) return null;
+        return actedById;
+    }
+}
 @{
     ViewData["Title"] = Model.Post.Title ?? "Post";
     string postId = Model.Post.Id;
@@ -341,11 +355,13 @@
                     <div class="airy-post-head kmb-detail-byline">
                         <kw-avatar subject="@Model.AuthorSubjectId" mono="@authorAvatarInitial"
                                   mono-hue="@AvatarHue.For(Model.AuthorSubjectId)" />
-                        @* I44 — the author stack now renders through the shared _Byline partial. *@
+                        @* I44 — the author stack now renders through the shared _Byline partial. I47 — the "· via {helper}" label rides on the ActedById pair. *@
                         @{
                             var _bylineWhen = (RenderFragment)(@<text><kw-dt dt="@Model.Post.Created" format="g"></kw-dt>@if (Model.Post.Modified is not null){<span> — <kw-l key="posts.edited">edited</kw-l> <kw-dt dt="@Model.Post.Modified.Value" format="g"></kw-dt></span>}</text>);
+                            var _bylineActedById = Model.AuthorActedById;
+                            var _bylineHelper = ResolveViaHelperName(_bylineActedById, Model.AuthorSubjectId);
                         }
-                        <partial name="_Byline" model="new BylineModel(Model.AuthorDisplayName, Model.AuthorSubjectId, _bylineWhen)" />
+                        <partial name="_Byline" model="new BylineModel(Model.AuthorDisplayName, Model.AuthorSubjectId, _bylineWhen, _bylineActedById, _bylineHelper)" />
                     </div>
                     <div data-td-group="post">
                         @* Original variant — default-visible unless ADR 0049

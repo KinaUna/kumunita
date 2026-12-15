@@ -475,6 +475,7 @@ public partial class TodoService : ProjectsStore, ITodoService
             Body = request.Body,
             ComponentId = request.ComponentId,            // a filter, never a gate (C-M3·2) — written verbatim.
             AuthorId = actorId,                            // C-M5·6 — the author becomes the standing owner.
+            ActedById = ResolveActedById(actorId),          // ADR 0308 D4 — the acting-as owner, recorded while acting
             AssigneeId = request.AssigneeId,               // display + standing, never a gate (C-M5·3 / C-M5·6).
             ParentId = request.ParentId,                   // C-M5·7 — the sole hierarchy mechanism; `null` = top-level.
             BlockedByTodoId = request.BlockedByTodoId,      // ADR 0087 D5 — the "waiting on" pointer; written verbatim, a hint never a gate (C-TBD·2).

@@ -235,4 +235,73 @@ public sealed class BylinePartialTests
             Assert.DoesNotContain("class=\"airy-post-author\"", src);
         }
     }
+
+    // ── I47 (the "· via {helper}" label) ────────────────────────────────────
+
+    [Fact(DisplayName = "I47: the _Byline partial renders the \"· via {helper}\" label off the ActedById pair")]
+    public void Partial_RendersViaHelperLabel()
+    {
+        var src = Read("src/Kumunita.Web/Views/Shared/_Byline.cshtml");
+
+        // The label rides on the name span, gated on the ActedById pair
+        // (ADR 0308 D4): non-blank and distinct from the author's own id.
+        Assert.Contains("Model.ActedById", src);
+        Assert.Contains("Model.HelperDisplayName", src);
+        Assert.Contains("via-helper", src);
+        Assert.Contains("StringComparison.Ordinal", src);
+    }
+
+    [Fact(DisplayName = "I47: the byline call-site views carry the ActedById pair to the partial")]
+    public void CallSites_CarryTheActedByIdPair()
+    {
+        // The eight views that render the author stack through the partial
+        // all thread the additive ActedById/HelperDisplayName pair (the
+        // BylineModel trailing positionals); the null/blank common path
+        // keeps the served markup byte-identical to the pre-I47 shape.
+        foreach (var view in new[]
+        {
+            "src/Kumunita.Web/Views/Posts/Index.cshtml",
+            "src/Kumunita.Web/Views/Posts/Detail.cshtml",
+            "src/Kumunita.Web/Views/Groups/Detail.cshtml",
+            "src/Kumunita.Web/Views/Groups/PostDetail.cshtml",
+            "src/Kumunita.Web/Views/Announcement/Index.cshtml",
+            "src/Kumunita.Web/Views/Announcement/Detail.cshtml",
+            "src/Kumunita.Web/Views/Boards/_BoardBylineLinksTags.cshtml",
+        })
+        {
+            var src = Read(view);
+            Assert.Contains("ResolveViaHelperName", src);
+            Assert.Contains("ViaHelperLabel.IsViaHelper", src);
+        }
+    }
+
+    [Fact(DisplayName = "I47: the RSVP marker renders \"· via {helper}\" on the event RSVP lists")]
+    public void RsvpMarker_RendersOnEventRsvpLists()
+    {
+        // The plan's D4 "a marker on RSVPs" (ADR 0308 D4): the RSVP row
+        // renders "· via {helper}" when the RSVP's ActedById records a
+        // helper who acted for the rsvper. The controller resolves the
+        // helper half (EventController / GroupsController); the views
+        // render it off EventRsvpEntry.HelperDisplayName.
+        foreach (var view in new[]
+        {
+            "src/Kumunita.Web/Views/Event/Detail.cshtml",
+            "src/Kumunita.Web/Views/Groups/EventDetail.cshtml",
+        })
+        {
+            var src = Read(view);
+            Assert.Contains("rsvp.HelperDisplayName", src);
+            Assert.Contains("via-helper", src);
+        }
+    }
+
+    [Fact(DisplayName = "I47: the events.via_label key exists in en/de/fr/da")]
+    public void ViaLabelKey_ExistsInAllLanguages()
+    {
+        foreach (var lang in new[] { "en", "de", "fr", "da" })
+        {
+            var src = Read("src/Kumunita.Core/Localization/Keys", lang, "events.json");
+            Assert.Contains("events.via_label", src);
+        }
+    }
 }

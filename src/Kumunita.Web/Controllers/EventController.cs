@@ -418,7 +418,9 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
                 // IMPROVE-SOCIETY I07 — the event's authored-in language
                 // (ADR 0018) rides to the view (fail-safe: blank ⇒ no
                 // lang=/dir= attributes).
-                LanguageCode: e.LanguageCode);
+                LanguageCode: e.LanguageCode,
+                // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the acting-as owner, recorded while acting.
+                AuthorActedById: e.ActedById);
 
         var rows = events.Select(e => ProjectRow(e, authorName, componentById)).ToList();
         var myRows = myEvents.Select(e => ProjectRow(e, authorName, componentById)).ToList();
@@ -709,7 +711,9 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
                 // IMPROVE-SOCIETY I07 — the event's authored-in language
                 // (ADR 0018) rides to the calendar view, which wraps the
                 // body templates in lang=/dir= (fail-safe: blank ⇒ none).
-                LanguageCode: e.LanguageCode))
+                LanguageCode: e.LanguageCode,
+                // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the acting-as owner, recorded while acting.
+                AuthorActedById: e.ActedById))
             .ToList();
 
         // Nav anchors (C-DWM·6 — plain pre-rendered GET links): the anchor
@@ -990,7 +994,17 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
             var p = await userInfo.GetProfileAsync(rsvp.UserId);
             var name = p?.DisplayName is not null && p.DisplayName.Length > 0
                 ? p.DisplayName : rsvp.UserId;
-            rsvps.Add(new EventRsvpEntry(rsvp, name));
+            // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the "· via {helper}" label's
+            // helper half: resolved from the RSVP's ActedById pair while a helper
+            // acted for the managed account (the thin-token default stays null).
+            string? helperName = null;
+            if (!string.IsNullOrWhiteSpace(rsvp.ActedById)
+                && !string.Equals(rsvp.ActedById, rsvp.UserId, StringComparison.Ordinal))
+            {
+                var hp = await userInfo.GetProfileAsync(rsvp.ActedById);
+                helperName = hp?.DisplayName is { Length: > 0 } hd ? hd : rsvp.ActedById;
+            }
+            rsvps.Add(new EventRsvpEntry(rsvp, name, helperName));
         }
 
         // ADR 0059 — the event's user-added translations (a "a read, not a
@@ -1107,7 +1121,9 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
             IsHead: isHead,
             IsNonHead: isNonHead,
             CanSkipOrUndelete: canEdit,
-            Rule: rule);
+            Rule: rule,
+            // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the acting-as owner, recorded while acting.
+            AuthorActedById: ev.ActedById);
 
         return View(vm);
     }

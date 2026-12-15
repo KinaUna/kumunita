@@ -94,5 +94,6 @@
   "events.skip_occurrence_confirm": "Spring over denne forekomst? Du kan gendanne den senere.",
   "events.rsvp_status_going": "G\u00E5r",
   "events.rsvp_status_maybe": "M\u00E5ske",
-  "events.rsvp_status_no": "Nej"
+  "events.rsvp_status_no": "Nej",
+  "events.via_label": "via"
 }

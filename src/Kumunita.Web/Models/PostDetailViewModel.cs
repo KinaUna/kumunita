@@ -49,6 +49,13 @@ public sealed class PostDetailViewModel
     /// audited serving lane <c>GET /profile/avatar/{subjectId}</c> (the same
     /// "a read, not a decision" pin as <see cref="AuthorDisplayName"/>).</summary>
     public string AuthorSubjectId { get; set; } = string.Empty;
+
+    /// <summary>The acting-as owner's subject id (ADR 0308 D4 — the
+    /// <see cref="Post"/>'s additive <c>ActedById</c> field; <c>null</c> on
+    /// the common path, the author is themself). The "· via {helper}" label
+    /// (I47) renders off this pair — the display convenience read the
+    /// <see cref="AuthorDisplayName"/> rides alongside; never a gate.</summary>
+    public string? AuthorActedById { get; set; }
     public IReadOnlyList<ReplyItem> Replies { get; set; } = [];
     public bool IsAuthor { get; set; }
 

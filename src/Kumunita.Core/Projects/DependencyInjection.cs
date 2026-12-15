@@ -30,7 +30,8 @@ public static class ProjectsModule
             sp.GetRequiredService<ITranslationProvider>(),
             sp.GetRequiredService<ILocalizationService>(),
             sp.GetRequiredService<ITagService>(),
-            sp.GetRequiredService<IMentionService>()));
+            sp.GetRequiredService<IMentionService>(),
+            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
 
         // IMPROVE-CODE C08 (ADR 0287): the Board and Todo sibling seams, split
         // from IProjectService — each composes the same frozen seams.
@@ -42,7 +43,8 @@ public static class ProjectsModule
             sp.GetRequiredService<ITranslationProvider>(),
             sp.GetRequiredService<ILocalizationService>(),
             sp.GetRequiredService<ITagService>(),
-            sp.GetRequiredService<IMentionService>()));
+            sp.GetRequiredService<IMentionService>(),
+            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
         // C3-03 (ADR 0293) — the lane / to-do movement seam (the C3-00 named-seam shape; the C08 test-compat facade on BoardService keeps compiling). Registered alongside IBoardService; the Web movement actions code against it directly.
         services.AddTransient<Projects.IBoardLaneService>(sp => new Projects.BoardLaneService(
             sp.GetRequiredService<Marten.IDocumentStore>(),
@@ -52,7 +54,8 @@ public static class ProjectsModule
             sp.GetRequiredService<ITranslationProvider>(),
             sp.GetRequiredService<ILocalizationService>(),
             sp.GetRequiredService<ITagService>(),
-            sp.GetRequiredService<IMentionService>()));
+            sp.GetRequiredService<IMentionService>(),
+            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
         services.AddTransient<Projects.ITodoService>(sp => new Projects.TodoService(
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<IAuthorizationService>(),
@@ -61,7 +64,8 @@ public static class ProjectsModule
             sp.GetRequiredService<ITranslationProvider>(),
             sp.GetRequiredService<ILocalizationService>(),
             sp.GetRequiredService<ITagService>(),
-            sp.GetRequiredService<IMentionService>()));
+            sp.GetRequiredService<IMentionService>(),
+            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
         // C3-03 (ADR 0293) — the to-do comment-lane seam (the C08 test-compat
         // facade shape; the ITodoService forwarders keep compiling).
         services.AddTransient<Projects.ITodoCommentService>(sp => new Projects.TodoCommentService(

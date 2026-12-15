@@ -458,6 +458,14 @@ public sealed class GroupPostDetailViewModel
     /// not a decision" pin as <see cref="AuthorDisplayName"/>).</summary>
     public string AuthorSubjectId { get; set; } = string.Empty;
 
+    /// <summary>The acting-as owner's subject id (ADR 0308 D4 — the
+    /// <see cref="Kumunita.Core.Posts.Post"/>'s additive <c>ActedById</c>
+    /// field; <c>null</c> on the common path, the author is themself). The
+    /// "· via {helper}" label (I47) renders off this pair — the display
+    /// convenience read the <see cref="AuthorDisplayName"/> rides alongside;
+    /// never a gate.</summary>
+    public string? AuthorActedById { get; set; }
+
     /// <summary>The already-authorized one-level replies (G·7 — as-is under
     /// the parent's single group-lane decision; the M3
     /// <see cref="ReplyItem"/> shape reused verbatim).</summary>
@@ -602,7 +610,12 @@ public sealed record GroupEventListItem(
     string BodyPreview,
     DateTimeOffset Start,
     string AuthorDisplayName,
-    string AuthorSubjectId);
+    string AuthorSubjectId,
+    /// <summary>The acting-as owner's subject id (ADR 0308 D4 — the event's
+    /// additive <c>ActedById</c> field; <c>null</c> on the common path). The
+    /// "· via {helper}" label (I47) renders off this pair — a display
+    /// convenience, never a gate.</summary>
+    string? AuthorActedById = null);
 
 /// <summary>
 /// The <b>group-event composer / editor</b> form-bound model (ADR 0089, GE·2/GE·8)
@@ -726,6 +739,14 @@ public sealed class GroupEventDetailViewModel
     /// — a display convenience: the avatar links the audited serving lane
     /// <c>GET /profile/avatar/{subjectId}</c>.</summary>
     public string AuthorSubjectId { get; set; } = string.Empty;
+
+    /// <summary>The acting-as owner's subject id (ADR 0308 D4 — the
+    /// <see cref="Kumunita.Core.Events.Event"/>'s additive <c>ActedById</c>
+    /// field; <c>null</c> on the common path, the author is themself). The
+    /// "· via {helper}" label (I47) renders off this pair — the display
+    /// convenience read the <see cref="AuthorDisplayName"/> rides alongside;
+    /// never a gate.</summary>
+    public string? AuthorActedById { get; set; }
 
     /// <summary>Whether the signed-in actor authored the event (a display pin,
     /// not a gate — the GE·4 author-only edit/publish affordances).</summary>

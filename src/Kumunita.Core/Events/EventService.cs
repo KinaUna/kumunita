@@ -77,15 +77,25 @@ public partial class EventService : IEventService
     // the forwarder (the EventService owns its own write session, unlike PostService).
     private readonly TranslationLane<Event, EventTranslation> _translationLane;
 
+    // ADR 0308 D4 / D9 — the request-scoped acting-as marker seam. **Optional**
+    // (nullable default, the same CS1736 shape as `_mentions`) so the existing
+    // test call sites that construct `EventService` positionally keep compiling
+    // unchanged — with no marker the helper is themself and `ActedById` stays
+    // null (the thin-token default, ADR 0308 D9). The DI registration passes
+    // the live `IActingAsContext`.
+    private readonly Kumunita.Core.Authorization.IActingAsContext? _actingAs;
+
     public EventService(IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
         INotificationEmitter? notifications = null,
-        Mentions.IMentionService? mentions = null)
+        Mentions.IMentionService? mentions = null,
+        Kumunita.Core.Authorization.IActingAsContext? actingAs = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
         _notifications = notifications;
         _mentions = mentions;
+        _actingAs = actingAs;
         _translationLane = new TranslationLane<Event, EventTranslation>(new TranslationDescriptor<Event, EventTranslation>
         {
             TargetKind = "event",
@@ -669,6 +679,7 @@ public partial class EventService : IEventService
             Body = request.Body,
             ComponentId = request.ComponentId,
             AuthorId = actorId,                       // ADR 0054 §3.4 — the author becomes the standing owner.
+            ActedById = ResolveActedById(actorId),     // ADR 0308 D4 — the acting-as owner, recorded while acting
             Start = request.Start,
             End = request.End,
             Location = request.Location,
@@ -1332,6 +1343,30 @@ public partial class EventService : IEventService
             return settings.DefaultLanguageCode;
 
         return "en";
+    }
+
+    /// <summary>
+    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for the event create
+    /// lane: the <b>acting-as owner</b> (the managed account the helper acts
+    /// for) while a helper acts for a managed account, <c>null</c> otherwise
+    /// (no acting-as switch is set — the author is themself, the thin-token
+    /// default, ADR 0308 D9). The acting-as state is read from the
+    /// request-scoped <see cref="Kumunita.Core.Authorization.IActingAsContext"/>
+    /// seam (never an identity claim — the thin-token invariant, ADR 0001 §B);
+    /// the recorded pair is <c>AuthorId = the authoring actor</c> +
+    /// <c>ActedById = the managed account</c> (the acting-as owner). The display
+    /// contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4) keys off this
+    /// pair — the <c>_Byline</c> unit resolves the helper's display name from
+    /// the grant. This lane records the pair, it does not re-derive
+    /// authorization.
+    /// </summary>
+    private string? ResolveActedById(string actorId)
+    {
+        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
+            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
+            return null;
+        return actingAsOwnerId;
     }
 
     /// <summary>

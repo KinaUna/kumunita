@@ -43,7 +43,12 @@ public sealed record BoardRow(
     // **event association** as stored (may dangle — the row is a display
     // surface, never a gate, C-M14·1). The "Link to event…" picker preselects
     // the current choice so it opens on it (the set-event card idiom).
-    string? EventId = null);
+    string? EventId = null,
+    // IMPROVE-SOCIETY I47 (ADR 0308 D4) — the acting-as owner's subject id
+    // (the `KanbanBoard.ActedById` additive field; null on the common path,
+    // the author is themself). The "· via {helper}" label render keys off
+    // this pair. Additive display field, default null — never a gate.
+    string? AuthorActedById = null);
 
 /// <summary>
 /// The <b>board feed</b> view model (the <c>GET /projects/boards</c> read
