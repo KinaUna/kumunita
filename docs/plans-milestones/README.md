@@ -41,6 +41,8 @@ to live here are in
 
 ## Current in-progress lane
 
+**IMPROVE-SOCIETY** — closed on 2026-12-15 (scale A) — shipped and closed; the register, the `s`/`i`-prompt unit prompts, and the handoff note moved to the archive at [`archive/lanes/improve-society/`](../archive/lanes/improve-society/) (register [plan-improve-society](../archive/lanes/improve-society/plan-improve-society.md), closing log [improve-society-handoff-notes](../archive/lanes/improve-society/improve-society-handoff-notes.md)). Scales B–D stay open in the register.
+
 **IMPROVE-DEVX** — closed on 2026-11-17 — shipped and closed; the register, the `dx*-prompt` unit prompts, and the handoff notes moved to the archive at [`archive/lanes/improve-devx/`](../archive/lanes/improve-devx/) (register [plan-improve-devx](../archive/lanes/improve-devx/plan-improve-devx.md), closing log [improve-devx-handoff-notes](../archive/lanes/improve-devx/improve-devx-handoff-notes.md)).
 
 **IMPROVE-UX** — closed on 2026-11-13 — shipped and closed; the register, the `x`/`r`/`a`/`o`-prompt unit prompts, and the handoff notes moved to the archive at [`archive/lanes/improve-ux/`](../archive/lanes/improve-ux/) (register [plan-improve-ux](../archive/lanes/improve-ux/plan-improve-ux.md), closing log [improve-ux-handoff-notes](../archive/lanes/improve-ux/improve-ux-handoff-notes.md)).

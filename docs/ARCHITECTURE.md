@@ -135,7 +135,15 @@ In-process modules behind interfaces — not separate services today; the interf
 the seam for later extraction.
 
 - **IdentityModule** — authentication; issues the thin principal.
-- **UserInfoModule** — who people are: profiles, groups, delegation.
+- **UserInfoModule** — who people are: profiles, groups, delegation. The
+  IMPROVE-SOCIETY lane (scale A) wired the ADR 0001 caretaker delegation into
+  a real surface here: a **managed account** (`Profile.IsManaged` — no password,
+  cannot sign in, never mailed) is acted for by a named **helper** through the
+  module's grant seams (`CreateGrantAsync` / `NarrowGrantAsync` /
+  `RenewGrantAsync` / `RevokeGrantAsync`, the closed `HelperScope` preset over
+  the `AccessAction` vocabulary) and an explicit server-side "Acting as" switch
+  (a data-protected cookie, re-validated against live grant rows every request —
+  never a claim, ADR [0308](adr/0308-managed-accounts-and-helpers.md)).
 - **AuthorizationModule** — what they may do: audiences, policy, audit.
 - **LocalizationModule** — language catalog, default language, and translated UI
   strings (ADR [0005](adr/0005-multilingual-support.md)); consumed by the presentation layer, never by feature

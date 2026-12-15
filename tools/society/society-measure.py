@@ -232,7 +232,7 @@ def truth_managed_account_path() -> bool:
 
 def truth_delegation_surface() -> bool:
     """I35/I36 — grant write seams exist in the user-info surface."""
-    file = ROOT / "src/Kumunita.Core/IUserInfoService.cs"
+    file = ROOT / "src/Kumunita.Core/UserInfo/IUserInfoService.cs"
     if not file.exists():
         return False
     text = file.read_text(encoding="utf-8")

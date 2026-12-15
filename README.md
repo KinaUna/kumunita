@@ -51,7 +51,14 @@ lane is **done** — an integrative codebase for the people and agents who
 maintain it: the one-command loop (`tools/check.ps1`), the generated + pinned
 code map, faster tests with the honest floors, and the `devx` gate that runs
 the loop's invariants (ADR
-[0307](docs/adr/0307-developer-feedback-loop.md)). The detailed,
+[0307](docs/adr/0307-developer-feedback-loop.md)). The **`IMPROVE-SOCIETY`**
+lane is **done** (scale A — inclusion): residents without their own email
+take part through a **managed account** acted for by an explicit "Acting as"
+switch over a scoped, audited delegation grant (ADR
+[0308](docs/adr/0308-managed-accounts-and-helpers.md)); the page speaks the
+viewer's and the author's language (`lang`/`dir`, incl. RTL), a printable
+notice + weekly printable sheet reach neighbours with no device, and the
+guide set is held at plain-language length. The detailed,
 milestone-by-milestone report lives in
 [`docs/STATUS.md`](docs/STATUS.md); the roadmap's source of truth is
 [`src/Kumunita.Web/Milestones.cs`](src/Kumunita.Web/Milestones.cs) (narrated at

@@ -8,7 +8,7 @@ kind: adr
 status: accepted
 audiences: [developer, agent, community-admin]
 related:
-  - docs/plans-milestones/plan-improve-society.md
+  - docs/archive/lanes/improve-society/plan-improve-society.md
   - docs/adr/0001-core-stack-and-identity-model.md
   - docs/adr/0028-guardian-controls-account-scope-supervision.md
   - docs/adr/0141-guardian-community-approval-lane.md
