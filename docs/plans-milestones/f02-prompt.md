@@ -10,7 +10,7 @@ related:
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society-fix
 updated: 2026-12-16
-landed:
+landed: ed6f1b2f
 ---
 
 > **Abstract:** copy-ready prompt for a fresh-context agent implementing
