@@ -8,22 +8,25 @@ using Kumunita.Core.Projects;
 using Kumunita.Core.UserInfo;
 using Marten;
 using Xunit;
+using AccessAudit = Kumunita.Core.Authorization.AccessAudit;
+using AccessOutcome = Kumunita.Core.Authorization.AccessOutcome;
+using AccessVia = Kumunita.Core.Authorization.AccessVia;
+using IActingAuthorship = Kumunita.Core.Authorization.IActingAuthorship;
 
 namespace Kumunita.Core.Tests;
 
 /// <summary>
 /// The <c>ActedById</c> (additive, ADR 0004 §B.1) **batch-2** write lanes — the
-/// managed-account helper seam's write side (ADR 0308 D4): while a helper acts
-/// for a managed account, the batch-2 write lanes record the acting-as owner
-/// (<c>ActedById</c>) alongside the authoring actor (<c>AuthorId</c> /
-/// <c>UserId</c> / <c>BorrowerId</c>). The four surfaces: the announcement
-/// comment lane (<c>AnnouncementService.CreateAnnouncementCommentAsync</c>),
-/// the to-do comment lane (<c>TodoCommentService.CreateTodoCommentAsync</c>),
-/// the event RSVP self-lane (<c>EventRsvpGuardianService.RsvpAsync</c>), and the
-/// inventory check-out lane (<c>InventoryService.CheckOutAsync</c>). The
-/// acting-as state is read from the request-scoped <see cref="IActingAsContext"/>
-/// seam, never an identity claim (the thin-token invariant, ADR 0308 D9 +
-/// ADR 0001 §B).
+/// managed-account helper seam's write side. The pair shape is the FD2 shape
+/// (plan FD2, ADR 0308 D4 as written): while a helper acts for a managed
+/// account, the batch-2 write lanes record <c>ActedById</c> = the **helper**
+/// alongside <c>AuthorId</c> / <c>UserId</c> / <c>BorrowerId</c> = the **managed
+/// account**; the write lanes resolve the pair through the shared
+/// <see cref="IActingAuthorship"/> seam, which re-checks the live grant's scope
+/// per call (invariant C-4) — an action the grant does not carry refuses at the
+/// write seam. The acting-as state is read from the request-scoped
+/// <see cref="IActingAsContext"/> seam, never an identity claim (the thin-token
+/// invariant, ADR 0308 D9 + ADR 0001 §B).
 /// <para>
 /// Same harness shape as <c>ActedByIdWriteLaneTests</c> (the batch-1 pins): a
 /// fresh scratch Postgres DB per test (<see cref="PostgresFixture"/>), the Marten
@@ -41,23 +44,75 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
 
     private static readonly IReadOnlySet<string> NoRoles = new HashSet<string>(StringComparer.Ordinal);
 
-    // ── 1 — acting announcement comment stores both ids ────────────────────
+    // The acting write seam, composed over the live services exactly like the
+    // DI registration wires it: the marker + the shared acting-as authorship
+    // seam (which re-checks the live grant per call, invariant C-4). Without
+    // the seam the lanes fall back to the legacy no-seam posture, so the acting
+    // tests must supply it.
+    private static IActingAuthorship NewSeam(IDocumentStore store, string? actingAsOwnerId)
+        => new Kumunita.Core.Authorization.ActingAuthorship(
+            new MutableActingAsContext(actingAsOwnerId), new UserInfoService(store));
 
-    [Fact(DisplayName = "CreateAnnouncementCommentAsync: acting comment stores AuthorId=actor and ActedById=managed")]
+    // ── 1 — acting announcement comment stores the FD2 pair ────────────────
+
+    [Fact(DisplayName = "CreateAnnouncementCommentAsync: acting comment stores AuthorId=managed and ActedById=helper (FD2)")]
     public async Task CreateAnnouncementCommentAsync_WhileActing_StoresBothIds()
     {
         var store = await BootStoreAsync();
-        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed));
+        var userInfo = new UserInfoService(store);
+        // The acting write seam needs a live grant carrying `comment` —
+        // otherwise the write lane refuses (the seam re-checks the grant per
+        // call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Announcement { Id = "acted-b2-ann", AuthorId = Managed, Title = "t", Body = "b", Scope = AnnouncementScope.Public, Created = DateTimeOffset.UtcNow });
 
         var comment = await CreateCommentAsync(store, svc, "acted-b2-ann", Helper);
 
-        Assert.Equal(Helper, comment.AuthorId);
-        Assert.Equal(Managed, comment.ActedById);
+        // The FD2 pair (ADR 0308 D4 as written): AuthorId = the managed account
+        // (the author IS the managed person) and ActedById = the helper (recorded
+        // as having acted).
+        Assert.Equal(Managed, comment.AuthorId);
+        Assert.Equal(Helper, comment.ActedById);
 
         var loaded = await LoadAsync<AnnouncementComment>(store, comment.Id);
-        Assert.Equal(Helper, loaded.AuthorId);
-        Assert.Equal(Managed, loaded.ActedById);
+        Assert.Equal(Managed, loaded.AuthorId);
+        Assert.Equal(Helper, loaded.ActedById);
+    }
+
+    [Fact(DisplayName = "CreateAnnouncementCommentAsync: a narrowed grant without `comment` refuses + writes the delegation.resolve deny row")]
+    public async Task CreateAnnouncementCommentAsync_UntickedCommentAction_RefusesWithAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A narrowed grant: the helper may read but not comment — the unticked
+        // action must refuse at the write seam (invariant C-4: the live grant
+        // is re-resolved per call, never trusted from an earlier gate).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new Announcement { Id = "acted-b2-ann", AuthorId = Managed, Title = "t", Body = "b", Scope = AnnouncementScope.Public, Created = DateTimeOffset.UtcNow });
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => CreateCommentAsync(store, svc, "acted-b2-ann", Helper));
+
+        // The refusal's record (audit-by-default): CanActForAsync's posture —
+        // one delegation.resolve row, Outcome Deny, Via Delegation. Asserted
+        // from a fresh query session so the row is the committed one.
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve")
+            .ToListAsync(ct);
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
     [Fact(DisplayName = "CreateAnnouncementCommentAsync: no acting-as marker keeps ActedById null (the helper is themself)")]
@@ -74,6 +129,74 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
 
         var loaded = await LoadAsync<AnnouncementComment>(store, comment.Id);
         Assert.Null(loaded.ActedById);
+    }
+
+    // ── 1b — acting announcement create stores the FD2 pair ───────────────
+
+    [Fact(DisplayName = "CreateAsync: acting announcement create stores AuthorId=managed and ActedById=helper (FD2)")]
+    public async Task CreateAnnouncementAsync_WhileActing_StoresBothIds()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // The acting write seam needs a live grant carrying `post` (the
+        // announcement create lane is a post-shaped authoring action) —
+        // otherwise the write lane refuses (the seam re-checks the grant per
+        // call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        var roles = new HashSet<string> { Roles.GlobalAdmin }; // the public-scope create gate bypass
+
+        await using var session = store.OpenSession(new Marten.Services.SessionOptions());
+        var announcement = await svc.CreateAsync(
+            new Announcement { Title = "Acting title", Body = "acted body", Scope = AnnouncementScope.Public, Created = DateTimeOffset.UtcNow },
+            Helper, roles, session);
+
+        // The FD2 pair (ADR 0308 D4 as written): AuthorId = the managed account
+        // (the author IS the managed person) and ActedById = the helper (recorded
+        // as having acted).
+        Assert.Equal(Managed, announcement.AuthorId);
+        Assert.Equal(Helper, announcement.ActedById);
+
+        var loaded = await LoadAsync<Announcement>(store, announcement.Id);
+        Assert.Equal(Managed, loaded.AuthorId);
+        Assert.Equal(Helper, loaded.ActedById);
+    }
+
+    [Fact(DisplayName = "CreateAsync: a narrowed grant without `post` refuses + writes the delegation.resolve deny row")]
+    public async Task CreateAnnouncementAsync_UntickedPostAction_RefusesWithAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A narrowed grant: the helper may read but not post — the unticked
+        // action must refuse at the write seam (invariant C-4: the live grant
+        // is re-resolved per call, never trusted from an earlier gate).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        var roles = new HashSet<string> { Roles.GlobalAdmin };
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+        {
+            using var session = store.OpenSession(new Marten.Services.SessionOptions());
+            return svc.CreateAsync(
+                new Announcement { Title = "Acting title", Body = "acted body", Scope = AnnouncementScope.Public, Created = DateTimeOffset.UtcNow },
+                Helper, roles, session);
+        });
+
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve")
+            .ToListAsync(ct);
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
     // ── 2 — acting to-do comment stores both ids ──────────────────────────
@@ -115,24 +238,132 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         Assert.Null(loaded.ActedById);
     }
 
-    // ── 3 — acting event RSVP stores both ids ─────────────────────────────
+    // ── 3 — acting event RSVP stores the FD2 pair ─────────────────────────
 
-    [Fact(DisplayName = "RsvpAsync: acting RSVP stores UserId=actor and ActedById=managed")]
+    [Fact(DisplayName = "EventService.CreateAsync: acting event create stores AuthorId=managed and ActedById=helper (FD2)")]
+    public async Task CreateEventAsync_WhileActing_StoresBothIds()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // The acting write seam needs a live grant carrying `post` (the event
+        // create lane is a post-shaped authoring action) — otherwise the write
+        // lane refuses (the seam re-checks the grant per call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+
+        var ev = await svc.CreateAsync(Helper, new CreateEventRequest
+        {
+            Title = "Acting title",
+            Body = "acted body",
+            Start = DateTimeOffset.UtcNow,
+            End = DateTimeOffset.UtcNow.AddHours(1),
+            Audience = null,            // public (branch 5)
+            IsDraft = true,             // ADR 0037 — a new event is a draft
+        }, TestContext.Current.CancellationToken);
+
+        // The FD2 pair (ADR 0308 D4 as written): AuthorId = the managed account
+        // (the author IS the managed person) and ActedById = the helper (recorded
+        // as having acted).
+        Assert.Equal(Managed, ev.AuthorId);
+        Assert.Equal(Helper, ev.ActedById);
+
+        var loaded = await LoadAsync<Event>(store, ev.Id);
+        Assert.Equal(Managed, loaded.AuthorId);
+        Assert.Equal(Helper, loaded.ActedById);
+    }
+
+    [Fact(DisplayName = "EventService.CreateAsync: a narrowed grant without `post` refuses + writes the delegation.resolve deny row")]
+    public async Task CreateEventAsync_UntickedPostAction_RefusesWithAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A narrowed grant: the helper may read but not post — the unticked
+        // action must refuse at the write seam (invariant C-4: the live grant
+        // is re-resolved per call, never trusted from an earlier gate).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.CreateAsync(Helper, new CreateEventRequest
+            {
+                Title = "Acting title",
+                Body = "acted body",
+                Start = DateTimeOffset.UtcNow,
+                End = DateTimeOffset.UtcNow.AddHours(1),
+                Audience = null,
+                IsDraft = true,
+            }, TestContext.Current.CancellationToken));
+
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve")
+            .ToListAsync(ct);
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
+    }
+
+    [Fact(DisplayName = "RsvpAsync: acting RSVP stores UserId=managed and ActedById=helper (FD2)")]
     public async Task RsvpAsync_WhileActing_StoresBothIds()
     {
         var store = await BootStoreAsync();
-        var (userInfo, _) = Services(store, actingAsOwnerId: null);
-        var svc = new EventRsvpGuardianService(store, userInfo, actingAs: new MutableActingAsContext(Managed));
+        var userInfo = new UserInfoService(store);
+        // The acting write seam needs a live grant carrying `rsvp` — otherwise
+        // the write lane refuses (the seam re-checks the grant per call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new EventRsvpGuardianService(store, userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Event { Id = "acted-b2-event", Title = "t", Body = "b", AuthorId = Managed, Start = DateTimeOffset.UtcNow, End = DateTimeOffset.UtcNow.AddHours(1), IsDraft = false });
 
         var rsvp = await svc.RsvpAsync("acted-b2-event", Helper, RsvpStatus.Going, TestContext.Current.CancellationToken);
 
-        Assert.Equal(Helper, rsvp.UserId);
-        Assert.Equal(Managed, rsvp.ActedById);
+        // The FD2 pair: UserId = the managed account (the attendee IS the
+        // managed person) and ActedById = the helper (recorded as having acted).
+        Assert.Equal(Managed, rsvp.UserId);
+        Assert.Equal(Helper, rsvp.ActedById);
 
         var loaded = await LoadAsync<EventRsvp>(store, rsvp.Id);
-        Assert.Equal(Helper, loaded.UserId);
-        Assert.Equal(Managed, loaded.ActedById);
+        Assert.Equal(Managed, loaded.UserId);
+        Assert.Equal(Helper, loaded.ActedById);
+    }
+
+    [Fact(DisplayName = "RsvpAsync: a narrowed grant without `rsvp` refuses + writes the delegation.resolve deny row")]
+    public async Task RsvpAsync_UntickedRsvpAction_RefusesWithAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A narrowed grant: the helper may read but not RSVP — the unticked
+        // action must refuse at the write seam (invariant C-4: the live grant
+        // is re-resolved per call, never trusted from an earlier gate).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = new EventRsvpGuardianService(store, userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new Event { Id = "acted-b2-event", Title = "t", Body = "b", AuthorId = Managed, Start = DateTimeOffset.UtcNow, End = DateTimeOffset.UtcNow.AddHours(1), IsDraft = false });
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.RsvpAsync("acted-b2-event", Helper, RsvpStatus.Going, TestContext.Current.CancellationToken));
+
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve")
+            .ToListAsync(ct);
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
     [Fact(DisplayName = "RsvpAsync: no acting-as marker keeps ActedById null (the helper is themself)")]
@@ -152,24 +383,63 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         Assert.Null(loaded.ActedById);
     }
 
-    // ── 4 — acting inventory check-out stores both ids ────────────────────
+    // ── 4 — acting inventory check-out stores the FD2 pair ────────────────
 
-    [Fact(DisplayName = "CheckOutAsync: acting check-out stores BorrowerId=actor and ActedById=managed")]
+    [Fact(DisplayName = "CheckOutAsync: acting check-out stores BorrowerId=managed and ActedById=helper (FD2)")]
     public async Task CheckOutAsync_WhileActing_StoresBothIds()
     {
         var store = await BootStoreAsync();
-        var (userInfo, authz) = Services(store, actingAsOwnerId: null);
-        var svc = new InventoryService(store, authz, userInfo, actingAs: new MutableActingAsContext(Managed));
+        var userInfo = new UserInfoService(store);
+        // The acting write seam needs a live grant carrying `inventory.checkout`
+        // — otherwise the write lane refuses (the seam re-checks the grant per
+        // call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new InventoryService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new InventoryItem { Id = "acted-b2-item", Name = "item", OwnerKind = "shared", AuthorId = Managed, Created = DateTimeOffset.UtcNow });
 
         var checkout = await svc.CheckOutAsync("acted-b2-item", Helper, NoRoles, null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(Helper, checkout.BorrowerId);
-        Assert.Equal(Managed, checkout.ActedById);
+        // The FD2 pair: BorrowerId = the managed account (the borrower IS the
+        // managed person) and ActedById = the helper (recorded as having acted).
+        Assert.Equal(Managed, checkout.BorrowerId);
+        Assert.Equal(Helper, checkout.ActedById);
 
         var loaded = await LoadAsync<InventoryCheckout>(store, checkout.Id);
-        Assert.Equal(Helper, loaded.BorrowerId);
-        Assert.Equal(Managed, loaded.ActedById);
+        Assert.Equal(Managed, loaded.BorrowerId);
+        Assert.Equal(Helper, loaded.ActedById);
+    }
+
+    [Fact(DisplayName = "CheckOutAsync: a narrowed grant without `inventory.checkout` refuses + writes the delegation.resolve deny row")]
+    public async Task CheckOutAsync_UntickedCheckoutAction_RefusesWithAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A narrowed grant: the helper may read but not check out — the
+        // unticked action must refuse at the write seam (invariant C-4: the
+        // live grant is re-resolved per call, never trusted from an earlier
+        // gate).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = new InventoryService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new InventoryItem { Id = "acted-b2-item", Name = "item", OwnerKind = "shared", AuthorId = Managed, Created = DateTimeOffset.UtcNow });
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.CheckOutAsync("acted-b2-item", Helper, NoRoles, null, TestContext.Current.CancellationToken));
+
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve")
+            .ToListAsync(ct);
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
     [Fact(DisplayName = "CheckOutAsync: no acting-as marker keeps ActedById null (the helper is themself)")]

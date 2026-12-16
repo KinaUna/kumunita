@@ -55,16 +55,31 @@ public sealed class EventRsvpGuardianService : IEventRsvpGuardian
     // registration passes the live `IActingAsContext`.
     private readonly Kumunita.Core.Authorization.IActingAsContext? _actingAs;
 
+    // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam.
+    // The RSVP write lane resolves the acting-as author pair through it instead
+    // of the deleted private `ResolveActedById` copy: while acting it stores the
+    // FD2 pair (`UserId` = the managed account, `ActedById` = the helper) and
+    // re-checks the live grant's scope per call (invariant C-4) — an action the
+    // grant does not carry refuses at the write seam. **Optional** (nullable
+    // default, the same CS1736 shape as `_actingAs`) so the existing test call
+    // sites that construct `EventRsvpGuardianService` positionally keep
+    // compiling unchanged; when absent the lane falls back to the marker seam's
+    // posture (no marker ⇒ `(actor, null)`). The DI registration passes the
+    // live scoped instance.
+    private readonly Kumunita.Core.Authorization.IActingAuthorship? _actingAuthorship;
+
     public EventRsvpGuardianService(
         IDocumentStore store,
         IUserInfoService userInfo,
         INotificationEmitter? notifications = null,
-        Kumunita.Core.Authorization.IActingAsContext? actingAs = null)
+        Kumunita.Core.Authorization.IActingAsContext? actingAs = null,
+        Kumunita.Core.Authorization.IActingAuthorship? actingAuthorship = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
         _notifications = notifications;
         _actingAs = actingAs;
+        _actingAuthorship = actingAuthorship;
     }
 
     /// <summary>
@@ -206,12 +221,19 @@ public sealed class EventRsvpGuardianService : IEventRsvpGuardian
         var now = DateTimeOffset.UtcNow;
         if (rsvp is null)
         {
+            // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
+            // through the shared seam (`rsvp` action id), which re-checks the live
+            // grant's scope per call (invariant C-4): while acting + in scope the
+            // pair is `(managed, helper)`; while acting + out of scope the seam
+            // throws `UnauthorizedAccessException` + writes the refusal audit row.
+            // Not acting keeps `(actor, null)` (the thin-token default).
+            var pair = await ResolveAuthorPairAsync(actorId, HelperScope.HelperActionId.Rsvp, ct).ConfigureAwait(false);
             rsvp = new EventRsvp
             {
                 Id = Guid.NewGuid().ToString("N"),
                 EventId = eventId,
-                UserId = actorId,
-                ActedById = ResolveActedById(actorId), // ADR 0308 D4 — the acting-as owner, recorded while acting
+                UserId = pair.AuthorId,
+                ActedById = pair.ActedById, // ADR 0308 D4 — the acting helper, recorded while acting
                 Status = status,
                 At = now
             };
@@ -282,25 +304,37 @@ public sealed class EventRsvpGuardianService : IEventRsvpGuardian
     }
 
     /// <summary>
-    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for the event RSVP lane:
-    /// the <b>acting-as owner</b> (the managed account the helper acts for) while a
-    /// helper acts for a managed account, <c>null</c> otherwise (no acting-as switch
-    /// is set — the helper is themself, the thin-token default, ADR 0308 D9). The
-    /// acting-as state is read from the request-scoped
-    /// <see cref="Kumunita.Core.Authorization.IActingAsContext"/> seam (never an
-    /// identity claim — the thin-token invariant, ADR 0001 §B); the marker carries
-    /// the managed account the helper acts <b>for</b>, so the recorded pair is
-    /// <c>UserId = the authoring actor</c> (the signed-in principal the lane
-    /// receives) + <c>ActedById = the managed account</c> (the acting-as owner).
-    /// The display contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4)
-    /// keys off this pair — the <c>_Byline</c> unit resolves the helper's display
-    /// name from the grant. The action is within the grant's scope by the time the
-    /// lane runs — the Web layer's authorization gate (thin-token,
-    /// fat-authorization) has already resolved it against the live grant
-    /// (invariant C-2 / ADR 0308 D3); this lane records the pair, it does not
-    /// re-derive authorization.
+    /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for the
+    /// event RSVP lane, through the shared
+    /// <see cref="Kumunita.Core.Authorization.IActingAuthorship"/> seam when one
+    /// is available: not acting ⇒ <c>(actor, null)</c>; acting + in scope ⇒
+    /// <c>(managed, helper)</c>; acting + out of scope ⇒ the seam throws
+    /// <see cref="UnauthorizedAccessException"/> (+ writes the refusal audit
+    /// row) — the lane never swallows it. When no seam was supplied (the legacy
+    /// positional construction), the pair falls back to the marker-only posture:
+    /// <c>UserId</c> = the actor, <c>ActedById</c> = the managed account the
+    /// marker names (the pre-fix shape, kept only for the no-seam call sites
+    /// that compile unchanged).
     /// </summary>
-    private string? ResolveActedById(string actorId)
+    private async Task<Kumunita.Core.Authorization.IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId, CancellationToken ct)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.ResolveAsync(actorId, actionId, ct).ConfigureAwait(false);
+
+        return new Kumunita.Core.Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
+    }
+
+    /// <summary>
+    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
+    /// positional construction only — the DI registration always supplies the
+    /// shared seam): the managed account the marker names, <c>null</c> when
+    /// there is no marker or the marker names the actor itself (the thin-token
+    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
+    /// existing test call sites that construct <see cref="EventRsvpGuardianService"/>
+    /// positionally keep compiling and behaving; the seam owns the pair shape
+    /// for every DI-wired lane.
+    /// </summary>
+    private string? ResolveActedByIdFallback(string actorId)
     {
         var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
         if (string.IsNullOrWhiteSpace(actingAsOwnerId)

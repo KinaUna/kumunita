@@ -73,6 +73,19 @@ public partial class AnnouncementService : IAnnouncementService
     // passes the live `IActingAsContext`.
     private readonly Authorization.IActingAsContext? _actingAs;
 
+    // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam.
+    // The announcement write lanes resolve the acting-as author pair through it
+    // instead of the deleted private `ResolveActedById` copy: while acting it
+    // stores the FD2 pair (`AuthorId` = the managed account, `ActedById` = the
+    // helper) and re-checks the live grant's scope per call (invariant C-4) —
+    // an action the grant does not carry refuses at the write seam.
+    // **Optional** (nullable default, the same CS1736 shape as `_actingAs`) so
+    // the existing test call sites that construct `AnnouncementService`
+    // positionally keep compiling unchanged; when absent the lanes fall back to
+    // the marker seam's posture (no marker ⇒ `(actor, null)`). The DI
+    // registration passes the live scoped instance.
+    private readonly Authorization.IActingAuthorship? _actingAuthorship;
+
     // C06 (ADR 0288) — the one shared translation-variant write lane. The
     // announcements surface's add/update/remove translation methods are thin
     // forwarders into this (the descriptor names the announcements quirks: the
@@ -86,7 +99,8 @@ public partial class AnnouncementService : IAnnouncementService
         IProfileSettingsService profileSettings,
         INotificationEmitter? notifications = null,
         Kumunita.Core.Mentions.IMentionService? mentions = null,
-        Authorization.IActingAsContext? actingAs = null)
+        Authorization.IActingAsContext? actingAs = null,
+        Authorization.IActingAuthorship? actingAuthorship = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
@@ -94,6 +108,7 @@ public partial class AnnouncementService : IAnnouncementService
         _notifications = notifications;
         _mentions = mentions;
         _actingAs = actingAs;
+        _actingAuthorship = actingAuthorship;
         _translationLane = new TranslationLane<Announcement, AnnouncementTranslation>(new TranslationDescriptor<Announcement, AnnouncementTranslation>
         {
             TargetKind = "announcement",
@@ -242,13 +257,15 @@ public partial class AnnouncementService : IAnnouncementService
         // GlobalAdmin is denied (the author-only pin is deliberately stronger
         // than the announcement lane's usual role split). No
         // <c>AccessAudit</c> row (announcements have no audit lane at all), and
-        // the role set is <b>not</b> consulted: the sole decision is a pure
-        // <c>AuthorId == actorId</c> ordinal check. A non-author (including a
-        // GlobalAdmin) is denied — the Web layer maps both "missing" and
-        // "not visible" to the same 404 (the non-leaky pin, ADR 0037).
+        // the role set is <b>not</b> consulted: the sole decision is the
+        // recorded-author identity check. A non-author (including a GlobalAdmin)
+        // is denied — the Web layer maps both "missing" and "not visible" to
+        // the same 404 (the non-leaky pin, ADR 0037). Routed through the shared
+        // seam's identity comparison (the seam compares against the **recorded**
+        // author id — ADR 0014/0016; the write-time pair shape is the seam's,
+        // not this lane's).
         if (announcement.IsDraft)
-            return (string.IsNullOrEmpty(actorId) ||
-                    !string.Equals(announcement.AuthorId, actorId, StringComparison.Ordinal))
+            return (string.IsNullOrEmpty(actorId) || !await IsAuthorAsync(announcement.AuthorId, actorId).ConfigureAwait(false))
                 ? null
                 : announcement;
 
@@ -332,8 +349,15 @@ public partial class AnnouncementService : IAnnouncementService
 
         if (string.IsNullOrEmpty(announcement.Id))
             announcement.Id = Guid.NewGuid().ToString("N");
-        announcement.AuthorId = actorId;
-        announcement.ActedById = ResolveActedById(actorId); // ADR 0308 D4 — the acting-as owner, recorded while acting
+        // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
+        // through the shared seam, which re-checks the live grant's scope per
+        // call (invariant C-4): while acting + in scope the pair is
+        // `(managed, helper)`; while acting + out of scope the seam throws
+        // `UnauthorizedAccessException` + writes the refusal audit row. Not
+        // acting keeps `(actor, null)` (the thin-token default).
+        var pair = await ResolveAuthorPairAsync(actorId, UserInfo.HelperScope.HelperActionId.Post).ConfigureAwait(false);
+        announcement.AuthorId = pair.AuthorId;
+        announcement.ActedById = pair.ActedById; // ADR 0308 D4 — the acting helper, recorded while acting
         announcement.Created  = DateTimeOffset.UtcNow;
         announcement.LanguageCode = await ResolveLanguageCodeAsync(announcement.LanguageCode, session).ConfigureAwait(false); // ADR 0018
 
@@ -576,8 +600,11 @@ public partial class AnnouncementService : IAnnouncementService
 
         // Author-only gate (ADR 0037): only the author may publish. A non-author
         // is a denial — the Web layer maps it to its 403 shape (the ADR 0017
-        // edit-lane precedent, minus the GlobalAdmin branch that ADR 0017 allows).
-        if (!string.Equals(announcement.AuthorId, actorId, StringComparison.Ordinal))
+        // edit-lane precedent, minus the GlobalAdmin branch that ADR 0017
+        // allows). Routed through the shared seam's identity comparison (the
+        // seam compares against the **recorded** author id — ADR 0014/0016; the
+        // write-time pair shape is the seam's, not this lane's).
+        if (!await IsAuthorAsync(announcement.AuthorId, actorId).ConfigureAwait(false))
             throw new UnauthorizedAccessException("Only the author of an announcement may publish it.");
 
         // Idempotent (the no-op-re-save pin): a second publish on an
@@ -1036,6 +1063,59 @@ public partial class AnnouncementService : IAnnouncementService
             throw new UnauthorizedAccessException(
                 $"Only a GlobalAdmin or a moderator of community '{existing.CommunityId}' may edit that community's announcement.");
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for an
+    /// announcement write lane, through the shared <see cref="Authorization.IActingAuthorship"/>
+    /// seam when one is available: not acting ⇒ <c>(actor, null)</c>; acting +
+    /// in scope ⇒ <c>(managed, helper)</c>; acting + out of scope ⇒ the seam
+    /// throws <see cref="UnauthorizedAccessException"/> (+ writes the refusal
+    /// audit row) — the lane never swallows it. When no seam was supplied
+    /// (the legacy positional construction), the pair falls back to the
+    /// marker-only posture: <c>AuthorId</c> = the actor, <c>ActedById</c> =
+    /// the managed account the marker names (the pre-fix shape, kept only for
+    /// the no-seam call sites that compile unchanged).
+    /// </summary>
+    private async Task<Authorization.IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
+
+        return new Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
+    }
+
+    /// <summary>
+    /// The author-only-edit identity check, routed through the shared seam's
+    /// <see cref="Authorization.IActingAuthorship.IsAuthorAsync"/> when one is
+    /// available (the seam compares against the **recorded** author id); when no
+    /// seam was supplied (the legacy positional construction) it falls back to
+    /// the plain ordinal identity comparison — the same semantics.
+    /// </summary>
+    private async Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.IsAuthorAsync(docAuthorId, actorId).ConfigureAwait(false);
+        return string.Equals(docAuthorId, actorId, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
+    /// positional construction only — the DI registration always supplies the
+    /// shared seam): the managed account the marker names, <c>null</c> when
+    /// there is no marker or the marker names the actor itself (the thin-token
+    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
+    /// existing test call sites that construct <see cref="AnnouncementService"/>
+    /// positionally keep compiling and behaving; the seam owns the pair shape
+    /// for every DI-wired lane.
+    /// </summary>
+    private string? ResolveActedByIdFallback(string actorId)
+    {
+        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
+            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
+            return null;
+        return actingAsOwnerId;
     }
 
     /// <summary>

@@ -23,7 +23,8 @@ public static class AnnouncementsModule
             sp.GetRequiredService<Core.UserInfo.IProfileSettingsService>(),
             sp.GetRequiredService<Core.Notifications.INotificationEmitter>(),
             sp.GetRequiredService<Core.Mentions.IMentionService>(),
-            sp.GetRequiredService<Authorization.IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<Authorization.IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<Authorization.IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
         return services;
     }
 }

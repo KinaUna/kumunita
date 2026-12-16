@@ -22,7 +22,8 @@ public static class InventoryModule
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<IAuthorizationService>(),
             sp.GetRequiredService<IUserInfoService>(),
-            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
 
         return services;
     }

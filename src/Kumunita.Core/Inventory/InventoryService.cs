@@ -55,13 +55,28 @@ public sealed class InventoryService : IInventoryService
     // the live `IActingAsContext`.
     private readonly IActingAsContext? _actingAs;
 
+    // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam.
+    // The inventory check-out lane resolves the acting-as author pair through it
+    // instead of the deleted private `ResolveActedById` copy: while acting it
+    // stores the FD2 pair (`BorrowerId` = the managed account, `ActedById` = the
+    // helper) and re-checks the live grant's scope per call (invariant C-4) —
+    // an action the grant does not carry refuses at the write seam. **Optional**
+    // (nullable default, the same CS1736 shape as `_actingAs`) so the existing
+    // test call sites that construct `InventoryService` positionally keep
+    // compiling unchanged; when absent the lane falls back to the marker seam's
+    // posture (no marker ⇒ `(actor, null)`). The DI registration passes the
+    // live scoped instance.
+    private readonly IActingAuthorship? _actingAuthorship;
+
     public InventoryService(IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
-        IActingAsContext? actingAs = null)
+        IActingAsContext? actingAs = null,
+        IActingAuthorship? actingAuthorship = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
         _actingAs = actingAs;
+        _actingAuthorship = actingAuthorship;
     }
 
     // --- Read lanes (U02) -------------------------------------------------------
@@ -303,9 +318,12 @@ public sealed class InventoryService : IInventoryService
             throw new KeyNotFoundException($"Inventory item '{itemId}' was not found.");
 
         // D5 standing — creator ∪ GlobalAdmin (a pure probe, C-M16·5 — the
-        // *action* decision; visibility is the read lanes' job).
+        // *action* decision; visibility is the read lanes' job). The creator
+        // branch is routed through the shared seam's identity comparison (the
+        // seam compares against the **recorded** author id — ADR 0014/0016; the
+        // write-time pair shape is the seam's, not this lane's).
         var hasStanding = IsGlobalAdmin(actorRoles)
-            || string.Equals(item.AuthorId, actorId, StringComparison.Ordinal);
+            || await IsAuthorAsync(item.AuthorId, actorId).ConfigureAwait(false);
         if (!hasStanding)
         {
             // C-M16·2 — a standing Deny writes exactly one AccessAudit row.
@@ -347,9 +365,11 @@ public sealed class InventoryService : IInventoryService
         if (item.IsDeleted)
             throw new KeyNotFoundException($"Inventory item '{itemId}' was not found.");
 
-        // D5 standing — creator ∪ GlobalAdmin (a pure probe, C-M16·5).
+        // D5 standing — creator ∪ GlobalAdmin (a pure probe, C-M16·5). The
+        // creator branch is routed through the shared seam's identity comparison
+        // (the seam compares against the **recorded** author id — ADR 0014/0016).
         var hasStanding = IsGlobalAdmin(actorRoles)
-            || string.Equals(item.AuthorId, actorId, StringComparison.Ordinal);
+            || await IsAuthorAsync(item.AuthorId, actorId).ConfigureAwait(false);
         if (!hasStanding)
         {
             // C-M16·2 — a standing Deny writes exactly one AccessAudit row.
@@ -398,9 +418,11 @@ public sealed class InventoryService : IInventoryService
         // decision): private → owner ∪ GlobalAdmin; community/shared → any
         // signed-in member (broad standing). A pure probe — no
         // IAuthorizationService call (so this lane writes exactly one audit
-        // row, Allow **and** Deny, C-M16·2).
+        // row, Allow **and** Deny, C-M16·2). The owner branch is routed through
+        // the shared seam's identity comparison (the seam compares against the
+        // **recorded** author id — ADR 0014/0016).
         var isAdmin = IsGlobalAdmin(actorRoles);
-        var isOwner = string.Equals(item.AuthorId, actorId, StringComparison.Ordinal);
+        var isOwner = await IsAuthorAsync(item.AuthorId, actorId).ConfigureAwait(false);
         var isPrivate = string.Equals(item.OwnerKind, "private", StringComparison.OrdinalIgnoreCase);
         var hasStanding = isPrivate ? (isOwner || isAdmin) : true;
         if (!hasStanding)
@@ -417,12 +439,20 @@ public sealed class InventoryService : IInventoryService
 
         var now = DateTimeOffset.UtcNow;
         item.CurrentHolderId = actorId;             // the in-flight holder (D4).
+        // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
+        // through the shared seam (`inventory.checkout` action id), which
+        // re-checks the live grant's scope per call (invariant C-4): while
+        // acting + in scope the pair is `(managed, helper)`; while acting + out
+        // of scope the seam throws `UnauthorizedAccessException` + writes the
+        // refusal audit row. Not acting keeps `(actor, null)` (the thin-token
+        // default).
+        var pair = await ResolveAuthorPairAsync(actorId, HelperScope.HelperActionId.InventoryCheckout, ct).ConfigureAwait(false);
         var checkout = new InventoryCheckout
         {
             Id = Guid.NewGuid().ToString("N"),
             ItemId = itemId,
-            BorrowerId = actorId,
-            ActedById = ResolveActedById(actorId), // ADR 0308 D4 — the acting-as owner, recorded while acting
+            BorrowerId = pair.AuthorId,
+            ActedById = pair.ActedById, // ADR 0308 D4 — the acting helper, recorded while acting
             CheckedOutAt = now,
             CheckedInAt = null,                     // open (the F1 witness predicate key).
             Note = note,
@@ -479,10 +509,13 @@ public sealed class InventoryService : IInventoryService
 
         // D5 standing (C-M16·5 — the *action* decision): the current holder ∪
         // the creator ∪ a GlobalAdmin. A pure probe (one audit row, C-M16·2).
+        // The creator branch is routed through the shared seam's identity
+        // comparison (the seam compares against the **recorded** author id —
+        // ADR 0014/0016).
         var isAdmin = IsGlobalAdmin(actorRoles);
-        var isHolder = string.Equals(open.BorrowerId, actorId, StringComparison.Ordinal)
+        var isHolder = await IsAuthorAsync(open.BorrowerId, actorId).ConfigureAwait(false)
             || string.Equals(item.CurrentHolderId, actorId, StringComparison.Ordinal);
-        var isCreator = string.Equals(item.AuthorId, actorId, StringComparison.Ordinal);
+        var isCreator = await IsAuthorAsync(item.AuthorId, actorId).ConfigureAwait(false);
         var hasStanding = isAdmin || isHolder || isCreator;
         if (!hasStanding)
         {
@@ -512,24 +545,51 @@ public sealed class InventoryService : IInventoryService
         => actorRoles.Contains(Identity.Roles.GlobalAdmin);
 
     /// <summary>
-    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for the inventory
-    /// check-out lane: the <b>acting-as owner</b> (the managed account the helper
-    /// acts for) while a helper acts for a managed account, <c>null</c> otherwise
-    /// (no acting-as switch is set — the helper is themself, the thin-token
-    /// default, ADR 0308 D9). The acting-as state is read from the request-scoped
-    /// <see cref="IActingAsContext"/> seam (never an identity claim — the
-    /// thin-token invariant, ADR 0001 §B); the marker carries the managed account
-    /// the helper acts <b>for</b>, so the recorded pair is <c>BorrowerId = the
-    /// authoring actor</c> (the signed-in principal the lane receives) +
-    /// <c>ActedById = the managed account</c> (the acting-as owner). The display
-    /// contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4) keys off this
-    /// pair — the <c>_Byline</c> unit resolves the helper's display name from the
-    /// grant. The action is within the grant's scope by the time the lane runs —
-    /// the Web layer's authorization gate (thin-token, fat-authorization) has
-    /// already resolved it against the live grant (invariant C-2 / ADR 0308 D3);
-    /// this lane records the pair, it does not re-derive authorization.
+    /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for the
+    /// inventory check-out lane, through the shared
+    /// <see cref="IActingAuthorship"/> seam when one is available: not acting ⇒
+    /// <c>(actor, null)</c>; acting + in scope ⇒ <c>(managed, helper)</c>;
+    /// acting + out of scope ⇒ the seam throws
+    /// <see cref="UnauthorizedAccessException"/> (+ writes the refusal audit
+    /// row) — the lane never swallows it. When no seam was supplied (the legacy
+    /// positional construction), the pair falls back to the marker-only posture:
+    /// <c>BorrowerId</c> = the actor, <c>ActedById</c> = the managed account the
+    /// marker names (the pre-fix shape, kept only for the no-seam call sites
+    /// that compile unchanged).
     /// </summary>
-    private string? ResolveActedById(string actorId)
+    private async Task<IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId, CancellationToken ct)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.ResolveAsync(actorId, actionId, ct).ConfigureAwait(false);
+
+        return new IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
+    }
+
+    /// <summary>
+    /// The author-only-edit identity check, routed through the shared seam's
+    /// <see cref="IActingAuthorship.IsAuthorAsync"/> when one is available (the
+    /// seam compares against the **recorded** author id); when no seam was
+    /// supplied (the legacy positional construction) it falls back to the plain
+    /// ordinal identity comparison — the same semantics.
+    /// </summary>
+    private async Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.IsAuthorAsync(docAuthorId, actorId).ConfigureAwait(false);
+        return string.Equals(docAuthorId, actorId, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
+    /// positional construction only — the DI registration always supplies the
+    /// shared seam): the managed account the marker names, <c>null</c> when
+    /// there is no marker or the marker names the actor itself (the thin-token
+    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
+    /// existing test call sites that construct <see cref="InventoryService"/>
+    /// positionally keep compiling and behaving; the seam owns the pair shape
+    /// for every DI-wired lane.
+    /// </summary>
+    private string? ResolveActedByIdFallback(string actorId)
     {
         var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
         if (string.IsNullOrWhiteSpace(actingAsOwnerId)

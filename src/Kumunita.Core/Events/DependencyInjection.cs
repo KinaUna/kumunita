@@ -22,14 +22,16 @@ public static class EventsModule
             sp.GetRequiredService<Core.UserInfo.IUserInfoService>(),
             sp.GetRequiredService<Core.Notifications.INotificationEmitter>(),
             sp.GetRequiredService<Core.Mentions.IMentionService>(),
-            sp.GetRequiredService<Core.Authorization.IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<Core.Authorization.IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<Core.Authorization.IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
         // C3-00 (ADR 0290 named seam) — the guardian event-attendance RSVP
         // cluster extracted from EventService as a real part-vs-whole surface.
         services.AddTransient<IEventRsvpGuardian>(sp => new EventRsvpGuardianService(
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<Core.UserInfo.IUserInfoService>(),
             sp.GetRequiredService<Core.Notifications.INotificationEmitter>(),
-            sp.GetRequiredService<Core.Authorization.IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<Core.Authorization.IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<Core.Authorization.IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
         return services;
     }
 }

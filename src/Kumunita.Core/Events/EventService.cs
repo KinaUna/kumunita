@@ -85,10 +85,24 @@ public partial class EventService : IEventService
     // the live `IActingAsContext`.
     private readonly Kumunita.Core.Authorization.IActingAsContext? _actingAs;
 
+    // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam.
+    // The events write lanes resolve the acting-as author pair through it
+    // instead of the deleted private `ResolveActedById` copy: while acting it
+    // stores the FD2 pair (`AuthorId` = the managed account, `ActedById` = the
+    // helper) and re-checks the live grant's scope per call (invariant C-4) —
+    // an action the grant does not carry refuses at the write seam.
+    // **Optional** (nullable default, the same CS1736 shape as `_actingAs`) so
+    // the existing test call sites that construct `EventService` positionally
+    // keep compiling unchanged; when absent the lanes fall back to the marker
+    // seam's posture (no marker ⇒ `(actor, null)`). The DI registration passes
+    // the live scoped instance.
+    private readonly Kumunita.Core.Authorization.IActingAuthorship? _actingAuthorship;
+
     public EventService(IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
         INotificationEmitter? notifications = null,
         Mentions.IMentionService? mentions = null,
-        Kumunita.Core.Authorization.IActingAsContext? actingAs = null)
+        Kumunita.Core.Authorization.IActingAsContext? actingAs = null,
+        Kumunita.Core.Authorization.IActingAuthorship? actingAuthorship = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
@@ -96,6 +110,7 @@ public partial class EventService : IEventService
         _notifications = notifications;
         _mentions = mentions;
         _actingAs = actingAs;
+        _actingAuthorship = actingAuthorship;
         _translationLane = new TranslationLane<Event, EventTranslation>(new TranslationDescriptor<Event, EventTranslation>
         {
             TargetKind = "event",
@@ -365,13 +380,16 @@ public partial class EventService : IEventService
             throw new KeyNotFoundException($"Event '{eventId}' was not found.");
 
         // ADR 0037 — draft gate (author-only, no audit row): a draft event is
-        // invisible to everyone except its author — a pure ordinal check, no
-        // CanAsync, no AccessAudit row. A non-author (including a GlobalAdmin)
-        // is denied. The Web layer maps both "missing" and "not visible" to a
-        // 404 (the non-leaky pin, the AnnouncementService.GetAsync shape).
+        // invisible to everyone except its author — the recorded-author identity
+        // check, no CanAsync, no AccessAudit row. A non-author (including a
+        // GlobalAdmin) is denied. The Web layer maps both "missing" and "not
+        // visible" to a 404 (the non-leaky pin, the AnnouncementService.GetAsync
+        // shape). Routed through the shared seam's identity comparison (the seam
+        // compares against the **recorded** author id — ADR 0014/0016; the
+        // write-time pair shape is the seam's, not this lane's).
         if (ev.IsDraft)
         {
-            if (string.IsNullOrEmpty(actorId) || !string.Equals(ev.AuthorId, actorId, StringComparison.Ordinal))
+            if (string.IsNullOrEmpty(actorId) || !await IsAuthorAsync(ev.AuthorId, actorId).ConfigureAwait(false))
                 throw new KeyNotFoundException($"Event '{eventId}' was not found.");
             return ev;
         }
@@ -443,9 +461,11 @@ public partial class EventService : IEventService
         if (ev.IsDraft)
         {
             // ADR 0037 — draft gate (author-only, no audit row): a draft event's
-            // RSVP is invisible to everyone except its author — a pure ordinal
-            // check (the GetAsync draft shape). A non-author is denied (404).
-            if (!string.Equals(ev.AuthorId, actorId, StringComparison.Ordinal))
+            // RSVP is invisible to everyone except its author — the recorded-author
+            // identity check (the GetAsync draft shape). A non-author is denied
+            // (404). Routed through the shared seam's identity comparison (the
+            // seam compares against the **recorded** author id — ADR 0014/0016).
+            if (!await IsAuthorAsync(ev.AuthorId, actorId).ConfigureAwait(false))
                 throw new KeyNotFoundException($"Event '{eventId}' was not found.");
         }
         else
@@ -672,14 +692,21 @@ public partial class EventService : IEventService
             throw new UnauthorizedAccessException("An acting actor is required to create an event.");
 
         var now = DateTimeOffset.UtcNow;
+        // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
+        // through the shared seam, which re-checks the live grant's scope per
+        // call (invariant C-4): while acting + in scope the pair is
+        // `(managed, helper)`; while acting + out of scope the seam throws
+        // `UnauthorizedAccessException` + writes the refusal audit row. Not
+        // acting keeps `(actor, null)` (the thin-token default).
+        var pair = await ResolveAuthorPairAsync(actorId, UserInfo.HelperScope.HelperActionId.Post).ConfigureAwait(false);
         var @event = new Event
         {
             Id = Guid.NewGuid().ToString("N"),
             Title = request.Title,
             Body = request.Body,
             ComponentId = request.ComponentId,
-            AuthorId = actorId,                       // ADR 0054 §3.4 — the author becomes the standing owner.
-            ActedById = ResolveActedById(actorId),     // ADR 0308 D4 — the acting-as owner, recorded while acting
+            AuthorId = pair.AuthorId,                  // ADR 0054 §3.4 — the author becomes the standing owner (the FD2 pair: while acting, the managed account is the author).
+            ActedById = pair.ActedById,                // ADR 0308 D4 — the acting helper, recorded while acting
             Start = request.Start,
             End = request.End,
             Location = request.Location,
@@ -1004,10 +1031,13 @@ public partial class EventService : IEventService
         if (existing is null)
             throw new KeyNotFoundException($"Event '{eventId}' was not found in the session; nothing to publish.");
 
-        // ADR 0037 — author-only (GlobalAdmin explicitly denied). A pure
-        // ordinal check; the Web layer maps the exception to a 403.
+        // ADR 0037 — author-only (GlobalAdmin explicitly denied). The
+        // recorded-author identity check; the Web layer maps the exception to a
+        // 403. Routed through the shared seam's identity comparison (the seam
+        // compares against the **recorded** author id — ADR 0014/0016; the
+        // write-time pair shape is the seam's, not this lane's).
         // SEC-READ: owner-only — the load is followed by the in-method author gate (ADR 0037 author-only publish, GlobalAdmin explicitly denied; EventService.cs:999-1000).
-        if (!string.Equals(existing.AuthorId, actorId, StringComparison.Ordinal))
+        if (!await IsAuthorAsync(existing.AuthorId, actorId).ConfigureAwait(false))
             throw new UnauthorizedAccessException("Only the author may publish this event.");
 
         // Idempotent (the no-op-re-save pin): a second publish does not stamp
@@ -1120,8 +1150,10 @@ public partial class EventService : IEventService
         // signature carries no actorRoles — the PublishAsync author-check
         // precedent). A non-author gets a 404 (the "absent" no-leak shape — NOT a
         // 403, C-M18·4); the same observable as a missing id, so a stranger cannot
-        // tell that the row exists.
-        if (!string.Equals(existing.AuthorId, actorId, StringComparison.Ordinal))
+        // tell that the row exists. Routed through the shared seam's identity
+        // comparison (the seam compares against the **recorded** author id —
+        // ADR 0014/0016).
+        if (!await IsAuthorAsync(existing.AuthorId, actorId).ConfigureAwait(false))
             throw new KeyNotFoundException($"Event '{eventId}' was not found.");
 
         // Head-row guard (design doc §6, D5 / C-M18·8): the head (RecurrenceRule
@@ -1166,8 +1198,10 @@ public partial class EventService : IEventService
 
         // Standing + head-row guard — the same 404 "absent" no-leak shape as
         // SkipOccurrenceAsync (C-M18·4 / D5; the head is edited via the existing
-        // edit lane, D5 / C-M18·8).
-        if (!string.Equals(existing.AuthorId, actorId, StringComparison.Ordinal))
+        // edit lane, D5 / C-M18·8). Routed through the shared seam's identity
+        // comparison (the seam compares against the **recorded** author id —
+        // ADR 0014/0016).
+        if (!await IsAuthorAsync(existing.AuthorId, actorId).ConfigureAwait(false))
             throw new KeyNotFoundException($"Event '{eventId}' was not found.");
 
         if (existing.RecurrenceRule is not null)
@@ -1346,21 +1380,51 @@ public partial class EventService : IEventService
     }
 
     /// <summary>
-    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for the event create
-    /// lane: the <b>acting-as owner</b> (the managed account the helper acts
-    /// for) while a helper acts for a managed account, <c>null</c> otherwise
-    /// (no acting-as switch is set — the author is themself, the thin-token
-    /// default, ADR 0308 D9). The acting-as state is read from the
-    /// request-scoped <see cref="Kumunita.Core.Authorization.IActingAsContext"/>
-    /// seam (never an identity claim — the thin-token invariant, ADR 0001 §B);
-    /// the recorded pair is <c>AuthorId = the authoring actor</c> +
-    /// <c>ActedById = the managed account</c> (the acting-as owner). The display
-    /// contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4) keys off this
-    /// pair — the <c>_Byline</c> unit resolves the helper's display name from
-    /// the grant. This lane records the pair, it does not re-derive
-    /// authorization.
+    /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for an
+    /// events write lane, through the shared
+    /// <see cref="Kumunita.Core.Authorization.IActingAuthorship"/> seam when one
+    /// is available: not acting ⇒ <c>(actor, null)</c>; acting + in scope ⇒
+    /// <c>(managed, helper)</c>; acting + out of scope ⇒ the seam throws
+    /// <see cref="UnauthorizedAccessException"/> (+ writes the refusal audit
+    /// row) — the lane never swallows it. When no seam was supplied (the legacy
+    /// positional construction), the pair falls back to the marker-only posture:
+    /// <c>AuthorId</c> = the actor, <c>ActedById</c> = the managed account the
+    /// marker names (the pre-fix shape, kept only for the no-seam call sites
+    /// that compile unchanged).
     /// </summary>
-    private string? ResolveActedById(string actorId)
+    private async Task<Kumunita.Core.Authorization.IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
+
+        return new Kumunita.Core.Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
+    }
+
+    /// <summary>
+    /// The author-only-edit identity check, routed through the shared seam's
+    /// <see cref="Kumunita.Core.Authorization.IActingAuthorship.IsAuthorAsync"/>
+    /// when one is available (the seam compares against the **recorded** author
+    /// id); when no seam was supplied (the legacy positional construction) it
+    /// falls back to the plain ordinal identity comparison — the same semantics.
+    /// </summary>
+    private async Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.IsAuthorAsync(docAuthorId, actorId).ConfigureAwait(false);
+        return string.Equals(docAuthorId, actorId, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
+    /// positional construction only — the DI registration always supplies the
+    /// shared seam): the managed account the marker names, <c>null</c> when
+    /// there is no marker or the marker names the actor itself (the thin-token
+    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
+    /// existing test call sites that construct <see cref="EventService"/>
+    /// positionally keep compiling and behaving; the seam owns the pair shape
+    /// for every DI-wired lane.
+    /// </summary>
+    private string? ResolveActedByIdFallback(string actorId)
     {
         var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
         if (string.IsNullOrWhiteSpace(actingAsOwnerId)
