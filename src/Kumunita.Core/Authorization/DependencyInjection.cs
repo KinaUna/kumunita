@@ -34,6 +34,15 @@ public static class AuthorizationModule
         // the default keeps every non-acting request on the no-marker posture.
         services.AddSingleton<IActingAsContext, NoActingAsContext>();
 
+        // IMPROVE-SOCIETY fix round (ADR 0308 D3/D4/D9) — the one
+        // shared acting-as authorship seam: resolves the acting-as author pair
+        // and enforces the live grant's scope via CanActForAsync. Scoped: it
+        // reads the request-scoped IActingAsContext marker per resolution
+        // (invariant C-4: the grant is re-resolved from the live rows on every
+        // call). No lane consumes it yet — the write lanes are migrated through
+        // it lane by lane.
+        services.AddScoped<IActingAuthorship, ActingAuthorship>();
+
         // Step-7 (M1 plan §6.4): the AuditPurge tiering is per-instance
         // config, not improvised (§5: "the purge decision ... is set in the
         // job's config").
