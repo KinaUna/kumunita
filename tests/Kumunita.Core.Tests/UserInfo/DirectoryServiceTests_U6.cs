@@ -243,7 +243,10 @@ public class DirectoryServiceTests_U6(PostgresFixture fixture)
         var store = await BootStoreAsync();
         var userInfo = new UserInfoService(store);
         var profileSettings = new ProfileSettingsService(store);
-        var authz = new AuthorizationService(store, userInfo);
+        // The acting-as marker is set: a grant takes effect only while the
+        // marker says so (no marker ⇒ no grant — ADR 0308 D9).
+        var authz = new AuthorizationService(store, userInfo,
+            actingAs: new MutableActingAsContext("u-u6-t3-owner"));
 
         const string owner = "u-u6-t3-owner";
         const string delegatee = "u-u6-t3-delegatee";
@@ -679,6 +682,16 @@ public class DirectoryServiceTests_U6(PostgresFixture fixture)
             .Where(a => a.TargetId == profileSubjectId && a.TargetKind == "directory")
             .Where(a => a.Outcome == outcome)
             .ToListAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>The mutable acting-as marker (the
+    /// <c>ActedByIdWriteLaneTests.MutableActingAsContext</c> precedent): the
+    /// managed account the helper acts for; null = no switch (ADR 0308 D9).</summary>
+    private sealed class MutableActingAsContext(string? actingAsOwnerId) : IActingAsContext
+    {
+        public string? ActingAsOwnerId { get; set; } = actingAsOwnerId;
+
+        public void SetActingAs(string? ownerId) => ActingAsOwnerId = ownerId;
     }
 }
 

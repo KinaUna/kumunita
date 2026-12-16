@@ -172,7 +172,7 @@ public sealed class AuthorizationService(
         // (M1's acting-identity rule) and still audits Via Delegation.
         // ADR 0308 D9 — the named-owner form: while a helper acts for a
         // managed account, the grant resolved is the one the managed account
-        // granted them (null marker ⇒ the pre-existing always-on read).
+        // granted them (null marker ⇒ no grant — the helper is themself).
         var grant = await ResolveActiveGrantAsync(actorId).ConfigureAwait(false);
         var inScope = grant is not null && grant.Scope.Contains(AccessAction.Read.Id);
         var principal = inScope ? grant!.OwnerId : actorId;
@@ -595,16 +595,19 @@ public sealed class AuthorizationService(
 
     private async Task<DelegationGrant?> ResolveActiveGrantAsync(string actorId)
     {
-        // ADR 0308 D9 — the named-owner form of the grant query. While a
-        // helper acts for a managed account (the "acting as" marker, a
-        // data-protected cookie — never an identity claim), the grant
-        // resolved is the one the managed account granted the helper; with
-        // no marker the pre-existing always-on read applies (the helper's
-        // own active grant). Live rows re-resolved per call (invariant C-4):
-        // a revoked or expired grant refuses on the very next decision.
+        // ADR 0308 D9 — **no acting-as marker ⇒ no grant.** A grant takes
+        // effect only while the "acting as" marker (a data-protected cookie,
+        // never an identity claim) says so: while a helper acts for a managed
+        // account, the grant resolved is the one the managed account granted
+        // the helper (the named-owner form). With no marker the helper /
+        // guardian is themself and holds **no** delegated standing — the
+        // pre-lane always-on first-grant read is removed, not kept as a
+        // fallback (ADR 0308 D9: "no switch ⇒ the helper is themself"). Live
+        // rows re-resolved per call (invariant C-4): a revoked or expired
+        // grant refuses on the very next decision.
         var actingAsOwnerId = actingAs?.ActingAsOwnerId;
         if (string.IsNullOrWhiteSpace(actingAsOwnerId))
-            return await userInfoService.GetActiveGrantAsync(actorId).ConfigureAwait(false);
+            return null;
 
         return await userInfoService.GetActiveGrantForOwnerAsync(actorId, actingAsOwnerId).ConfigureAwait(false);
     }

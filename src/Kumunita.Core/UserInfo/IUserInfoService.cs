@@ -33,6 +33,17 @@ public interface IUserInfoService
     /// The delegate's active grant, if any (the effective principle + scope the
     /// decision applies against — invariant C2). Null when the delegate has no
     /// active grant (they act as themselves).
+    /// <para>
+    /// **Not a read-path standing source** (IMPROVE-SOCIETY fix round; ADR 0308 D9):
+    /// the always-on grant fallback in
+    /// <c>AuthorizationService.ResolveActiveGrantAsync</c> was removed — no
+    /// acting-as marker ⇒ no grant. This singular form is kept for the
+    /// grant-lane surfaces only: the switch menu / managed-account lanes that
+    /// inspect the grant a delegate holds (tests + admin queues). Authorization
+    /// decisions must use the named-owner form
+    /// (<see cref="IUserInfoService.GetActiveGrantForOwnerAsync"/>) under the
+    /// acting-as marker.
+    /// </para>
     /// </summary>
     Task<DelegationGrant?> GetActiveGrantAsync(string delegateId);
 

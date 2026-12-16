@@ -318,9 +318,9 @@ public class PostServiceTests(PostgresFixture fixture)
     public async Task F6_DelegateWithReadInScopeSeesAuthorPost()
     {
         var store = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "grant-owner-six");
         var profileSettings = new ProfileSettingsService(store);
-        const string owner = "u-u9-f6-owner";
+        const string owner = "grant-owner-six";
         const string delegatee = "u-u9-f6-dev";
 
         await Plant(store, new Component { Id = ComponentId, Name = "Safety", Enabled = true });
@@ -362,9 +362,9 @@ public class PostServiceTests(PostgresFixture fixture)
     public async Task F7_DelegateWithoutReadDenies()
     {
         var store = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "grant-owner-seven");
         var profileSettings = new ProfileSettingsService(store);
-        const string owner = "u-u9-f7-owner";
+        const string owner = "grant-owner-seven";
         const string delegatee = "u-u9-f7-dev";
 
         await Plant(store, new Component { Id = ComponentId, Name = "Safety", Enabled = true });
@@ -700,9 +700,9 @@ public class PostServiceTests(PostgresFixture fixture)
     public async Task Detail_DecisionAuditRowShape_ViaDelegation()
     {
         var store = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "grant-owner-fourteen");
         var profileSettings = new ProfileSettingsService(store);
-        const string owner = "u-u9-f14-owner";
+        const string owner = "grant-owner-fourteen";
         const string delegatee = "u-u9-f14-dev";
 
         await Plant(store, new Component { Id = ComponentId, Name = "Safety", Enabled = true });
@@ -1378,15 +1378,28 @@ public class PostServiceTests(PostgresFixture fixture)
     /// <see cref="AuthorizationService"/> + <see cref="PostService"/> (the
     /// same three-constructor shape U6's <c>AddTransient</c> registration
     /// uses, mirrored here directly against the scratch store — the M2
-    /// <c>DirectoryServiceTests</c> precedent).</summary>
+    /// <c>DirectoryServiceTests</c> precedent). <paramref name="actingAsOwnerId"/>
+    /// is the acting-as marker (ADR 0308 D9 — no marker ⇒ no grant); null =
+    /// no switch, the thin-token default.</summary>
     private static (UserInfoService User, AuthorizationService Authz, PostService Posts)
-        Services(IDocumentStore store)
+        Services(IDocumentStore store, string? actingAsOwnerId = null)
     {
         var userInfo = new UserInfoService(store);
         var profileSettings = new ProfileSettingsService(store);
-        var authz = new AuthorizationService(store, userInfo);
+        var authz = new AuthorizationService(store, userInfo,
+            actingAs: actingAsOwnerId is null ? null : new MutableActingAsContext(actingAsOwnerId));
         var posts = new PostService(userInfo, authz, store);
         return (userInfo, authz, posts);
+    }
+
+    /// <summary>The mutable acting-as marker (the
+    /// <c>ActedByIdWriteLaneTests.MutableActingAsContext</c> precedent): the
+    /// managed account the helper acts for; null = no switch (ADR 0308 D9).</summary>
+    private sealed class MutableActingAsContext(string? actingAsOwnerId) : IActingAsContext
+    {
+        public string? ActingAsOwnerId { get; set; } = actingAsOwnerId;
+
+        public void SetActingAs(string? ownerId) => ActingAsOwnerId = ownerId;
     }
 
     private static Audience Audience(GrantKind kind, string id)

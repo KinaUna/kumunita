@@ -311,7 +311,7 @@ public class GroupEventServiceTests(PostgresFixture fixture)
     public async Task GE9_DelegateWithReadInScopeSeesOwnerGroupEvents()
     {
         var (store, _) = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "u-ge-g9-owner");
         const string owner = "u-ge-g9-owner";
         const string delegate_ = "u-ge-g9-delegate";
 
@@ -334,12 +334,13 @@ public class GroupEventServiceTests(PostgresFixture fixture)
     // An **out-of-scope** grant (`write` only) acts as the delegate themself;
     // the delegate is **not** a member ⇒ Deny, and the row is still
     // `Via = Delegation` (the acting-identity rule; the scope guard is real).
+    // The marker is set (ADR 0308 D9: no acting-as marker ⇒ no grant — ADR 0308 D9 as written).
 
     [Fact]
     public async Task GE10_DelegateWithoutReadDenied()
     {
         var (store, _) = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "u-ge-g10-owner");
         const string owner = "u-ge-g10-owner";
         const string delegate_ = "u-ge-g10-delegate";
 
@@ -517,7 +518,7 @@ public class GroupEventServiceTests(PostgresFixture fixture)
     public async Task Detail_DecisionAuditRowShape_ViaDelegation()
     {
         var (store, _) = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "u-ge-ddel-owner");
         const string owner = "u-ge-ddel-owner";
         const string delegate_ = "u-ge-ddel-delegate";
 
@@ -636,14 +637,28 @@ public class GroupEventServiceTests(PostgresFixture fixture)
     }
 
     /// <summary>The service trio over the scratch store
-    /// (<see cref="GroupPostServiceTests.Services"/> precedent).</summary>
+    /// (<see cref="GroupPostServiceTests.Services"/> precedent).
+    /// <paramref name="actingAsOwnerId"/> is the acting-as marker (ADR 0308 D9 —
+    /// no acting-as marker ⇒ no grant); null = no switch, the thin-token default.</summary>
     private static (UserInfoService User, AuthorizationService Authz, EventService Events)
-        Services(IDocumentStore store)
+        Services(IDocumentStore store, string? actingAsOwnerId = null)
     {
         var userInfo = new UserInfoService(store);
-        var authz = new AuthorizationService(store, userInfo);
+        var authz = new AuthorizationService(store, userInfo, actingAs: actingAsOwnerId is null
+            ? null
+            : new MutableActingAsContext(actingAsOwnerId));
         var events = new EventService(store, authz, userInfo);
         return (userInfo, authz, events);
+    }
+
+    /// <summary>The mutable acting-as marker for the delegation tests (the
+    /// <c>ActedByIdWriteLaneTests.MutableActingAsContext</c> precedent): the
+    /// managed account the helper acts for; null = no switch (ADR 0308 D9).</summary>
+    private sealed class MutableActingAsContext(string? actingAsOwnerId) : IActingAsContext
+    {
+        public string? ActingAsOwnerId { get; set; } = actingAsOwnerId;
+
+        public void SetActingAs(string? ownerId) => ActingAsOwnerId = ownerId;
     }
 
     /// <summary>A planted **published** group event: non-empty <c>GroupId</c>,

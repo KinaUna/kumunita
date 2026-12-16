@@ -122,8 +122,11 @@ public class AuthorizationServiceTests(PostgresFixture fixture)
     [Fact]
     public async Task C2_Delegate_InScope_BorrowsOwnersStanding_AllowsViaOwnerBranch()
     {
-        var (store, _conn, userInfo, auth) = await BootAsync();
-        const string owner = "u-owner-c2";
+        // The grant is planted after the boot; the acting-as marker must be set
+        // for the delegation to resolve (no marker ⇒ no grant — ADR 0308 D9).
+        var (store, _conn, userInfo, _) = await BootAsync();
+        var auth = new AuthorizationService(store, userInfo, actingAs: new MutableActingAsContext("grant-owner-two"));
+        const string owner = "grant-owner-two";
         const string delegatee = "u-deleg-c2";
         var now = DateTimeOffset.UtcNow;
 
@@ -155,12 +158,15 @@ public class AuthorizationServiceTests(PostgresFixture fixture)
     [Fact]
     public async Task C2_Delegate_OutOfScope_Denies_WithDelegationViaRecorded()
     {
-        var (store, _conn, userInfo, auth) = await BootAsync();
+        // The grant is planted after the boot; the acting-as marker must be set
+        // for the delegation to resolve (no marker ⇒ no grant — ADR 0308 D9).
+        var (store, _conn, userInfo, _) = await BootAsync();
+        var auth = new AuthorizationService(store, userInfo, actingAs: new MutableActingAsContext("grant-owner-two-b"));
         const string actor = "u-deleg-c2b";
         var now = DateTimeOffset.UtcNow;
 
         // Grant covers Read only. Actor performs Moderate — out of scope.
-        await userInfo.GrantDelegationAsync("u-owner-c2b", actor,
+        await userInfo.GrantDelegationAsync("grant-owner-two-b", actor,
             scope: [AccessAction.Read.Id],
             from: now.AddHours(-1), to: now.AddHours(1));
 
@@ -887,7 +893,7 @@ public class AuthorizationServiceTests(PostgresFixture fixture)
     // ── Shared bootstrap: store + connection string + services ──────────
 
     private async Task<(IDocumentStore, string, UserInfoService, AuthorizationService)>
-        BootAsync()
+        BootAsync(string? actingAsOwnerId = null)
     {
         var connString = await fixture.NewDatabaseAsync(TestContext.Current.CancellationToken);
         var store = DocumentStore.For(opts =>
@@ -902,8 +908,21 @@ public class AuthorizationServiceTests(PostgresFixture fixture)
             null, null, TestContext.Current.CancellationToken);
 
         var userInfo = new UserInfoService(store);
-        var auth = new AuthorizationService(store, userInfo);
+        var auth = new AuthorizationService(store, userInfo,
+            actingAs: actingAsOwnerId is null ? null : new MutableActingAsContext(actingAsOwnerId));
         return (store, connString, userInfo, auth);
+    }
+
+    /// <summary>The mutable acting-as marker (the
+    /// <c>ActedByIdWriteLaneTests.MutableActingAsContext</c> precedent): the
+    /// managed account the helper acts for; null = no switch. ADR 0308 D9 —
+    /// no acting-as marker ⇒ no grant (the always-on fallback is removed).
+    /// </summary>
+    private sealed class MutableActingAsContext(string? actingAsOwnerId) : IActingAsContext
+    {
+        public string? ActingAsOwnerId { get; set; } = actingAsOwnerId;
+
+        public void SetActingAs(string? ownerId) => ActingAsOwnerId = ownerId;
     }
 
     private static async Task SeedAdminOverrideAsync(

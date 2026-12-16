@@ -4,7 +4,9 @@ namespace Kumunita.Core.Authorization;
 /// The request-scoped "acting as" context (ADR 0308 D9): the managed account a
 /// helper is currently acting for, <b>never</b> an identity claim (the
 /// thin-token invariant, ADR 0001 §B). Default <c>null</c> — no switch: the
-/// helper is themself and the pre-existing always-on grant resolution applies.
+/// helper is themself and holds **no** delegated standing (**no acting-as
+/// marker ⇒ no grant**; the pre-lane always-on grant read is removed, not kept
+/// as a fallback).
 /// <para>
 /// The <b>value</b> is the managed account's subject id (the grant's
 /// <c>OwnerId</c>). The Web unit that follows this resolution owns the

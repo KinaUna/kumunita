@@ -336,13 +336,14 @@ public class GroupPostServiceTests(PostgresFixture fixture)
     // G·6 / C2: an **in-scope `read`** grant acts with the **owner's**
     // standing — the owner is a member ⇒ the delegate's feed is Allow, and
     // the aggregate row records `Via = Delegation`,
-    // `EffectivePrincipalId = owner`.
+    // `EffectivePrincipalId = owner`. The marker is set (ADR 0308 D9:
+    // no acting-as marker ⇒ no grant — ADR 0308 D9 as written).
 
     [Fact]
     public async Task G9_DelegateWithReadInScopeSeesOwnerGroupPosts()
     {
         var (store, _) = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "u-gp-g9-owner");
         const string owner = "u-gp-g9-owner";
         const string delegate_ = "u-gp-g9-delegate";
 
@@ -366,13 +367,14 @@ public class GroupPostServiceTests(PostgresFixture fixture)
     // An **out-of-scope** grant (`write` only) acts as the delegate
     // themself; the delegate is **not** a member ⇒ Deny, and the row is
     // still `Via = Delegation` (M1's acting-identity rule — the scope guard
-    // is real, the standing tag is the grant's).
+    // is real, the standing tag is the grant's). The marker is set (ADR
+    // 0308 D9: no acting-as marker ⇒ no grant — ADR 0308 D9 as written).
 
     [Fact]
     public async Task G10_DelegateWithoutReadDenied()
     {
         var (store, _) = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "u-gp-g10-owner");
         const string owner = "u-gp-g10-owner";
         const string delegate_ = "u-gp-g10-delegate";
 
@@ -607,7 +609,7 @@ public class GroupPostServiceTests(PostgresFixture fixture)
     public async Task Detail_DecisionAuditRowShape_ViaDelegation()
     {
         var (store, _) = await BootStoreAsync();
-        var (userInfo, _, svc) = Services(store);
+        var (userInfo, _, svc) = Services(store, actingAsOwnerId: "u-gp-ddel-owner");
         const string owner = "u-gp-ddel-owner";
         const string delegate_ = "u-gp-ddel-delegate";
 
@@ -1221,14 +1223,28 @@ public class GroupPostServiceTests(PostgresFixture fixture)
     }
 
     /// <summary>The three-constructor service trio over the scratch store
-    /// (the M3 <c>PostServiceTests.Services</c> precedent, verbatim).</summary>
+    /// (the M3 <c>PostServiceTests.Services</c> precedent, verbatim).
+    /// <paramref name="actingAsOwnerId"/> is the acting-as marker (ADR 0308 D9 —
+    /// no acting-as marker ⇒ no grant); null = no switch, the thin-token default.</summary>
     private static (UserInfoService User, AuthorizationService Authz, PostService Posts)
-        Services(IDocumentStore store)
+        Services(IDocumentStore store, string? actingAsOwnerId = null)
     {
         var userInfo = new UserInfoService(store);
-        var authz = new AuthorizationService(store, userInfo);
+        var authz = new AuthorizationService(store, userInfo, actingAs: actingAsOwnerId is null
+            ? null
+            : new MutableActingAsContext(actingAsOwnerId));
         var posts = new PostService(userInfo, authz, store);
         return (userInfo, authz, posts);
+    }
+
+    /// <summary>The mutable acting-as marker for the delegation tests (the
+    /// <c>ActedByIdWriteLaneTests.MutableActingAsContext</c> precedent): the
+    /// managed account the helper acts for; null = no switch (ADR 0308 D9).</summary>
+    private sealed class MutableActingAsContext(string? actingAsOwnerId) : IActingAsContext
+    {
+        public string? ActingAsOwnerId { get; set; } = actingAsOwnerId;
+
+        public void SetActingAs(string? ownerId) => ActingAsOwnerId = ownerId;
     }
 
     /// <summary>A planted group post: non-empty <c>GroupId</c>, empty

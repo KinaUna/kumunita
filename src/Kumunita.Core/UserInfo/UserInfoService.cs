@@ -135,8 +135,9 @@ public sealed class UserInfoService(IDocumentStore store, IServiceProvider? serv
     {
         // The named-owner form of the grant query (ADR 0308 D9): the "acting as"
         // switch asks which grant the helper holds for the account it acts for.
-        // A blank owner is not a switch — the pre-existing always-on form above
-        // applies (the caller falls back to GetActiveGrantAsync). Live rows
+        // A blank owner is not a switch — the helper is themself and holds **no**
+        // delegated standing (**no acting-as marker ⇒ no grant**; the pre-lane
+        // always-on fallback is removed). Live rows
         // (ADR 0308 D9); "active" = DelegationGrant.IsActiveAt (the
         // invariant-C-2 window predicate).
         if (string.IsNullOrWhiteSpace(ownerId))

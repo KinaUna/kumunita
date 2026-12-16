@@ -1,8 +1,15 @@
 using Kumunita.Core;
 using Kumunita.Core.Authorization;
+using Kumunita.Core.Identity;
+using Kumunita.Core.Posts;
 using Kumunita.Core.UserInfo;
 using Marten;
 using Marten.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Kumunita.Core.Tests.UserInfo;
@@ -165,9 +172,10 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
 
         await using (var session = store.QuerySession())
         {
-            var rows = await session.Query<AccessAudit>()
-                .Where(a => a.Action == "delegation.resolve")
-                .ToListAsync(TestContext.Current.CancellationToken);
+            var rows = await Marten.QueryableExtensions.ToListAsync(
+                session.Query<AccessAudit>()
+                    .Where(a => a.Action == "delegation.resolve"),
+                TestContext.Current.CancellationToken);
             Assert.Single(rows);
             Assert.Equal(helper, rows[0].ActorId);
             Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
@@ -193,9 +201,10 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
 
         await using (var session = store.QuerySession())
         {
-            var rows = await session.Query<AccessAudit>()
-                .Where(a => a.Action == "delegation.resolve")
-                .ToListAsync(TestContext.Current.CancellationToken);
+            var rows = await Marten.QueryableExtensions.ToListAsync(
+                session.Query<AccessAudit>()
+                    .Where(a => a.Action == "delegation.resolve"),
+                TestContext.Current.CancellationToken);
             Assert.Empty(rows);
         }
     }
@@ -283,9 +292,10 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
 
         await using (var session = store.QuerySession())
         {
-            var rows = await session.Query<AccessAudit>()
-                .Where(a => a.Action == "delegation.switch-on")
-                .ToListAsync(TestContext.Current.CancellationToken);
+            var rows = await Marten.QueryableExtensions.ToListAsync(
+                session.Query<AccessAudit>()
+                    .Where(a => a.Action == "delegation.switch-on"),
+                TestContext.Current.CancellationToken);
             Assert.Single(rows);
             Assert.Equal(helper, rows[0].ActorId);
             Assert.Equal(managed, rows[0].EffectivePrincipalId);
@@ -303,9 +313,10 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
 
         await using (var session = store.QuerySession())
         {
-            var rows = await session.Query<AccessAudit>()
-                .Where(a => a.Action == "delegation.switch-clear")
-                .ToListAsync(TestContext.Current.CancellationToken);
+            var rows = await Marten.QueryableExtensions.ToListAsync(
+                session.Query<AccessAudit>()
+                    .Where(a => a.Action == "delegation.switch-clear"),
+                TestContext.Current.CancellationToken);
             Assert.Single(rows);
             Assert.Equal(helper, rows[0].ActorId);
             Assert.Equal(helper, rows[0].EffectivePrincipalId);   // the helper is themself
@@ -435,6 +446,82 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
         Assert.Null(await svc.GetActiveGrantForOwnerAsync(helper, managedA));
     }
 
+    // ── 11 — the guardian-keeps-their-own-standing integration test: a guardian keeps their own standing ──
+    //
+    // The plan's first seam-crossing test (IMPROVE-SOCIETY fix round, ADR 0308 D9):
+    // a guardian adds a no-email child (the managed account, a grant exists for
+    // it), then the guardian reads a post in their OWN restricted group and their
+    // own draft — both must be allowed. On the unfixed code the always-on fallback
+    // in ResolveActiveGrantAsync hands the guardian the CHILD's grant standing
+    // (GetActiveGrantAsync returns the guardian's own grant, whose OwnerId is the
+    // managed child) — the guardian's reads then resolve under the child's
+    // principal instead of the guardian's own, which breaks the owner branch.
+
+    [Fact]
+    public async Task NoActingAsMarker_GuardianKeepsTheirOwnStanding()
+    {
+        var boot = await BootIdentityAsync();
+        const string guardian = "u-guardian-standing";
+
+        // 1. The guardian adds a no-email child: the managed account is created
+        //    and the guardian holds a preset grant for it (ADR 0308 D3).
+        var child = await boot.Svc.CreateManagedChildAsync(guardian, "Ingrid Hansen");
+        var grant = await boot.UserInfo.GetActiveGrantAsync(guardian);
+        Assert.NotNull(grant);
+        Assert.Equal(child.SubjectId, grant!.OwnerId);
+
+        // 2. The guardian owns a restricted group with a published post and a
+        //    draft post (both authored by the guardian).
+        var userInfo = boot.UserInfo;
+        var group = await userInfo.CreateGroupAsync(guardian, "Guardian family", null);
+        await Plant(boot.Store, new Post
+        {
+            Id = "standing-live-post",
+            ComponentId = string.Empty,
+            GroupId = group.Id,
+            AuthorId = guardian,
+            Body = "guardian's published post",
+            Audience = new Audience(),
+            Created = DateTimeOffset.UtcNow
+        });
+        await Plant(boot.Store, new Post
+        {
+            Id = "standing-draft-post",
+            ComponentId = string.Empty,
+            GroupId = group.Id,
+            AuthorId = guardian,
+            Body = "guardian's draft",
+            Audience = new Audience(),
+            IsDraft = true,
+            Created = DateTimeOffset.UtcNow
+        });
+
+        // 3. The guardian reads WITHOUT an acting-as marker (no switch — the
+        //    thin-token default): their own standing applies. The group feed and
+        //    the draft detail must both be allowed.
+        var authz = new AuthorizationService(boot.Store, userInfo);
+        var posts = new PostService(userInfo, authz, boot.Store);
+
+        var feed = await posts.ListGroupFeedAsync(group.Id, guardian, page: 1);
+        Assert.Contains(feed.Visible, p => p.Id == "standing-live-post");
+
+        var draftDetail = await posts.GetGroupPostAsync(group.Id, "standing-draft-post", guardian);
+        Assert.NotNull(draftDetail.Post);
+        Assert.Equal(guardian, draftDetail.Post!.AuthorId);
+
+        // 4. The audit evidence: the guardian's own read decisions record the
+        //    guardian as the effective principal — never the managed child.
+        await using (var session = boot.Store.QuerySession())
+        {
+            var rows = await Marten.QueryableExtensions.ToListAsync(
+                session.Query<AccessAudit>()
+                    .Where(a => a.ActorId == guardian && a.TargetKind == "grouppost"),
+                TestContext.Current.CancellationToken);
+            Assert.NotEmpty(rows);
+            Assert.All(rows, r => Assert.NotEqual(child.SubjectId, r.EffectivePrincipalId));
+        }
+    }
+
 // ── shared bootstrap: fresh scratch DB + applied schema + document registrations ──
 
     private async Task<IDocumentStore> BootStoreAsync()
@@ -451,5 +538,109 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
         await store.Storage.Database.ApplyAllConfiguredChangesToDatabaseAsync(
             null, null, TestContext.Current.CancellationToken);
         return store;
+    }
+
+    /// <summary>The guardian-standing integration boot: the Marten <c>mt</c> schema + the EF
+    /// <c>identity</c> schema (the <c>GuardianManagedChildLaneTests</c> two-store
+    /// shape) so <see cref="IManagedAccountService.CreateManagedChildAsync"/> can
+    /// mint the managed account and the grant.</summary>
+    private async Task<IdentityBoot> BootIdentityAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var conn = await fixture.NewDatabaseAsync(ct);
+
+        var store = DocumentStore.For(opts =>
+        {
+            opts.Connection(conn);
+            opts.DatabaseSchemaName = "mt";
+            opts.Storage.Add<KumunitaFeature>();
+            opts.Storage.Add<AuthorizationFeature>();
+            CoreDocTypes.Configure(opts);
+            PostDocTypes.Configure(opts);
+        });
+        await store.Storage.Database.ApplyAllConfiguredChangesToDatabaseAsync(null, null, ct);
+
+        var dbOptions = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(conn).Options;
+        await using (var db = new AppDbContext(dbOptions))
+        {
+            await db.Database.MigrateAsync(ct);
+        }
+
+        var userStore = new UserStore<User, IdentityRole, AppDbContext, string,
+            IdentityUserClaim<string>, IdentityUserRole<string>,
+            IdentityUserLogin<string>, IdentityUserToken<string>,
+            IdentityRoleClaim<string>>(new AppDbContext(dbOptions));
+
+        var userManager = new UserManager<User>(
+            userStore,
+            Options.Create(new IdentityOptions { User = { RequireUniqueEmail = true } }),
+            new PasswordHasher<User>(),
+            new[] { new UserValidator<User>() },
+            new[] { new PasswordValidator<User>() },
+            new UpperInvariantLookupNormalizer(),
+            new IdentityErrorDescriber(),
+            EmptyServiceProvider.Instance,
+            NullLogger<UserManager<User>>.Instance);
+
+        var userInfo = new UserInfoService(store);
+        var recordingMailer = new RecordingMailer();
+
+        var identity = new IdentityService(
+            userManager,
+            store,
+            userInfo,
+            NoClaimsSource.Instance,
+            recordingMailer,
+            Options.Create(new VerificationOptions()),
+            NullLogger<IdentityService>.Instance,
+            null,                 // ITranslationProvider
+            null);                // INotificationEmitter
+
+        var managed = new ManagedAccountService(store, identity, userInfo, new GuardianService(store));
+
+        return new IdentityBoot { Store = store, UserInfo = userInfo, Svc = managed };
+    }
+
+    private sealed record IdentityBoot
+    {
+        public required IDocumentStore Store { get; init; }
+        public required IUserInfoService UserInfo { get; init; }
+        public required IManagedAccountService Svc { get; init; }
+    }
+
+    private sealed class NoClaimsSource : IClaimsSource
+    {
+        public static readonly NoClaimsSource Instance = new();
+        public System.Security.Claims.ClaimsPrincipal? Current => null;
+    }
+
+    private sealed class RecordingMailer : IMailerStage
+    {
+        public List<string> Staged { get; } = [];
+        public Task StageAsync(
+            IDocumentSession session,
+            string idempotencyKey,
+            string recipient,
+            string subject,
+            string body,
+            CancellationToken ct = default)
+        {
+            Staged.Add(idempotencyKey);
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class EmptyServiceProvider : IServiceProvider
+    {
+        public static readonly EmptyServiceProvider Instance = new();
+        public object? GetService(Type serviceType) => null;
+    }
+
+    private static async Task Plant(IDocumentStore store, object document)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var w = store.OpenSession(new Marten.Services.SessionOptions());
+        w.Store(document);
+        await w.SaveChangesAsync(ct);
     }
 }
