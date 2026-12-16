@@ -26,7 +26,8 @@ public static class PostsModule
             sp.GetRequiredService<ITagService>(),
             sp.GetRequiredService<INotificationEmitter>(),
             sp.GetRequiredService<IMentionService>(),
-            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
 
         // C3-03 — the group-post lane (ADR 0013) extracted from PostService as a
         // real part-vs-whole surface (the C3-00 EventRsvpGuardianService pattern).
@@ -38,7 +39,8 @@ public static class PostsModule
             sp.GetRequiredService<Core.Authorization.IAuthorizationService>(),
             sp.GetRequiredService<INotificationEmitter>(),
             sp.GetRequiredService<IMentionService>(),
-            sp.GetRequiredService<IActingAsContext>())); // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
 
         return services;
     }

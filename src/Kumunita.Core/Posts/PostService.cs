@@ -78,6 +78,19 @@ public partial class PostService
     // ADR 0308 D9). The DI registration passes the live `IActingAsContext`.
     private readonly IActingAsContext? _actingAs;
 
+    // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam.
+    // The posts write lanes resolve the acting-as author pair through it
+    // instead of the deleted private `ResolveActedById` copy: while acting it
+    // stores the FD2 pair (`AuthorId` = the managed account, `ActedById` = the
+    // helper) and re-checks the live grant's scope per call (invariant C-4) —
+    // an action the grant does not carry refuses at the write seam.
+    // **Optional** (nullable default, the same CS1736 shape as `_actingAs`) so
+    // the existing test call sites that construct `PostService` positionally
+    // keep compiling unchanged; when absent the lanes fall back to the marker
+    // seam's posture (no marker ⇒ `(actor, null)`). The DI registration passes
+    // the live scoped instance.
+    private readonly IActingAuthorship? _actingAuthorship;
+
     // ADR 0288 (IMPROVE-CODE C06) — the shared translation-variant write lane (a D6-legal
     // `record` in the Translations module). The six post/reply write methods below are thin
     // forwarders into these two lanes; the surface-specific data (standing matrix, the row's
@@ -91,7 +104,8 @@ public partial class PostService
         ITagService? tags = null,
         INotificationEmitter? notifications = null,
         Mentions.IMentionService? mentions = null,
-        IActingAsContext? actingAs = null)
+        IActingAsContext? actingAs = null,
+        IActingAuthorship? actingAuthorship = null)
     {
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
@@ -100,12 +114,13 @@ public partial class PostService
         _notifications = notifications;
         _mentions = mentions;
         _actingAs = actingAs;
+        _actingAuthorship = actingAuthorship;
         // C3-03 — the group-post lane (the 4 group-post methods live on this
         // seam; PostService keeps thin forwarders for the C08 test-compat
         // facade). Same deps as PostService's group-post bodies used (the
         // acting-as marker passes through so the group reply lane records the
         // same pair — ADR 0308 D4).
-        _groupPosts = new GroupPostService(store, authz, notifications, mentions, actingAs);
+        _groupPosts = new GroupPostService(store, authz, notifications, mentions, actingAs, actingAuthorship);
 
         PostTranslationLane = new TranslationLane<Post, PostTranslation>(new TranslationDescriptor<Post, PostTranslation>
         {
@@ -518,11 +533,19 @@ public partial class PostService
             }
         }
 
+        // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
+        // through the shared seam, which re-checks the live grant's scope per
+        // call (invariant C-4): while acting + in scope the pair is
+        // `(managed, helper)`; while acting + out of scope the seam throws
+        // `UnauthorizedAccessException` + writes the refusal audit row. Not
+        // acting keeps `(actor, null)` (the thin-token default).
+        var pair = await ResolveAuthorPairAsync(actorId, HelperScope.HelperActionId.Post).ConfigureAwait(false);
+
         var post = new Post
         {
             Id = Guid.NewGuid().ToString("N"),
             ComponentId = draft.ComponentId,
-            AuthorId = actorId,
+            AuthorId = pair.AuthorId,
             Title = draft.Title,
             Body = draft.Body,
             Audience = draft.Audience, // ADR 0001-B — written verbatim; never mutated here.
@@ -530,7 +553,7 @@ public partial class PostService
             AttachmentIds = draft.AttachmentIds ?? [], // ATT U4 (C-ATT·4) — populated server-side by the Web layer (AttachmentIds.ExtractAttachmentIds); null-coalesce to the POCO's non-null empty list.
             LanguageCode = await ResolveLanguageCodeAsync(draft.LanguageCode, session).ConfigureAwait(false), // ADR 0018
             IsDraft = draft.IsDraft ?? false, // ADR 0037 — draft mode: saved but invisible to all but the author.
-            ActedById = ResolveActedById(actorId), Created = DateTimeOffset.UtcNow // ADR 0308 D4 — the acting-as owner, recorded while acting
+            ActedById = pair.ActedById, Created = DateTimeOffset.UtcNow // ADR 0308 D4 — the acting helper, recorded while acting
         };
 
         session.Store(post);
@@ -654,25 +677,51 @@ public partial class PostService
     }
 
     /// <summary>
-    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for a batch-1 write
-    /// lane: the <b>acting-as owner</b> (the managed account the helper acts
-    /// for) while a helper acts for a managed account, <c>null</c> otherwise
-    /// (no acting-as switch is set — the author is themself, the thin-token
-    /// default, ADR 0308 D9). The acting-as state is read from the
-    /// request-scoped <see cref="IActingAsContext"/> seam (never an identity
-    /// claim — the thin-token invariant, ADR 0001 §B); the marker carries the
-    /// managed account the helper acts <b>for</b>, so the recorded pair is
-    /// <c>AuthorId = the authoring actor</c> (the signed-in principal the lane
-    /// receives) + <c>ActedById = the managed account</c> (the acting-as owner).
-    /// The display contract's *"Ingrid Hansen · via Per"* render (ADR 0308 D4)
-    /// keys off this pair — the <c>_Byline</c> unit resolves the helper's display
-    /// name from the grant. The action is within the grant's scope by the time
-    /// the lane runs — the Web layer's authorization gate (thin-token,
-    /// fat-authorization) has already resolved it against the live grant
-    /// (invariant C-2 / ADR 0308 D3); this lane records the pair, it does not
-    /// re-derive authorization.
+    /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for a
+    /// batch-1 write lane, through the shared <see cref="IActingAuthorship"/>
+    /// seam when one is available: not acting ⇒ <c>(actor, null)</c>; acting +
+    /// in scope ⇒ <c>(managed, helper)</c>; acting + out of scope ⇒ the seam
+    /// throws <see cref="UnauthorizedAccessException"/> (+ writes the refusal
+    /// audit row) — the lane never swallows it. When no seam was supplied
+    /// (the legacy positional construction), the pair falls back to the
+    /// marker-only posture: <c>AuthorId</c> = the actor, <c>ActedById</c> =
+    /// the managed account the marker names (the pre-fix shape, kept only for
+    /// the no-seam call sites that compile unchanged).
     /// </summary>
-    private string? ResolveActedById(string actorId)
+    private async Task<IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
+
+        return new IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
+    }
+
+    /// <summary>
+    /// The author-only-edit identity check (the post-edit / reply-edit lanes,
+    /// ADR 0014/0016), routed through the shared seam's
+    /// <see cref="IActingAuthorship.IsAuthorAsync"/> when one is available
+    /// (the seam compares against the **recorded** author id); when no seam was
+    /// supplied (the legacy positional construction) it falls back to the plain
+    /// ordinal identity comparison — the same semantics.
+    /// </summary>
+    private async Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
+    {
+        if (_actingAuthorship is not null)
+            return await _actingAuthorship.IsAuthorAsync(docAuthorId, actorId).ConfigureAwait(false);
+        return string.Equals(docAuthorId, actorId, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
+    /// positional construction only — the DI registration always supplies the
+    /// shared seam): the managed account the marker names, <c>null</c> when
+    /// there is no marker or the marker names the actor itself (the thin-token
+    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
+    /// existing test call sites that construct <see cref="PostService"/>
+    /// positionally keep compiling and behaving; the seam owns the pair shape
+    /// for every DI-wired lane.
+    /// </summary>
+    private string? ResolveActedByIdFallback(string actorId)
     {
         var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
         if (string.IsNullOrWhiteSpace(actingAsOwnerId)
@@ -776,8 +825,11 @@ public partial class PostService
         if (post is null)
             throw new KeyNotFoundException($"Post '{postId}' was not found in the session; nothing to edit.");
 
-        // Author-only gate (the sole decision on this lane): only the author may edit.
-        if (!string.Equals(post.AuthorId, actorId, StringComparison.Ordinal))
+        // Author-only gate (the sole decision on this lane): only the author may
+        // edit. Routed through the shared seam's identity comparison (the seam
+        // compares against the **recorded** author id — ADR 0014/0016; the
+        // write-time pair shape is the seam's, not this lane's).
+        if (!await IsAuthorAsync(post.AuthorId, actorId).ConfigureAwait(false))
             throw new UnauthorizedAccessException("Only the author of a post may edit it.");
 
         post.Title = title;
@@ -879,15 +931,21 @@ public partial class PostService
         if (string.IsNullOrEmpty(actorId)) throw new ArgumentException("A reply author is required.", nameof(actorId));
         ArgumentNullException.ThrowIfNull(session);
 
+        // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
+        // through the shared seam (the `reply` action id; the seam re-checks
+        // the live grant per call — invariant C-4). The reply lane is
+        // lane-neutral (community + group replies share it).
+        var pair = await ResolveAuthorPairAsync(actorId, HelperScope.HelperActionId.Reply).ConfigureAwait(false);
+
         var reply = new PostReply
         {
             Id = Guid.NewGuid().ToString("N"),
             PostId = postId,
-            AuthorId = actorId,
+            AuthorId = pair.AuthorId,
             Body = body ?? string.Empty,
             LanguageCode = await ResolveLanguageCodeAsync(languageCode, session).ConfigureAwait(false), // ADR 0018
             AttachmentIds = attachmentIds ?? [], // ATT U4 (C-ATT·4) — populated server-side by the Web layer (AttachmentIds.ExtractAttachmentIds); null-coalesce to the POCO's non-null empty list (the CreatePostAsync precedent).
-            ActedById = ResolveActedById(actorId), Created = DateTimeOffset.UtcNow // ADR 0308 D4 — the acting-as owner, recorded while acting (this lane is lane-neutral: community + group replies share it)
+            ActedById = pair.ActedById, Created = DateTimeOffset.UtcNow // ADR 0308 D4 — the acting helper, recorded while acting (this lane is lane-neutral: community + group replies share it)
         };
 
         session.Store(reply);
@@ -1057,8 +1115,11 @@ public partial class PostService
         if (reply is null)
             throw new KeyNotFoundException($"Reply '{replyId}' was not found in the session; nothing to edit.");
 
-        // Author-only gate (the sole decision on this lane): only the author may edit.
-        if (!string.Equals(reply.AuthorId, actorId, StringComparison.Ordinal))
+        // Author-only gate (the sole decision on this lane): only the author may
+        // edit. Routed through the shared seam's identity comparison (the seam
+        // compares against the **recorded** author id — ADR 0014/0016; the
+        // write-time pair shape is the seam's, not this lane's).
+        if (!await IsAuthorAsync(reply.AuthorId, actorId).ConfigureAwait(false))
             throw new UnauthorizedAccessException("Only the author of a reply may edit it.");
 
         reply.Body = body ?? string.Empty;
@@ -1121,9 +1182,11 @@ public partial class PostService
             throw new KeyNotFoundException($"Post '{postId}' was not found in the session; nothing to delete.");
 
         // Author-only gate (the sole decision on this lane): only the author may
-        // delete. A non-author is a denial — the Web layer maps it to its lane's
-        // 403/404 shape (the ADR 0014/0016 edit-lane precedent).
-        if (!string.Equals(post.AuthorId, actorId, StringComparison.Ordinal))
+        // delete. Routed through the shared seam's identity comparison (the seam
+        // compares against the **recorded** author id — ADR 0014/0016). A
+        // non-author is a denial — the Web layer maps it to its lane's 403/404
+        // shape (the ADR 0014/0016 edit-lane precedent).
+        if (!await IsAuthorAsync(post.AuthorId, actorId).ConfigureAwait(false))
             throw new UnauthorizedAccessException("Only the author of a post may delete it.");
 
         // Idempotent: a second delete just moves the timestamp forward.
@@ -1163,7 +1226,9 @@ public partial class PostService
         if (reply is null)
             throw new KeyNotFoundException($"Reply '{replyId}' was not found in the session; nothing to delete.");
 
-        if (!string.Equals(reply.AuthorId, actorId, StringComparison.Ordinal))
+        // Routed through the shared seam's identity comparison (the seam compares
+        // against the **recorded** author id — ADR 0014/0016).
+        if (!await IsAuthorAsync(reply.AuthorId, actorId).ConfigureAwait(false))
             throw new UnauthorizedAccessException("Only the author of a reply may delete it.");
 
         reply.DeletedAt = DateTimeOffset.UtcNow;
@@ -1219,10 +1284,12 @@ public partial class PostService
         if (post is null)
             throw new KeyNotFoundException($"Post '{postId}' was not found in the session; nothing to publish.");
 
-        // Author-only gate (ADR 0037): only the author may publish. A non-author
-        // is a denial — the Web layer maps it to its lane's 403 (community) /
-        // 404 (group) shape, the ADR 0014/0016 edit-lane precedent.
-        if (!string.Equals(post.AuthorId, actorId, StringComparison.Ordinal))
+        // Author-only gate (ADR 0037): only the author may publish. Routed
+        // through the shared seam's identity comparison (the seam compares against
+        // the **recorded** author id — ADR 0014/0016). A non-author is a denial
+        // — the Web layer maps it to its lane's 403 (community) / 404 (group)
+        // shape, the ADR 0014/0016 edit-lane precedent.
+        if (!await IsAuthorAsync(post.AuthorId, actorId).ConfigureAwait(false))
             throw new UnauthorizedAccessException("Only the author of a post may publish it.");
 
         // Idempotent (the ADR 0024 / announcement no-op-re-save pin): a second

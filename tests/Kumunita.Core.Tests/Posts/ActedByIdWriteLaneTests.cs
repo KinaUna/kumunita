@@ -6,26 +6,32 @@ using Kumunita.Core.UserInfo;
 using Marten;
 using Marten.Services;
 using Xunit;
+using AccessAudit = Kumunita.Core.Authorization.AccessAudit;
+using AccessOutcome = Kumunita.Core.Authorization.AccessOutcome;
+using AccessVia = Kumunita.Core.Authorization.AccessVia;
 
 namespace Kumunita.Core.Tests.Posts;
 
 /// <summary>
 /// The <c>ActedById</c> (additive, ADR 0004 §B.1) batch-1 write lanes — the
-/// managed-account helper seam's write side (ADR 0308 D4): while a helper acts
-/// for a managed account, the batch-1 write lanes record the acting-as owner
-/// (<c>ActedById</c>) alongside the authoring actor (<c>AuthorId</c>). The
-/// acting-as state is read from the request-scoped <see cref="IActingAsContext"/>
-/// seam, never an identity claim (the thin-token invariant, ADR 0308 D9 +
-/// ADR 0001 §B).
+/// managed-account helper seam's write side. The pair shape is the FD2 shape
+/// (plan FD2, ADR 0308 D4 as written): while a helper acts for a managed
+/// account, a post's <c>AuthorId</c> is the **managed account** and its
+/// <c>ActedById</c> is the **helper**; the write lane resolves the pair
+/// through the shared <see cref="IActingAuthorship"/> seam, which re-checks
+/// the live grant's scope per call (invariant C-4) — an action the grant does
+/// not carry refuses at the write seam. The acting-as state is read from the
+/// request-scoped <see cref="IActingAsContext"/> seam, never an identity claim
+/// (the thin-token invariant, ADR 0308 D9 + ADR 0001 §B).
 /// <para>
 /// Same harness shape as <c>ActingAsGrantResolutionTests</c> /
 /// <c>PostServiceTests</c>: a fresh scratch Postgres DB per test
 /// (<see cref="PostgresFixture.NewDatabaseAsync"/>), the Marten store
 /// bootstrapped with the features + doc registrations, applied via
-/// <c>ApplyAllConfiguredChangesToDatabaseAsync</c>. The four batch-1 lanes:
-/// the community-post create lane (<c>PostService.CreatePostAsync</c>), the
-/// reply lane (<c>PostService.CreateReplyAsync</c>, lane-neutral — community
-/// + group replies share it), and the group-post create lane
+/// <c>ApplyAllConfiguredChangesToDatabaseAsync</c>. The batch-1 lanes: the
+/// community-post create lane (<c>PostService.CreatePostAsync</c>), the reply
+/// lane (<c>PostService.CreateReplyAsync</c>, lane-neutral — community +
+/// group replies share it), and the group-post create lane
 /// (<c>GroupPostService.CreateGroupPostAsync</c>).
 /// </para>
 /// </summary>
@@ -37,33 +43,82 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
     private const string Helper = "u-helper-acted";
     private const string Managed = "u-acting-managed";
 
-    // ── 1 — acting community post stores both ids ───────────────────────────
+    // The acting write seam, composed over the live services exactly like the
+    // DI registration wires it: the marker + the shared acting-as authorship
+    // seam (which re-checks the live grant per call, invariant C-4). Without
+    // the seam the lanes fall back to the legacy no-seam posture, so the acting
+    // tests must supply it.
+    private static IActingAuthorship NewSeam(IDocumentStore store, string? actingAsOwnerId)
+        => new Kumunita.Core.Authorization.ActingAuthorship(
+            new MutableActingAsContext(actingAsOwnerId), new UserInfoService(store));
 
-    [Fact(DisplayName = "CreatePostAsync: acting post stores AuthorId=actor and ActedById=managed")]
+    // ── 1 — acting community post stores the FD2 pair ───────────────────────
+
+    [Fact(DisplayName = "CreatePostAsync: acting post stores AuthorId=managed and ActedById=helper (FD2)")]
     public async Task CreatePostAsync_WhileActing_StoresBothIds()
     {
         var store = await BootStoreAsync();
         var (userInfo, _, _) = Services(store, actingAsOwnerId: Managed);
+        // The acting write seam needs a live grant carrying `post` — otherwise
+        // the write lane refuses (the seam re-checks the grant per call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
         var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Managed));
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
         var roles = new HashSet<string> { Roles.GlobalAdmin }; // the posting-right gate bypass
 
         var post = await RunInSession(store, s => svc.CreatePostAsync(
             new PostDraft("c-acted-post", "Acting title", "body acted", Audience(GrantKind.User, "u-member")),
             Helper, roles, s));
 
-        // The pair (ADR 0308 D4): AuthorId = the authoring actor (the signed-in
-        // principal the lane receives) and ActedById = the acting-as owner (the
-        // managed account the helper acts for). The display contract's "· via
-        // {helper}" render keys off this pair (the _Byline unit resolves the
-        // helper's display name from the grant).
-        Assert.Equal(Helper, post.AuthorId);
-        Assert.Equal(Managed, post.ActedById);
+        // The FD2 pair (ADR 0308 D4 as written): AuthorId = the managed account
+        // (the author IS the managed person) and ActedById = the helper (recorded
+        // as having acted). The display contract's "· via {helper}" render keys
+        // off this pair (the _Byline unit resolves the helper's display name).
+        Assert.Equal(Managed, post.AuthorId);
+        Assert.Equal(Helper, post.ActedById);
 
         // Persisted — read back through a fresh query session.
         var loaded = await LoadPostAsync(store, post.Id);
-        Assert.Equal(Helper, loaded.AuthorId);
-        Assert.Equal(Managed, loaded.ActedById);
+        Assert.Equal(Managed, loaded.AuthorId);
+        Assert.Equal(Helper, loaded.ActedById);
+    }
+
+    // ── 1b — the unticked action refuses at the write seam ─────────────────
+
+    [Fact(DisplayName = "CreatePostAsync: a narrowed grant without `post` refuses + writes the delegation.resolve deny row")]
+    public async Task CreatePostAsync_UntickedPostAction_RefusesWithAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var (userInfo, _, _) = Services(store, actingAsOwnerId: Managed);
+        // A narrowed grant: the helper may read but not post — the unticked
+        // action must refuse at the write seam (invariant C-4: the live grant
+        // is re-resolved per call, never trusted from an earlier gate).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        var roles = new HashSet<string> { Roles.GlobalAdmin }; // the posting-right gate bypass
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => RunInSession(store, s => svc.CreatePostAsync(
+                new PostDraft("c-acted-post", "Acting title", "body acted", Audience(GrantKind.User, "u-member")),
+                Helper, roles, s)));
+
+        // The refusal's record (audit-by-default): CanActForAsync's posture —
+        // one delegation.resolve row, Outcome Deny, Via Delegation. Asserted
+        // from a fresh query session so the row is the committed one.
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve")
+            .ToListAsync(ct);
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
     // ── 2 — no switch: the author is themself (ActedById null) ─────────────
@@ -109,15 +164,19 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         Assert.Null(post.ActedById);
     }
 
-    // ── 4 — acting reply stores both ids ────────────────────────────────────
+    // ── 4 — acting reply stores the FD2 pair ───────────────────────────────
 
-    [Fact(DisplayName = "CreateReplyAsync: acting reply stores AuthorId=actor and ActedById=managed")]
+    [Fact(DisplayName = "CreateReplyAsync: acting reply stores AuthorId=managed and ActedById=helper (FD2)")]
     public async Task CreateReplyAsync_WhileActing_StoresBothIds()
     {
         var store = await BootStoreAsync();
         var (userInfo, _, _) = Services(store, actingAsOwnerId: null);
+        // The acting write seam needs a live grant carrying `reply` — otherwise
+        // the write lane refuses (the seam re-checks the grant per call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
         var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Managed));
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
 
         // The reply lane is lane-neutral (community + group replies share it),
         // so the parent post carries the acting-as state regardless of lane.
@@ -132,23 +191,28 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         var reply = await RunInSession(store, s => svc.CreateReplyAsync(
             parent.Id, Helper, "reply acted", s));
 
-        Assert.Equal(Helper, reply.AuthorId);
-        Assert.Equal(Managed, reply.ActedById);
+        // The FD2 pair: AuthorId = the managed account, ActedById = the helper.
+        Assert.Equal(Managed, reply.AuthorId);
+        Assert.Equal(Helper, reply.ActedById);
 
         var loaded = await LoadReplyAsync(store, reply.Id);
-        Assert.Equal(Helper, loaded.AuthorId);
-        Assert.Equal(Managed, loaded.ActedById);
+        Assert.Equal(Managed, loaded.AuthorId);
+        Assert.Equal(Helper, loaded.ActedById);
     }
 
-    // ── 5 — acting group post stores both ids ───────────────────────────────
+    // ── 5 — acting group post stores the FD2 pair ──────────────────────────
 
-    [Fact(DisplayName = "CreateGroupPostAsync: acting group post stores AuthorId=actor and ActedById=managed")]
+    [Fact(DisplayName = "CreateGroupPostAsync: acting group post stores AuthorId=managed and ActedById=helper (FD2)")]
     public async Task CreateGroupPostAsync_WhileActing_StoresBothIds()
     {
         var store = await BootStoreAsync();
         var (userInfo, _, _) = Services(store, actingAsOwnerId: null);
+        // The acting write seam needs a live grant carrying `post` — otherwise
+        // the write lane refuses (the seam re-checks the grant per call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
         var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Managed));
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
 
         // The group-lane create gate is the group-lane decision (G·3): the
         // **actor** must be a member of the group. The acting-as marker does not
@@ -161,12 +225,13 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
             new GroupPostDraft(group.Id, "Acting group title", "body acted"),
             Helper, s));
 
-        Assert.Equal(Helper, post.AuthorId);
-        Assert.Equal(Managed, post.ActedById);
+        // The FD2 pair: AuthorId = the managed account, ActedById = the helper.
+        Assert.Equal(Managed, post.AuthorId);
+        Assert.Equal(Helper, post.ActedById);
 
         var loaded = await LoadPostAsync(store, post.Id);
-        Assert.Equal(Helper, loaded.AuthorId);
-        Assert.Equal(Managed, loaded.ActedById);
+        Assert.Equal(Managed, loaded.AuthorId);
+        Assert.Equal(Helper, loaded.ActedById);
     }
 
     // ── 6 — marker equal to the actor: no pair (the author is themself) ─────
