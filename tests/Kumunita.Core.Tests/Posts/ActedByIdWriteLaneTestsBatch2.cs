@@ -199,25 +199,68 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
-    // ── 2 — acting to-do comment stores both ids ──────────────────────────
+    // ── 2 — acting to-do comment stores the FD2 pair ──────────────────────
 
-    [Fact(DisplayName = "CreateTodoCommentAsync: acting comment stores AuthorId=actor and ActedById=managed")]
+    [Fact(DisplayName = "CreateTodoCommentAsync: acting comment stores AuthorId=managed and ActedById=helper (FD2)")]
     public async Task CreateTodoCommentAsync_WhileActing_StoresBothIds()
     {
         var store = await BootStoreAsync();
-        var (userInfo, authz) = Services(store, actingAsOwnerId: Managed);
-        var svc = new TodoCommentService(store, authz, userInfo, actingAs: new MutableActingAsContext(Managed));
+        var userInfo = new UserInfoService(store);
+        // The acting write seam needs a live grant carrying `comment` —
+        // otherwise the write lane refuses (the seam re-checks the grant per
+        // call).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new TodoItem { Id = "acted-b2-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
 
         var comment = await svc.CreateTodoCommentAsync(
             "acted-b2-todo", Helper, NoRoles, "a comment", null, null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(Helper, comment.AuthorId);
-        Assert.Equal(Managed, comment.ActedById);
+        // The FD2 pair (ADR 0308 D4 as written): AuthorId = the managed account
+        // (the author IS the managed person) and ActedById = the helper (recorded
+        // as having acted).
+        Assert.Equal(Managed, comment.AuthorId);
+        Assert.Equal(Helper, comment.ActedById);
 
         var loaded = await LoadAsync<TodoComment>(store, comment.Id);
-        Assert.Equal(Helper, loaded.AuthorId);
-        Assert.Equal(Managed, loaded.ActedById);
+        Assert.Equal(Managed, loaded.AuthorId);
+        Assert.Equal(Helper, loaded.ActedById);
+    }
+
+    [Fact(DisplayName = "CreateTodoCommentAsync: a narrowed grant without `comment` refuses + writes the delegation.resolve deny row")]
+    public async Task CreateTodoCommentAsync_UntickedCommentAction_RefusesWithAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A narrowed grant: the helper may read but not comment — the unticked
+        // action must refuse at the write seam (invariant C-4: the live grant
+        // is re-resolved per call, never trusted from an earlier gate).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new TodoItem { Id = "acted-b2-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => svc.CreateTodoCommentAsync(
+                "acted-b2-todo", Helper, NoRoles, "a comment", null, null, TestContext.Current.CancellationToken));
+
+        // The refusal's record (audit-by-default): CanActForAsync's posture —
+        // one delegation.resolve row, Outcome Deny, Via Delegation. Asserted
+        // from a fresh query session so the row is the committed one.
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve")
+            .ToListAsync(ct);
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
     [Fact(DisplayName = "CreateTodoCommentAsync: no acting-as marker keeps ActedById null (the helper is themself)")]

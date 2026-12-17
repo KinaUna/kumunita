@@ -2470,6 +2470,27 @@
     },
     {
       "from": "Projects",
+      "to": "Posts",
+      "symbol": "Post",
+      "count": 3,
+      "adr": "0308 D4 — the Projects-family write lanes reference the Posts-module Post document type (the Projects->Posts edge; the same ADR 0006 module-boundary seam the Posts->UserInfo HelperScope/HelperActionId edges use, the read is the ADR 0308 decision)"
+    },
+    {
+      "from": "Projects",
+      "to": "UserInfo",
+      "symbol": "HelperActionId",
+      "count": 4,
+      "adr": "0308 D3 — the Projects-family write lanes key the acting-as seam's action ids off the closed helper vocabulary (the Projects->UserInfo edge; same ADR 0006 module-boundary seam, same ADR 0308 decision)"
+    },
+    {
+      "from": "Projects",
+      "to": "UserInfo",
+      "symbol": "HelperScope",
+      "count": 4,
+      "adr": "0308 D3 — the Projects-family write lanes reference the closed helper vocabulary's scope (the Projects->UserInfo edge; same ADR 0006 module-boundary seam, same ADR 0308 decision)"
+    },
+    {
+      "from": "Projects",
       "to": "Identity",
       "symbol": "Roles",
       "count": 7,

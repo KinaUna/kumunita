@@ -33,8 +33,9 @@ public sealed class TodoCommentService : ProjectsStore, ITodoCommentService
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
         Kumunita.Core.Mentions.IMentionService? mentions = null,
-        IActingAsContext? actingAs = null)
-        : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs)
+        IActingAsContext? actingAs = null,
+        IActingAuthorship? actingAuthorship = null)
+        : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs, actingAuthorship)
     {
     }
 
@@ -86,13 +87,15 @@ public sealed class TodoCommentService : ProjectsStore, ITodoCommentService
             parentIdOrNull = parentId;
         }
 
+        var pair = await ResolveAuthorPairAsync(actorId, HelperScope.HelperActionId.Comment, ct).ConfigureAwait(false); // ADR 0308 D4 — the acting-as pair through the shared seam (`comment` action), live grant re-checked per call (invariant C-4)
+
         var comment = new TodoComment
         {
             Id = Guid.NewGuid().ToString("N"),
             TodoId = todoId,
             ParentId = parentIdOrNull,                  // C-M5·7 — the sole hierarchy mechanism (null = top-level).
-            AuthorId = actorId,
-            ActedById = ResolveActedById(actorId), // ADR 0308 D4 — the acting-as owner, recorded while acting
+            AuthorId = pair.AuthorId,                    // ADR 0308 D4 — the managed account while acting, the actor otherwise.
+            ActedById = pair.ActedById, // ADR 0308 D4 — the acting helper, recorded while acting
             Body = body,
             Created = DateTimeOffset.UtcNow,
             LanguageCode = await ResolveLanguageCodeAsync(languageCode, session, ct).ConfigureAwait(false) // ADR 0018 — the authored-in tag (instance-default floor).

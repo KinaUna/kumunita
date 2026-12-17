@@ -39,7 +39,8 @@ public partial class TodoService : ProjectsStore, ITodoService
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
         Kumunita.Core.Mentions.IMentionService? mentions = null,
-        IActingAsContext? actingAs = null) : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs)
+        IActingAsContext? actingAs = null,
+        IActingAuthorship? actingAuthorship = null) : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs, actingAuthorship)
     {
         TodoTranslationLane = new TranslationLane<TodoItem, TodoTranslation>(new TranslationDescriptor<TodoItem, TodoTranslation>
         {
@@ -73,7 +74,7 @@ public partial class TodoService : ProjectsStore, ITodoService
             }
         });
 
-        _comments = new TodoCommentService(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs);
+        _comments = new TodoCommentService(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs, actingAuthorship);
     }
 
     private static IQueryable<TodoItem> OrderByTodoSort(IQueryable<TodoItem> q, SortSpec? sort)
@@ -468,14 +469,22 @@ public partial class TodoService : ProjectsStore, ITodoService
             throw new ArgumentException("A to-do title is required.", nameof(request));
 
         var now = DateTimeOffset.UtcNow;
+        // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
+        // through the shared seam (`post` action id — the authoring action),
+        // which re-checks the live grant's scope per call (invariant C-4):
+        // while acting + in scope the pair is `(managed, helper)`; while acting
+        // + out of scope the seam throws `UnauthorizedAccessException` + writes
+        // the refusal audit row. Not acting keeps `(actor, null)` (the
+        // thin-token default).
+        var pair = await ResolveAuthorPairAsync(actorId, HelperScope.HelperActionId.Post, ct).ConfigureAwait(false);
         var todo = new TodoItem
         {
             Id = Guid.NewGuid().ToString("N"),
             Title = request.Title,
             Body = request.Body,
             ComponentId = request.ComponentId,            // a filter, never a gate (C-M3·2) — written verbatim.
-            AuthorId = actorId,                            // C-M5·6 — the author becomes the standing owner.
-            ActedById = ResolveActedById(actorId),          // ADR 0308 D4 — the acting-as owner, recorded while acting
+            AuthorId = pair.AuthorId,                     // ADR 0308 D4 — the managed account while acting, the actor otherwise.
+            ActedById = pair.ActedById, // ADR 0308 D4 — the acting helper, recorded while acting
             AssigneeId = request.AssigneeId,               // display + standing, never a gate (C-M5·3 / C-M5·6).
             ParentId = request.ParentId,                   // C-M5·7 — the sole hierarchy mechanism; `null` = top-level.
             BlockedByTodoId = request.BlockedByTodoId,      // ADR 0087 D5 — the "waiting on" pointer; written verbatim, a hint never a gate (C-TBD·2).
