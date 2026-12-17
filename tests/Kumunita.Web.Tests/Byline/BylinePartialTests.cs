@@ -244,20 +244,71 @@ public sealed class BylinePartialTests
         var src = Read("src/Kumunita.Web/Views/Shared/_Byline.cshtml");
 
         // The label rides on the name span, gated on the ActedById pair
-        // (ADR 0308 D4): non-blank and distinct from the author's own id.
+        // (ADR 0308 D4): non-blank and distinct from the author's own id —
+        // the gate itself lives in ViaHelperLabel.IsViaHelper (the ordinal
+        // comparison rides there now, F08).
         Assert.Contains("Model.ActedById", src);
-        Assert.Contains("Model.HelperDisplayName", src);
+        Assert.Contains("ViaHelperLabel.IsViaHelper", src);
         Assert.Contains("via-helper", src);
-        Assert.Contains("StringComparison.Ordinal", src);
     }
 
-    [Fact(DisplayName = "I47: the byline call-site views carry the ActedById pair to the partial")]
+    [Fact(DisplayName = "grant-helper-eight: the _Byline partial resolves the helper's display name from ActedById")]
+    public void Partial_ResolvesHelperDisplayNameFromActedById()
+    {
+        // ADR 0308 D4 (plan FD4): the display-name resolution belongs to the
+        // partial — the same "services from the request services" idiom the
+        // _MentionRenderer partial uses — not to a per-view copy. The partial
+        // resolves the helper's profile itself (the awaited GetProfileAsync
+        // read the view code blocks already make) and falls back to the raw
+        // subject id when no profile row exists (never blank, never a crash).
+        var src = Read("src/Kumunita.Web/Views/Shared/_Byline.cshtml");
+
+        Assert.Contains("ViaHelperLabel.IsViaHelper", src);
+        Assert.Contains("GetProfileAsync", src);
+        // The render contract: the "· via {name}" span shows the resolved
+        // name, never Model.HelperDisplayName (the plumbing is gone).
+        Assert.DoesNotContain("Model.HelperDisplayName", src);
+    }
+
+    [Fact(DisplayName = "grant-helper-eight: no view carries the local ResolveViaHelperName copy")]
+    public void NoViewCarriesLocalHelperResolution()
+    {
+        // The plan's S3 grep target: ResolveViaHelperName and
+        // BylineModel.HelperDisplayName have 0 occurrences under src/ —
+        // the resolution moved into the shared partial, so the seven calling
+        // views carry no local copy and no _bylineHelper local.
+        var root = System.IO.Path.Combine(RepoRoot(), "src");
+        var offenders = new List<string>();
+        foreach (var file in System.IO.Directory.EnumerateFiles(root, "*.cs", System.IO.SearchOption.AllDirectories)
+            .Concat(System.IO.Directory.EnumerateFiles(root, "*.cshtml", System.IO.SearchOption.AllDirectories)))
+        {
+            var src = System.IO.File.ReadAllText(file);
+            if (src.Contains("ResolveViaHelperName") || src.Contains("HelperDisplayName"))
+                offenders.Add(System.IO.Path.GetRelativePath(RepoRoot(), file));
+        }
+
+        // The EventRsvpEntry HelperDisplayName plumbing (the controller-
+        // resolved RSVP marker, ADR 0308 D4 — EventEditorModel.cs + its two
+        // RSVP-list views) is the justified survivor set: it is not
+        // BylineModel plumbing and F08 does not touch it.
+        Assert.Equal(
+            new[]
+            {
+                "src/Kumunita.Web/Models/EventEditorModel.cs",
+                "src/Kumunita.Web/Views/Event/Detail.cshtml",
+                "src/Kumunita.Web/Views/Groups/EventDetail.cshtml",
+            },
+            offenders.OrderBy(x => x, System.StringComparer.Ordinal));
+    }
+
+    [Fact(DisplayName = "grant-helper-eight: the byline call-site views carry only the ActedById half to the partial")]
     public void CallSites_CarryTheActedByIdPair()
     {
-        // The eight views that render the author stack through the partial
-        // all thread the additive ActedById/HelperDisplayName pair (the
-        // BylineModel trailing positionals); the null/blank common path
-        // keeps the served markup byte-identical to the pre-I47 shape.
+        // The seven views that render the author stack through the partial
+        // thread the additive ActedById half only (the BylineModel trailing
+        // positional); the partial resolves the helper's display name itself
+        // (ADR 0308 D4 / plan FD4). The null/blank common path keeps the
+        // served markup byte-identical to the pre-I47 shape.
         foreach (var view in new[]
         {
             "src/Kumunita.Web/Views/Posts/Index.cshtml",
@@ -270,8 +321,8 @@ public sealed class BylinePartialTests
         })
         {
             var src = Read(view);
-            Assert.Contains("ResolveViaHelperName", src);
-            Assert.Contains("ViaHelperLabel.IsViaHelper", src);
+            Assert.DoesNotContain("ResolveViaHelperName", src);
+            Assert.DoesNotContain("_bylineHelper", src);
         }
     }
 

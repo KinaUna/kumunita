@@ -8,9 +8,10 @@ namespace Kumunita.Web.Security;
 /// <para>
 /// Presentation only — not an identity or authorization input (the same
 /// "a read, not a decision" pin as <see cref="AvatarHue"/>). The helper's
-/// display name itself is resolved by the calling view's
-/// <c>IUserInfoService.GetProfileAsync</c> read (the caller owns the
-/// lookup; the partial never resolves a name of its own).
+/// display name itself is resolved by the <c>_Byline</c> partial's
+/// <c>IUserInfoService.GetProfileAsync</c> read (ADR 0308 D4 / plan FD4:
+/// the display-name resolution belongs to the partial, not the calling
+/// view).
 /// </para>
 /// </summary>
 public static class ViaHelperLabel

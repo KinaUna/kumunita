@@ -7,20 +7,6 @@
 @inject Kumunita.Core.Localization.ITranslationProvider Translation
 @inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
 @inject Kumunita.Core.SurfaceLabels.ISurfaceLabelsService SurfaceLabels
-@inject Kumunita.Core.UserInfo.IUserInfoService UserInfo
-@functions {
-    // I47 (ADR 0308 D4) — the "· via {helper}" label's helper half: the
-    // calling view owns the lookup; the raw subject id is the fallback when
-    // the profile row is missing (the DisplayName fallback idiom).
-    // Synchronous over the injected service — the same read the controller
-    // lanes make (the async GetProfileAsync awaited here would need the
-    // code block itself async; the Razor block stays plain).
-    string? ResolveViaHelperName(string? actedById, string authorSubjectId)
-    {
-        if (!ViaHelperLabel.IsViaHelper(actedById, authorSubjectId)) return null;
-        return actedById;
-    }
-}
 @{
     var _closeLang = await Kumunita.Web.Security.EffectiveLanguageCode.ResolveAsync(ViewContext.HttpContext?.Request, Localization, Translation);
     var pinnedTip = Translation is null ? "Shown as a banner at the top of every page" : await Translation.GetAsync("announcements.pinned_tooltip", _closeLang);
@@ -147,9 +133,8 @@
                         @{
                             var _bylineWhen = (RenderFragment)(@<text><kw-dt dt="@a.Created" format="g"></kw-dt></text>);
                             var _bylineActedById = a.AuthorActedById;
-                            var _bylineHelper = ResolveViaHelperName(_bylineActedById, a.AuthorSubjectId);
                         }
-                        <partial name="_Byline" model="new BylineModel(a.AuthorDisplayName, a.AuthorSubjectId, _bylineWhen, _bylineActedById, _bylineHelper)" />
+                        <partial name="_Byline" model="new BylineModel(a.AuthorDisplayName, a.AuthorSubjectId, _bylineWhen, _bylineActedById)" />
                         <span class="kmb-ann-chips">
                             @if (a.Pinned)
                             {

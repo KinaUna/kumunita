@@ -23,23 +23,36 @@
 @model Kumunita.Web.Views.Shared.BylineModel
 @using Kumunita.Web.Security
 @using Microsoft.AspNetCore.Components
+@inject Kumunita.Core.UserInfo.IUserInfoService UserInfo
 @* I47 (ADR 0308 D4) — the "· via {helper}" label when the ADR 0004 §B.1
    additive ActedById field records a helper who acted for the author. The
    label is a render contract, not a storage decision: the write lanes store
    the pair (AuthorId + ActedById), this partial renders both identities.
-   The HelperDisplayName is resolved by the CALLING VIEW (the same idiom as
-   AuthorDisplayName — a read convenience, the partial never resolves a name
-   of its own). null/blank ActedById is the common path (the author is
-   themself — the thin-token default, ADR 0308 D9), so the label renders
-   nothing and the served markup is byte-identical to the pre-I47 shape. *@
+   F08 (plan FD4): the display-name resolution belongs to the PARTIAL (the
+   _MentionRenderer precedent — the service is injected here), so the
+   calling views thread only the ActedById half and no longer carry their
+   local per-view helper-name resolution copies. null/blank ActedById is
+   the common path (the author is themself — the thin-token default,
+   ADR 0308 D9), so the label renders nothing and the served markup is
+   byte-identical to the pre-I47 shape. *@
 @{
-    var _viaHelper = !string.IsNullOrWhiteSpace(Model.ActedById)
-        && !string.Equals(Model.ActedById, Model.SubjectId, StringComparison.Ordinal);
+    var _viaHelper = ViaHelperLabel.IsViaHelper(Model.ActedById, Model.SubjectId);
+    var _viaHelperName = Model.ActedById;
+    if (_viaHelper && UserInfo is not null)
+    {
+        // ADR 0308 D4 — the helper's display name ("Ingrid Hansen · via
+        // Per"): one GetProfileAsync read of the helper's own profile row;
+        // the raw subject id stays the fallback when no profile row exists
+        // (the DisplayName fallback idiom — never blank, never a crash).
+        var _helperProfile = await UserInfo.GetProfileAsync(Model.ActedById);
+        if (!string.IsNullOrWhiteSpace(_helperProfile?.DisplayName))
+            _viaHelperName = _helperProfile.DisplayName;
+    }
 }
 <span class="airy-post-author" data-byline-subject="@Model.SubjectId">
     <span class="name">@Model.DisplayName@if (_viaHelper)
     {
-        <span class="via-helper text-muted"> · via @Model.HelperDisplayName</span>
+        <span class="via-helper text-muted"> · via @_viaHelperName</span>
     }</span>
     <span class="when">@Model.WhenHtml</span>
 </span>
