@@ -9,6 +9,8 @@ using Kumunita.Web.Localization;
 using Kumunita.Web.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Xunit;
 
@@ -69,6 +71,17 @@ public class PrintWeekSheetTests
                 Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Event>>(Array.Empty<Event>()));
         return events;
+    }
+
+    /// <summary>The house no-op <see cref="ITempDataProvider"/> — closes the
+    /// <c>TempData</c> bag a directly-constructed controller would otherwise
+    /// NRE on (<c>Controller.View(model)</c> reads it).</summary>
+    private sealed class NoOpTempDataProvider : ITempDataProvider
+    {
+        public IDictionary<string, object?> LoadTempData(HttpContext context) =>
+            new Dictionary<string, object?>();
+
+        public void SaveTempData(HttpContext context, IDictionary<string, object?> values) { }
     }
 
     /// <summary>The card's "Done when": the sheet lists the community-visible
@@ -279,5 +292,51 @@ public class PrintWeekSheetTests
         Assert.IsType<ViewResult>(await controller.Weekly("2026-12-20", Ct));
         Assert.Equal(new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero), seenStart!.Value);
         Assert.Equal(new DateTimeOffset(2026, 12, 27, 0, 0, 0, TimeSpan.Zero), seenEnd!.Value);
+    }
+
+    /// <summary>The sheet's three heading strings resolve in the
+    /// controller — the view carries the model's resolved text, so the
+    /// served HTML never carries Razor source for them. No inline
+    /// <c>@x ? :</c> ternaries remain in <c>Weekly.cshtml</c>'s markup
+    /// (structural source pin — the Web suite has no render harness; the
+    /// house idiom for this suite is the NSubstitute direct-construction
+    /// shape above plus source pins).</summary>
+    [Fact]
+    public async Task Weekly_SheetHeadingsResolveInController_NotInViewMarkup()
+    {
+        // (a) The structural pin: the view source carries no inline
+        // translation ternary — the headings are the model's strings.
+        var viewPath = Path.Combine(FindRepoRoot(), "src", "Kumunita.Web", "Views", "Notice", "Weekly.cshtml");
+        Assert.True(File.Exists(viewPath), $"Weekly.cshtml not found at {viewPath}");
+        var viewSource = await File.ReadAllTextAsync(viewPath, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("Translation is null ?", viewSource);
+        Assert.DoesNotContain("Translation.GetAsync(", viewSource);
+
+        // (b) The resolution pin: with a translation provider on the request
+        // services, the model carries the resolved heading strings — the
+        // sheet language's text, not the en fallback.
+        var controller = BuildController(EmptyEvents(), EmptyAnnouncements(), defaultLanguage: "de");
+        var provider = Substitute.For<Kumunita.Core.Localization.ITranslationProvider>();
+        provider.GetAsync("events.title", "de").Returns("Veranstaltungen");
+        provider.GetAsync("announcements.index_title", "de").Returns("Ank\u00FCndigungen");
+        provider.GetAsync("notice.print_week_empty", "de").Returns("In dieser Woche ist nichts geplant.");
+        controller.HttpContext.RequestServices = new ServiceCollection()
+            .AddSingleton(provider)
+            .BuildServiceProvider();
+        controller.TempData = new TempDataDictionary(controller.HttpContext, new NoOpTempDataProvider());
+
+        var view = Assert.IsType<ViewResult>(await controller.Weekly(null, Ct));
+        var model = Assert.IsType<PrintWeekViewModel>(view.Model);
+        Assert.Equal("Veranstaltungen", model.EventsHeading);
+        Assert.Equal("Ankündigungen", model.AnnouncementsHeading);
+        Assert.Equal("In dieser Woche ist nichts geplant.", model.EmptyText);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Kumunita.slnx")))
+            dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("repo root not found from " + AppContext.BaseDirectory);
     }
 }

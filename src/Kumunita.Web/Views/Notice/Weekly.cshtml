@@ -1,8 +1,6 @@
 @model Kumunita.Web.Models.PrintWeekViewModel
 @using Kumunita.Core.Localization
 @using Kumunita.Web.Security
-@inject Kumunita.Core.Localization.ITranslationProvider Translation
-@inject Kumunita.Core.Localization.ILocalizationService Localization
 @{
     // IMPROVE-SOCIETY I24 (E5 / D5) — the weekly printable sheet: the coming
     // 7 days of community-visible events + the current community-wide
@@ -14,6 +12,10 @@
     // used here). The rows already carry the community default language's
     // title/body when a user-added translation row exists (the ADR 0029 /
     // 0022 swap); the authored-in text is the floor.
+    // The section headings + the empty line are resolved server-side in the
+    // controller (no conditional logic in the markup — the view carries the
+    // model's resolved strings, so the printed sheet never prints Razor
+    // source for them).
     ViewData["Title"] = Model.Heading;
 }
 <div class="kmb-print-week">
@@ -22,7 +24,7 @@
 
     @if (Model.Events.Count > 0)
     {
-        <h2 class="kmb-print-week-section">@Translation is null ? "Events" : await Translation.GetAsync("events.title", Model.SheetLang)</h2>
+        <h2 class="kmb-print-week-section">@Model.EventsHeading</h2>
         foreach (var row in Model.Events)
         {
             <div class="kmb-print-week-row card">
@@ -35,7 +37,7 @@
 
     @if (Model.Announcements.Count > 0)
     {
-        <h2 class="kmb-print-week-section">@Translation is null ? "Announcements" : await Translation.GetAsync("announcements.index_title", Model.SheetLang)</h2>
+        <h2 class="kmb-print-week-section">@Model.AnnouncementsHeading</h2>
         foreach (var row in Model.Announcements)
         {
             <div class="kmb-print-week-row card">
@@ -47,6 +49,6 @@
 
     @if (Model.Events.Count == 0 && Model.Announcements.Count == 0)
     {
-        <p class="kmb-print-week-empty">@Translation is null ? "Nothing scheduled this week." : await Translation.GetAsync("notice.print_week_empty", Model.SheetLang)</p>
+        <p class="kmb-print-week-empty">@Model.EmptyText</p>
     }
 </div>

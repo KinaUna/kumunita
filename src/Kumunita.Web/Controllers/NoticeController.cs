@@ -260,10 +260,32 @@ public sealed class NoticeController : Controller
             Heading = await ResolveSheetHeadingAsync(sheetLang).ConfigureAwait(false),
             WindowText = Wall(windowStart) + " – " + Wall(windowEnd),
             SheetLang = sheetLang,
+            // The section headings resolve HERE, not in the markup — the
+            // Razor doctrine forbids conditional logic in the view, and a
+            // printed sheet must carry resolved text (an inline ternary in
+            // the view printed Razor source on paper).
+            EventsHeading = await ResolveSheetSectionAsync(sheetLang, "events.title", "Events").ConfigureAwait(false),
+            AnnouncementsHeading = await ResolveSheetSectionAsync(sheetLang, "announcements.index_title", "Announcements").ConfigureAwait(false),
+            EmptyText = await ResolveSheetSectionAsync(sheetLang, "notice.print_week_empty", "Nothing scheduled this week.").ConfigureAwait(false),
             Events = eventRows,
             Announcements = announcementRows,
         };
         return View(model);
+    }
+
+    /// <summary>The ADR 0021 translation-seam read the view used to do
+    /// inline (the Razor doctrine: no conditional logic in the view — a
+    /// printed sheet must carry resolved text, not Razor source). Null-guarded
+    /// the same way as <see cref="ResolveSheetHeadingAsync"/> (a
+    /// direct-constructed controller in tests carries no request services);
+    /// the <paramref name="fallback"/> keeps a heading never blank.</summary>
+    private async Task<string> ResolveSheetSectionAsync(string sheetLang, string key, string fallback)
+    {
+        var provider = HttpContext.RequestServices?.GetService(typeof(ITranslationProvider)) as ITranslationProvider;
+        if (provider is null)
+            return fallback;
+        return await provider.GetAsync(key, sheetLang).ConfigureAwait(false)
+            is string s && !string.IsNullOrWhiteSpace(s) ? s : fallback;
     }
 
     /// <summary>

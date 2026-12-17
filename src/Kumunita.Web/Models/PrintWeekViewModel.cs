@@ -28,6 +28,15 @@ public sealed class PrintWeekViewModel
     /// <summary>The community default language code the sheet is rendered in (the <c>lang</c> floor for the row bodies).</summary>
     public string SheetLang { get; init; } = string.Empty;
 
+    /// <summary>The resolved events section heading ("Events" in the sheet language; the view carries no conditional logic).</summary>
+    public string EventsHeading { get; init; } = "Events";
+
+    /// <summary>The resolved announcements section heading ("Announcements" in the sheet language).</summary>
+    public string AnnouncementsHeading { get; init; } = "Announcements";
+
+    /// <summary>The resolved empty-sheet line ("Nothing scheduled this week." in the sheet language).</summary>
+    public string EmptyText { get; init; } = "Nothing scheduled this week.";
+
     /// <summary>The coming-7-days events (ordered by start — the read seam's order).</summary>
     public IReadOnlyList<Row> Events { get; init; } = [];
 
