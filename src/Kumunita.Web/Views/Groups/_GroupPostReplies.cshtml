@@ -179,7 +179,7 @@ else
                             <span class="d-inline-flex align-items-center">
                                 <kw-avatar subject="@r.AuthorSubjectId" mono="@replyAvatarInitial" />
                             </span>
-                            <span>@r.AuthorDisplayName</span>
+                            <span>@r.AuthorDisplayName<partial name="_ViaHelper" model="new ViaHelperLabelModel(r.AuthorSubjectId, r.ActedById)" /></span>
                             @* Author-only reply edit (ADR 0016) + delete
                                (ADR 0024) — offered only while the reply is
                                live; a non-author never sees either

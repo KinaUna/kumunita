@@ -1615,8 +1615,8 @@ public sealed class GroupsController(
                 reply.AuthorId == actor,
                 translationsByReply.TryGetValue(reply.Id, out var trs) ? trs : [],
                 canTranslateReply,
-                reply.DeletedAt,
-                reply.LanguageCode));
+                reply.DeletedAt, reply.LanguageCode,
+                reply.ActedById)); // ADR 0308 D4 — the acting-as pair ("· via {helper}" label)
         }
 
         // ADR 0018 — the reply form's authored-in language picker options

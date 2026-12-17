@@ -243,25 +243,28 @@ public sealed class BylinePartialTests
     {
         var src = Read("src/Kumunita.Web/Views/Shared/_Byline.cshtml");
 
-        // The label rides on the name span, gated on the ActedById pair
-        // (ADR 0308 D4): non-blank and distinct from the author's own id —
-        // the gate itself lives in ViaHelperLabel.IsViaHelper (the ordinal
-        // comparison rides there now, F08).
+        // The label rides on the name span via the shared _ViaHelper
+        // partial (ADR 0308 D4 — the label markup + its ActedById pair
+        // threaded through; the gate + the name resolution live in the
+        // shared partial, ViaHelperLabelPartialTests pins them).
         Assert.Contains("Model.ActedById", src);
-        Assert.Contains("ViaHelperLabel.IsViaHelper", src);
-        Assert.Contains("via-helper", src);
+        Assert.Contains("partial name=\"_ViaHelper\"", src);
+        Assert.Contains("via-helper", Read("src/Kumunita.Web/Views/Shared/_ViaHelper.cshtml"));
     }
 
-    [Fact(DisplayName = "grant-helper-eight: the _Byline partial resolves the helper's display name from ActedById")]
+    [Fact(DisplayName = "grant-helper-eight: the shared _ViaHelper partial resolves the helper's display name from ActedById")]
     public void Partial_ResolvesHelperDisplayNameFromActedById()
     {
         // ADR 0308 D4 (plan FD4): the display-name resolution belongs to the
-        // partial — the same "services from the request services" idiom the
-        // _MentionRenderer partial uses — not to a per-view copy. The partial
-        // resolves the helper's profile itself (the awaited GetProfileAsync
-        // read the view code blocks already make) and falls back to the raw
-        // subject id when no profile row exists (never blank, never a crash).
-        var src = Read("src/Kumunita.Web/Views/Shared/_Byline.cshtml");
+        // shared label partial — the same "services from the request services"
+        // idiom the _MentionRenderer partial uses — not to a per-view copy.
+        // The resolution moved out of _Byline into the shared
+        // _ViaHelper partial (the label shape lives in ONE place); _Byline
+        // threads the ActedById pair through. The partial resolves the
+        // helper's profile itself (the awaited GetProfileAsync read) and
+        // falls back to the raw subject id when no profile row exists (never
+        // blank, never a crash).
+        var src = Read("src/Kumunita.Web/Views/Shared/_ViaHelper.cshtml");
 
         Assert.Contains("ViaHelperLabel.IsViaHelper", src);
         Assert.Contains("GetProfileAsync", src);

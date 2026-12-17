@@ -140,7 +140,7 @@
                         }
                         <div class="msg-bundle">
                             <div class="msg-meta d-flex gap-2 align-items-baseline flex-wrap">
-                                <span class="fw-semibold small">@senderName</span>
+                                <span class="fw-semibold small">@senderName<partial name="_ViaHelper" model="new ViaHelperLabelModel(m.SenderId, m.ActedById)" /></span>
                                 <span class="small text-secondary">
                                     <kw-dt dt="@m.Created" format="g"></kw-dt>
                                     @if (unread)

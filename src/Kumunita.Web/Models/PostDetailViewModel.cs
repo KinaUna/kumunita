@@ -192,4 +192,6 @@ public sealed record ReplyItem(
     /// variant chip, and TD·4: the reply's "Add a …" candidate list excludes
     /// it. Populated from <c>PostReply.LanguageCode</c> — a read, never a
     /// write (TD·7: no Core or schema change).</summary>
-    string OriginalLanguageCode);
+    string OriginalLanguageCode,
+    /// <summary>The ADR 0308 D4 acting-as marker (the <c>PostReply.ActedById</c> half of the pair) — null on the common path; the reply-row views render "· via {helper}" via the shared _ViaHelper partial.</summary>
+    string? ActedById = null);

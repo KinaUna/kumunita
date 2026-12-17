@@ -133,7 +133,7 @@
                                     <span class="d-inline-flex align-items-center">
                                         <kw-avatar subject="@r.AuthorSubjectId" mono="@replyAvatarInitial" />
                                     </span>
-                                    <span>@r.AuthorDisplayName</span>
+                                    <span>@r.AuthorDisplayName<partial name="_ViaHelper" model="new ViaHelperLabelModel(r.AuthorSubjectId, r.ActedById)" /></span>
                                     @* ADR 0082 — the reply's action surface: one ⋮ dropdown
                                        (the ADR 0069 / 0071 todo/board idiom). Edit opens a
                                        modal (the rich editor is heavy); Report opens a modal;

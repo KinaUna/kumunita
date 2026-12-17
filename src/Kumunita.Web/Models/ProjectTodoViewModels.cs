@@ -327,7 +327,9 @@ public sealed record CommentRow(
     string LanguageCode,
     DateTimeOffset Created,
     DateTimeOffset? DeletedAt,
-    bool IsAuthor);
+    bool IsAuthor,
+    /// <summary>The ADR 0308 D4 acting-as marker (the <c>TodoComment.ActedById</c> half of the pair) — null on the common path; the comments surface renders "· via {helper}" via the shared _ViaHelper partial.</summary>
+    string? ActedById = null);
 
 /// <summary>
 /// The **compose / edit** form model (the <c>GET /projects/todos/new</c>

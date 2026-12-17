@@ -1,0 +1,34 @@
+@model Kumunita.Web.Views.Shared.ViaHelperLabelModel
+@using Kumunita.Web.Security
+@inject Kumunita.Core.UserInfo.IUserInfoService UserInfo
+@* _ViaHelper — the "· via {helper}" label markup, in ONE place
+   (ADR 0308 D4). The label is a render contract, not a storage
+   decision: the write lanes store the pair (author id + ActedById);
+   this partial renders both identities — the gate
+   (ViaHelperLabel.IsViaHelper) decides whether a helper acted, and the
+   GetProfileAsync read below resolves the helper's display name from the
+   pair (the F08 resolution the _Byline partial carried, moved here so
+   the label shape lives in one place and every surface that renders the
+   label reuses it). null/blank ActedById is the common path (the author
+   is themself — the thin-token default, ADR 0308 D9), so the partial
+   renders nothing and the served markup is byte-identical to the
+   pre-label shape. The raw subject id is the fallback when no profile
+   row exists — never blank, never a crash. *@
+@{
+    var _viaHelper = ViaHelperLabel.IsViaHelper(Model.ActedById, Model.SubjectId);
+    var _viaHelperName = Model.ActedById;
+    if (_viaHelper && UserInfo is not null)
+    {
+        // ADR 0308 D4 — the helper's display name: one GetProfileAsync
+        // read of the helper's own profile row; the raw subject id stays
+        // the fallback when no profile row exists (the DisplayName
+        // fallback idiom — never blank, never a crash).
+        var _helperProfile = await UserInfo.GetProfileAsync(Model.ActedById);
+        if (!string.IsNullOrWhiteSpace(_helperProfile?.DisplayName))
+            _viaHelperName = _helperProfile.DisplayName;
+    }
+}
+@if (_viaHelper)
+{
+    <span class="via-helper text-muted"> · via @_viaHelperName</span>
+}

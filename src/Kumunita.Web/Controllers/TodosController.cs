@@ -395,8 +395,8 @@ public sealed class TodosController : ProjectsBaseController
                 Body: c.Body,
                 LanguageCode: c.LanguageCode,
                 Created: c.Created,
-                DeletedAt: c.DeletedAt,
-                IsAuthor: string.Equals(c.AuthorId, actorId, StringComparison.Ordinal)));
+                DeletedAt: c.DeletedAt, IsAuthor: string.Equals(c.AuthorId, actorId, StringComparison.Ordinal),
+                ActedById: c.ActedById)); // ADR 0308 D4 — the acting-as pair ("· via {helper}" label)
         }
 
         // ADR 0044 / 0147 — the to-do's tags, resolved to display names in the

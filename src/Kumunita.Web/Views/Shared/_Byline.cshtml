@@ -22,37 +22,20 @@
      extraction is invisible (the "justified survivor" branch). *@
 @model Kumunita.Web.Views.Shared.BylineModel
 @using Kumunita.Web.Security
+@using Kumunita.Web.Views.Shared
 @using Microsoft.AspNetCore.Components
-@inject Kumunita.Core.UserInfo.IUserInfoService UserInfo
 @* I47 (ADR 0308 D4) — the "· via {helper}" label when the ADR 0004 §B.1
    additive ActedById field records a helper who acted for the author. The
    label is a render contract, not a storage decision: the write lanes store
-   the pair (AuthorId + ActedById), this partial renders both identities.
-   F08 (plan FD4): the display-name resolution belongs to the PARTIAL (the
-   _MentionRenderer precedent — the service is injected here), so the
-   calling views thread only the ActedById half and no longer carry their
-   local per-view helper-name resolution copies. null/blank ActedById is
-   the common path (the author is themself — the thin-token default,
-   ADR 0308 D9), so the label renders nothing and the served markup is
-   byte-identical to the pre-I47 shape. *@
-@{
-    var _viaHelper = ViaHelperLabel.IsViaHelper(Model.ActedById, Model.SubjectId);
-    var _viaHelperName = Model.ActedById;
-    if (_viaHelper && UserInfo is not null)
-    {
-        // ADR 0308 D4 — the helper's display name ("Ingrid Hansen · via
-        // Per"): one GetProfileAsync read of the helper's own profile row;
-        // the raw subject id stays the fallback when no profile row exists
-        // (the DisplayName fallback idiom — never blank, never a crash).
-        var _helperProfile = await UserInfo.GetProfileAsync(Model.ActedById);
-        if (!string.IsNullOrWhiteSpace(_helperProfile?.DisplayName))
-            _viaHelperName = _helperProfile.DisplayName;
-    }
-}
+   the pair (AuthorId + ActedById). The display-name resolution moved out of
+   this partial into the shared
+   _ViaHelper partial (the label shape lives in ONE place — every surface
+   that renders the label reuses it), so this partial only threads the
+   ActedById pair through. null/blank ActedById is the common path (the
+   author is themself — the thin-token default, ADR 0308 D9), so the label
+   renders nothing and the served markup is byte-identical to the pre-I47
+   shape. *@
 <span class="airy-post-author" data-byline-subject="@Model.SubjectId">
-    <span class="name">@Model.DisplayName@if (_viaHelper)
-    {
-        <span class="via-helper text-muted"> · via @_viaHelperName</span>
-    }</span>
+    <span class="name">@Model.DisplayName<partial name="_ViaHelper" model="new ViaHelperLabelModel(Model.SubjectId, Model.ActedById)" /></span>
     <span class="when">@Model.WhenHtml</span>
 </span>
