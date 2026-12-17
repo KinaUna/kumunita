@@ -2,6 +2,7 @@ using Kumunita.Core.Announcements;
 using Kumunita.Core.Authorization;
 using Kumunita.Core.Events;
 using Kumunita.Core.Identity;
+using Kumunita.Core.Localization;
 using Kumunita.Core.Query;
 using Kumunita.Core.UserInfo;
 using Kumunita.Web.Controllers;
@@ -184,9 +185,50 @@ public class PrintWeekSheetTests
         Assert.Equal("de", model.SheetLang);
         Assert.Equal("Aufräumtag", model.Events[0].Title);
         Assert.Equal("Handschuhe mitbringen.", model.Events[0].Body);
-        // The authored-in language code rides along untouched (the row's
-        // lang/dir attribute source — the swap does not touch it).
-        Assert.Equal("en", model.Events[0].BodyLang);
+        // The swap returns the language of the text it chose (ADR 0029 / 0022):
+        // the rendered body is the German translation row's, so the row's code
+        // — not the authored-in "en" — rides along and drives lang/dir. A
+        // German body renders lang="de" dir="ltr" (the closed RTL list keeps
+        // "de" ltr — TextDirection.For).
+        Assert.Equal("de", model.Events[0].BodyLang);
+        Assert.Equal(TextDirection.Ltr, TextDirection.For(model.Events[0].BodyLang));
+    }
+
+    /// <summary>The direction half of the same contract: an <c>ar</c>
+    /// translation row's body renders <c>lang="ar" dir="rtl"</c> — the sheet
+    /// never puts a language code in <c>dir</c>; direction comes from
+    /// <see cref="TextDirection.For"/> (the closed RTL list) — never
+    /// re-derived.</summary>
+    [Fact]
+    public async Task Weekly_RtlBodyRendersRtlDirection()
+    {
+        var events = Substitute.For<IEventService>();
+        var ev = new Event
+        {
+            Id = "ev-ar", Title = "Cleanup day", Body = "Bring gloves.",
+            AuthorId = "subj-1", Start = new DateTimeOffset(2026, 12, 20, 10, 0,
+ 0, TimeSpan.Zero),
+            End = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero),
+            Location = "Park gate", LanguageCode = "en",
+            IsDraft = false, IsDeleted = false, Audience = null,
+        };
+        events.ListInRangeAsync(Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(),
+                Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<Event>>([ev]));
+        events.GetEventTranslationsAsync("ev-ar")
+            .Returns(Task.FromResult<IReadOnlyList<EventTranslation>>([
+                new EventTranslation { LanguageCode = "ar", Title = "يوم تنظيف",
+ Body = "أحضر القفازات.", EventId = "ev-ar" },
+            ]));
+
+        var controller = BuildController(events, EmptyAnnouncements(), defaultLanguage: "ar");
+        var view = Assert.IsType<ViewResult>(await controller.Weekly(null, Ct));
+        var model = Assert.IsType<PrintWeekViewModel>(view.Model);
+
+        // The swapped body is the ar row's, so its code rides along — and an
+        // ar body renders dir="rtl" (TextDirection.For's closed list).
+        Assert.Equal("ar", model.Events[0].BodyLang);
+        Assert.Equal(TextDirection.Rtl, TextDirection.For(model.Events[0].BodyLang));
     }
 
     /// <summary>The ADR 0022 floor: when the community default language has

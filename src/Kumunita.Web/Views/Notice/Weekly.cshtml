@@ -30,7 +30,7 @@
             <div class="kmb-print-week-row card">
                 <p class="kmb-print-week-title"><a href="@row.Href">@row.Title</a></p>
                 <p class="kmb-print-week-when"><strong>@row.WhenText</strong>@(string.IsNullOrWhiteSpace(row.WhereText) ? null : " · " + row.WhereText)</p>
-                <div class="kmb-print-week-body rc-body" lang="@row.BodyLang" dir="@(row.BodyLang ?? string.Empty)">@Html.Raw(MarkdownRenderer.RenderHtml(row.Body))</div>
+                <div class="kmb-print-week-body rc-body" lang="@row.BodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(row.BodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(row.Body))</div>
             </div>
         }
     }
@@ -42,7 +42,7 @@
         {
             <div class="kmb-print-week-row card">
                 <p class="kmb-print-week-title"><a href="@row.Href">@row.Title</a></p>
-                <div class="kmb-print-week-body rc-body" lang="@row.BodyLang" dir="@(row.BodyLang ?? string.Empty)">@Html.Raw(MarkdownRenderer.RenderHtml(row.Body))</div>
+                <div class="kmb-print-week-body rc-body" lang="@row.BodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(row.BodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(row.Body))</div>
             </div>
         }
     }

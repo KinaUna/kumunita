@@ -22,7 +22,7 @@
 <div class="kmb-notice-page">
     <h1>@Model.Title</h1>
     <p class="kmb-notice-when"><strong>@Model.WhenText</strong>@(string.IsNullOrWhiteSpace(Model.WhereText) ? null : " · " + Model.WhereText)</p>
-    <div class="kmb-notice-body rc-body" lang="@bodyLang" dir="@(bodyLang ?? string.Empty)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Body))</div>
+    <div class="kmb-notice-body rc-body" lang="@bodyLang" dir="@Kumunita.Core.Localization.TextDirection.For(bodyLang)">@Html.Raw(MarkdownRenderer.RenderHtml(Model.Body))</div>
     <p class="kmb-notice-byline text-muted small">@Model.AuthorDisplayName</p>
     @if (!string.IsNullOrEmpty(Model.QrDataUri))
     {

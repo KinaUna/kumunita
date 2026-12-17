@@ -214,7 +214,7 @@ public sealed class NoticeController : Controller
                 || !Kumunita.Core.Kiosk.CommunityVisibility.AudienceIsCommunity(ev.Audience))
                 continue;
 
-            var (title, body) = SwapEvent(
+            var (title, body, bodyLang) = SwapEvent(
                 await events.GetEventTranslationsAsync(ev.Id).ConfigureAwait(false),
                 sheetLang, ev.Title, ev.Body);
 
@@ -222,7 +222,7 @@ public sealed class NoticeController : Controller
             {
                 Title = title,
                 Body = body,
-                BodyLang = ev.LanguageCode,
+                BodyLang = bodyLang,
                 Href = $"/events/{ev.Id}",
                 WhenText = ev.End == default ? Wall(ev.Start) : Wall(ev.Start) + " – " + Wall(ev.End),
                 WhereText = ev.Location,
@@ -240,7 +240,7 @@ public sealed class NoticeController : Controller
             if (a.IsDraft || !Kumunita.Core.Kiosk.CommunityVisibility.AnnouncementIsCommunityWide(a.CommunityId))
                 continue;
 
-            var (title, body) = SwapAnnouncement(
+            var (title, body, bodyLang) = SwapAnnouncement(
                 await announcements.GetAnnouncementTranslationsAsync(a.Id).ConfigureAwait(false),
                 sheetLang, a.Title, a.Body);
 
@@ -248,7 +248,7 @@ public sealed class NoticeController : Controller
             {
                 Title = title,
                 Body = body,
-                BodyLang = a.LanguageCode,
+                BodyLang = bodyLang,
                 Href = $"/announcements/{a.Id}",
                 WhenText = null,
                 WhereText = null,
@@ -292,35 +292,40 @@ public sealed class NoticeController : Controller
     /// The ADR 0029 / 0022 swap for one event row: when a user-added
     /// translation row exists for the sheet language, its title (when non-blank
     /// — the authored title is kept otherwise) and its body replace the
-    /// authored-in text; otherwise the authored-in pair is the floor. The
-    /// authored-in language code rides along untouched (it drives the row's
-    /// <c>lang</c>/<c>dir</c>, not the swap). The event and announcement
-    /// translation rows share no base type (two sealed docs, two shapes), so
-    /// the swap is two small static helpers over the same rule.
+    /// authored-in text; otherwise the authored-in pair is the floor. The swap
+    /// returns the language **of the text it chose** (IMPROVE-SOCIETY fix
+    /// round): the third tuple element is the code that drives the row's
+    /// <c>lang</c>/<c>dir</c> — a swapped body's own code when the row's body
+    /// wins, the authored-in code when the authored body is the floor — so
+    /// <c>lang</c>/<c>dir</c> always describe the text actually rendered
+    /// (and <c>dir</c> comes from <c>TextDirection.For</c>, never from a
+    /// language code). The event and announcement translation rows share no
+    /// base type (two sealed docs, two shapes), so the swap is two small
+    /// static helpers over the same rule.
     /// </summary>
-    private static (string Title, string Body) SwapEvent(
+    private static (string Title, string Body, string BodyLang) SwapEvent(
         IReadOnlyList<Kumunita.Core.Events.EventTranslation> rows,
         string sheetLang, string authoredTitle, string authoredBody)
     {
         var row = rows.FirstOrDefault(r =>
             string.Equals(r.LanguageCode, sheetLang, StringComparison.OrdinalIgnoreCase));
         if (row is null)
-            return (authoredTitle, authoredBody);
+            return (authoredTitle, authoredBody, sheetLang);
         var title = string.IsNullOrWhiteSpace(row.Title) ? authoredTitle : row.Title;
-        return (title, string.IsNullOrEmpty(row.Body) ? authoredBody : row.Body);
+        return (title, string.IsNullOrEmpty(row.Body) ? authoredBody : row.Body, row.LanguageCode);
     }
 
     /// <summary>The same swap rule over the announcement translation shape.</summary>
-    private static (string Title, string Body) SwapAnnouncement(
+    private static (string Title, string Body, string BodyLang) SwapAnnouncement(
         IReadOnlyList<Kumunita.Core.Announcements.AnnouncementTranslation> rows,
         string sheetLang, string authoredTitle, string authoredBody)
     {
         var row = rows.FirstOrDefault(r =>
             string.Equals(r.LanguageCode, sheetLang, StringComparison.OrdinalIgnoreCase));
         if (row is null)
-            return (authoredTitle, authoredBody);
+            return (authoredTitle, authoredBody, sheetLang);
         var title = string.IsNullOrWhiteSpace(row.Title) ? authoredTitle : row.Title;
-        return (title, string.IsNullOrEmpty(row.Body) ? authoredBody : row.Body);
+        return (title, string.IsNullOrEmpty(row.Body) ? authoredBody : row.Body, row.LanguageCode);
     }
 
     /// <summary>The sheet heading — one string resolved in the community
