@@ -108,8 +108,9 @@
     },
     {
       "id": "src/Kumunita.Core/GroupMessaging/GroupMessagingService.cs::Kumunita.Core.GroupMessaging.GroupMessagingService.SendAsync(string,string,string)",
-      "max": 85,
-      "cc_max": 15
+      "max": 89,
+      "cc_max": 16,
+      "adr": "0308 D4 — the acting-as sender pair now resolves through the shared IActingAuthorship seam (the FD2 pair at the write site; the send lane grew by the pair-resolution lines, ADR 0308's fix round)"
     },
     {
       "id": "src/Kumunita.Core/Identity/SmtpProbe.cs::Kumunita.Core.Identity.SmtpProbe.TryHandshakeAsync(SmtpOptions,CancellationToken)",
@@ -133,8 +134,9 @@
     },
     {
       "id": "src/Kumunita.Core/Messaging/MessagingService.cs::Kumunita.Core.Messaging.MessagingService.SendAsync(string,string,string)",
-      "max": 81,
-      "cc_max": 13
+      "max": 85,
+      "cc_max": 14,
+      "adr": "0308 D4 — the acting-as sender pair now resolves through the shared IActingAuthorship seam (the FD2 pair at the write site; the send lane grew by the pair-resolution lines, ADR 0308's fix round)"
     },
     {
       "id": "src/Kumunita.Core/Migrations/20260905190113_InitialIdentity.Designer.cs::Kumunita.Core.Migrations.InitialIdentity.BuildTargetModel(ModelBuilder)",
@@ -1201,6 +1203,13 @@
     },
     {
       "from": "GroupMessaging",
+      "to": "Messaging",
+      "symbol": "Message",
+      "count": 1,
+      "adr": "0308 D4 — the group send lane resolves the acting-as sender pair through the shared seam; the GroupMessagingModule registration references the Messaging-module Message document type by simple name (the same ADR 0006 module-boundary seam the Projects->Posts edge uses)"
+    },
+    {
+      "from": "GroupMessaging",
       "to": "Notifications",
       "symbol": "UgcSnippets",
       "count": 1
@@ -1210,6 +1219,20 @@
       "to": "Query",
       "symbol": "PageSizer",
       "count": 1
+    },
+    {
+      "from": "GroupMessaging",
+      "to": "UserInfo",
+      "symbol": "HelperActionId",
+      "count": 1,
+      "adr": "0308 D3 — the group send lane keys the acting-as seam's action id off the closed helper vocabulary (the GroupMessaging->UserInfo edge; the same ADR 0006 module-boundary seam the Projects->UserInfo edges use)"
+    },
+    {
+      "from": "GroupMessaging",
+      "to": "UserInfo",
+      "symbol": "HelperScope",
+      "count": 1,
+      "adr": "0308 D3 — the group send lane references the closed helper vocabulary's scope (the GroupMessaging->UserInfo edge; the same ADR 0006 module-boundary seam the Projects->UserInfo edges use)"
     },
     {
       "from": "Identity",
@@ -1710,6 +1733,20 @@
       "to": "Notifications",
       "symbol": "UgcSnippets",
       "count": 1
+    },
+    {
+      "from": "Messaging",
+      "to": "UserInfo",
+      "symbol": "HelperActionId",
+      "count": 1,
+      "adr": "0308 D3 — the 1:1 send lane keys the acting-as seam's action id off the closed helper vocabulary (the Messaging->UserInfo edge; the same ADR 0006 module-boundary seam the Projects->UserInfo edges use)"
+    },
+    {
+      "from": "Messaging",
+      "to": "UserInfo",
+      "symbol": "HelperScope",
+      "count": 1,
+      "adr": "0308 D3 — the 1:1 send lane references the closed helper vocabulary's scope (the Messaging->UserInfo edge; the same ADR 0006 module-boundary seam the Projects->UserInfo edges use)"
     },
     {
       "from": "Messaging",

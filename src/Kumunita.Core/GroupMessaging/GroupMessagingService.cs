@@ -47,18 +47,32 @@ public sealed class GroupMessagingService : IGroupMessagingService
     // registration passes the live `IActingAsContext`.
     private readonly Kumunita.Core.Authorization.IActingAsContext? _actingAs;
 
+    // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam. The
+    // send lane resolves the acting-as sender pair through it instead of the
+    // deleted private `ResolveActedById` copy: while acting it stores the FD2
+    // pair (`SenderId` = the managed account, `ActedById` = the helper) and
+    // re-checks the live grant's scope per call (invariant C-4) — an action the
+    // grant does not carry refuses at the write seam. **Optional** (nullable
+    // default, the same CS1736 shape as `_actingAs`) so the existing positional
+    // test call sites keep compiling unchanged; when absent the lane falls back
+    // to the marker-only posture (no marker ⇒ `(actor, null)`). The DI
+    // registration passes the live scoped instance.
+    private readonly Kumunita.Core.Authorization.IActingAuthorship? _actingAuthorship;
+
     public GroupMessagingService(
         IDocumentStore store,
         IUserInfoService? userInfo = null,
         INotificationEmitter? notifications = null,
         Kumunita.Core.Mentions.IMentionService? mentions = null,
-        Kumunita.Core.Authorization.IActingAsContext? actingAs = null)
+        Kumunita.Core.Authorization.IActingAsContext? actingAs = null,
+        Kumunita.Core.Authorization.IActingAuthorship? actingAuthorship = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _userInfo = userInfo;
         _notifications = notifications;
         _mentions = mentions;
         _actingAs = actingAs;         // null = no acting-as seam (the no-switch default)
+        _actingAuthorship = actingAuthorship; // null = no seam (the legacy no-seam posture)
     }
 
     /// <summary>
@@ -504,14 +518,26 @@ public sealed class GroupMessagingService : IGroupMessagingService
             // Non-leaky 404 for a non-participant.
             throw new KeyNotFoundException("The conversation was not found.");
 
+        // ADR 0308 D4 (the fix round) — the acting-as sender pair, through the
+        // shared seam: while acting + in scope the stored pair is the FD2 shape
+        // (`SenderId` = the managed account, `ActedById` = the helper — a reply
+        // to a message sent "as" the managed account lands in that account's
+        // thread, the participant reads key off the stored `SenderId`, never the
+        // acting-as marker); while acting + out of scope the seam throws
+        // `UnauthorizedAccessException` + writes the refusal audit row (the
+        // lane does not swallow it); not acting keeps `(actor, null)`.
+        var pair = _actingAuthorship is not null
+            ? await _actingAuthorship.ResolveAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Message, ct).ConfigureAwait(false)
+            : new Kumunita.Core.Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
+
         var messageId = Guid.NewGuid().ToString("N");
         var now = DateTimeOffset.UtcNow;
         var message = new GroupMessage
         {
             Id = messageId,
             ConversationId = convo.Id,
-            SenderId = actorId,
-            ActedById = ResolveActedById(actorId), // ADR 0308 D4 — the acting-as owner, recorded while acting
+            SenderId = pair.AuthorId,
+            ActedById = pair.ActedById, // ADR 0308 D4 — the acting-as pair through the shared seam, live grant re-checked per call (invariant C-4)
             Body = body,
             Created = now,
             ReadBy = null,
@@ -627,25 +653,17 @@ public sealed class GroupMessagingService : IGroupMessagingService
     // ── Private helpers ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// ADR 0308 D4 — resolves the <c>ActedById</c> value for the batch-3 send
-    /// lane: the <b>acting-as owner</b> (the managed account the helper acts
-    /// for) while a helper acts for a managed account, <c>null</c> otherwise
-    /// (no acting-as switch is set — the sender is themself, the thin-token
-    /// default, ADR 0308 D9). The acting-as state is read from the
-    /// request-scoped <see cref="Kumunita.Core.Authorization.IActingAsContext"/>
-    /// seam (never an identity claim — the thin-token invariant, ADR 0001 §B);
-    /// the marker carries the managed account the helper acts <b>for</b>, so the
-    /// recorded pair is <c>SenderId = the sending actor</c> (the signed-in
-    /// principal the lane receives) + <c>ActedById = the managed account</c>.
-    /// The display contract's *"· via {helper}"* render (ADR 0308 D4) keys off
-    /// this pair — the <c>_Byline</c> unit resolves the helper's display name
-    /// from the grant. The action is within the grant's scope by the time the
-    /// lane runs — the Web layer's authorization gate (thin-token,
-    /// fat-authorization) has already resolved it against the live grant
-    /// (invariant C-2 / ADR 0308 D3); this lane records the pair, it does not
-    /// re-derive authorization.
+    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
+    /// positional construction only — the DI registration always supplies the
+    /// shared <see cref="Kumunita.Core.Authorization.IActingAuthorship"/>
+    /// seam): the managed account the marker names, <c>null</c> when there is
+    /// no marker or the marker names the actor itself (the thin-token default,
+    /// ADR 0308 D9). This is the pre-fix posture kept only so the existing
+    /// test call sites that construct the GroupMessaging service positionally
+    /// keep compiling and behaving; the seam owns the pair shape for every
+    /// DI-wired lane.
     /// </summary>
-    private string? ResolveActedById(string actorId)
+    private string? ResolveActedByIdFallback(string actorId)
     {
         var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
         if (string.IsNullOrWhiteSpace(actingAsOwnerId)
