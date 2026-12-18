@@ -9,7 +9,7 @@ related:
   - docs/plans-milestones/plan-improve-society-fix.md
 lane: improve-society-fix
 updated: 2026-12-18
-landed:
+landed: 4625e0f6
 ---
 
 > **Abstract:** copy-ready prompt for a fresh-context agent implementing
