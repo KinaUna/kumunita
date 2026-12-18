@@ -342,6 +342,22 @@ public sealed class NotificationService : INotificationEmitter
         if (profile is null || string.IsNullOrWhiteSpace(profile.Email))
             return notification;
 
+        // (5d) ADR 0308 D1 — the managed-account mail guard. A managed
+        //      account (Profile.IsManaged = true: no password, cannot sign in)
+        //      is **never mailed** — the managed lane stages nothing for it
+        //      elsewhere (no verification email, no outbox row; see
+        //      IIdentityService.RegisterManagedAccountAsync and the sign-in
+        //      guard's comments), and this nudge lane honours the same rule.
+        //      The inbox row above is already stored (D7 — the durable record,
+        //      written in every branch); only the StageAsync call is skipped.
+        //      Ordered after the D7 email-kind gate, the M4 hand-off and the
+        //      M20 quiet-hours deferral (a managed recipient with a quiet
+        //      schedule still defers — the row shape is unchanged) and before
+        //      the bounce/complaint suppression gate below (a suppressed
+        //      managed address never reaches the SuppressedAddress read).
+        if (profile.IsManaged)
+            return notification;
+
         // (5a) The item link (the content/reply notification surface): when
         //      the emitter supplied a <c>LinkPath</c>, the email carries it
         //      as an **absolute** link (the instance <c>BaseUrl</c> + the
