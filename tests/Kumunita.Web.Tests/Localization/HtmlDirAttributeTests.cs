@@ -47,7 +47,14 @@ public sealed class HtmlDirAttributeTests
         return System.IO.Path.Combine(dir.FullName, "src/Kumunita.Web/Views/Shared/_Layout.cshtml");
     }
 
-    private static string LoadLayoutSource() => System.IO.File.ReadAllText(LayoutPath());
+    private static string LoadLayoutSource() => StripRazorComments(System.IO.File.ReadAllText(LayoutPath()));
+
+    // Razor block comments (@* ... *@) can mention markup shapes — e.g. the
+    // note above the layout's <html> tag contains the bare token "<html>" —
+    // so raw source must have comments stripped before any structural match,
+    // or the regex lands on the comment, not the real element.
+    private static string StripRazorComments(string src) =>
+        System.Text.RegularExpressions.Regex.Replace(src, @"@\*[\s\S]*?\*@", string.Empty);
 
     // ── Structural pin 1: the <html> tag carries dir= ─────────────────────
     // The attribute must be a Razor expression (a literal dir="ltr" would pin
