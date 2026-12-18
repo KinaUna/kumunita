@@ -264,6 +264,21 @@ public sealed class NotificationService : INotificationEmitter
         };
         session.Store(notification);
 
+        // (3b) ADR 0308 — FD6: the managed-account helper copy. When the
+        //      recipient is a **managed account** (Profile.IsManaged = true),
+        //      one row per **active helper** is also written into each helper's
+        //      own inbox — same kind and link, OnBehalfOfId = the managed
+        //      account, idempotency key suffixed :for:{helperId}. The helper's
+        //      own email preferences and quiet hours apply to the copy (the
+        //      helper is a real user — never overridden). An expired or
+        //      revoked grant gets nothing (GetActiveHelpersAsync returns only
+        //      live grants). Runs on the caller's session — the caller's one
+        //      SaveChangesAsync commits the recipient's row, the copies, and
+        //      their outbox rows atomically (the atomic-commit decision).
+        await CopyForActiveHelpersAsync(
+            profile, session, recipientId, kind, idempotencyKey,
+            linkPath, acceptPath, declinePath, ct).ConfigureAwait(false);
+
         // (4)–(5) The email nudge decision + staging — the D7 email-kind
         //     gate, the M4 event-reminder hand-off, the M20 quiet-hours
         //     deferral, and the IMailerStage nudge itself (the view /
@@ -445,6 +460,95 @@ public sealed class NotificationService : INotificationEmitter
             ? bodyTemplate
             : bodyTemplate + " " + body;                      // localized template + UGC snippet (sender's language, ADR 0018)
         return (lang, subject, composedBody);
+    }
+
+    /// <summary>
+    /// The managed-account helper copy (ADR 0308 — FD6): when the recipient is
+    /// a **managed account** (<c>Profile.IsManaged</c> = true), one row per
+    /// **active helper** is also written into each helper's own inbox — same
+    /// kind and link, with the additive
+    /// <see cref="Notification.OnBehalfOfId"/> = the managed account and the
+    /// idempotency key suffixed <c>:for:{helperId}</c> (the per-helper dedup
+    /// anchor — a re-emission of the same logical event is a no-op per
+    /// helper). The helper is a real user with real preferences: its own
+    /// email-kind gate and quiet-hours deferral apply to the copy (the
+    /// <see cref="StageEmailNudgeAsync"/> phase, unchanged — never
+    /// overridden). An expired or revoked grant gets nothing (the grant-read
+    /// shape: <see cref="IUserInfoService.GetActiveHelpersAsync"/> returns
+    /// only live, unexpired, unrevoked grants). The managed gate lives here
+    /// (not in <see cref="EmitAsync"/>) so the emit lane's cyclomatic
+    /// complexity is unchanged — a null <paramref name="profile"/> or a
+    /// non-managed recipient short-circuits with no copy.
+    /// </summary>
+    private async Task CopyForActiveHelpersAsync(
+        Profile? recipientProfile,
+        IDocumentSession session,
+        string recipientId,
+        string kind,
+        string idempotencyKey,
+        string? linkPath,
+        string? acceptPath,
+        string? declinePath,
+        CancellationToken ct)
+    {
+        if (recipientProfile is not { IsManaged: true })
+            return;   // not a managed account — no copy (the ordinary lane)
+
+        var helpers = await _userInfo.GetActiveHelpersAsync(recipientId).ConfigureAwait(false);
+        if (helpers.Count == 0)
+            return;   // managed but no live grant — nothing to copy
+
+        foreach (var helperId in helpers)
+        {
+            if (string.IsNullOrWhiteSpace(helperId))
+                continue;
+
+            // Per-helper dedup (D4 — the same-key re-emission is a no-op): a
+            // row with the :for:{helperId}-suffixed key already stored makes
+            // this helper's copy a no-op, exactly as EmitAsync dedups the
+            // managed recipient's own row.
+            var helperKey = idempotencyKey + ":for:" + helperId;
+            var existing = await session.Query<Notification>()
+                .Where(n => n.IdempotencyKey == helperKey)
+                .OrderBy(n => n.Created)
+                .FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (existing is not null)
+                continue;
+
+            // The helper's own profile drives the composition: its language
+            // resolves the templates (ADR 0061 — the same ComposeContentAsync
+            // lane the recipient's row went through), and its email + quiet
+            // hours are honoured by StageEmailNudgeAsync on the copy (the
+            // helper is a real user — never overridden).
+            var helperProfile = await _userInfo.GetProfileAsync(helperId).ConfigureAwait(false);
+            var (lang, subject, composedBody) = await ComposeContentAsync(helperProfile, kind, null, ct).ConfigureAwait(false);
+
+            var copy = new Notification
+            {
+                Id = Guid.NewGuid().ToString("N"),            // the codebase idiom (externally-assigned string key)
+                RecipientId = helperId,
+                Kind = kind,
+                IdempotencyKey = helperKey,
+                SourceId = SourceIdFromKey(kind, helperKey),
+                Subject = subject,
+                Body = composedBody,
+                LinkPath = string.IsNullOrWhiteSpace(linkPath) ? null : linkPath,
+                AcceptPath = string.IsNullOrWhiteSpace(acceptPath) ? null : acceptPath,
+                DeclinePath = string.IsNullOrWhiteSpace(declinePath) ? null : declinePath,
+                OnBehalfOfId = recipientId,                   // the managed account the copy is "for" (ADR 0308 — FD6)
+                Created = DateTimeOffset.UtcNow,
+            };
+            session.Store(copy);
+
+            // The helper's own email preferences + quiet hours apply (the
+            // helper is a real user with real prefs — never overridden):
+            // stage the nudge through the same lane, on the same session, so
+            // the caller's one SaveChangesAsync commits the row + the outbox
+            // row atomically (the atomic-commit decision).
+            await StageEmailNudgeAsync(
+                session, helperId, kind, helperKey, subject, composedBody,
+                lang, copy, helperProfile, ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

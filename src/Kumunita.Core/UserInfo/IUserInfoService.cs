@@ -76,6 +76,20 @@ public interface IUserInfoService
     Task<IReadOnlyList<DelegationGrant>> GetActiveGrantsAsync(string delegateId);
 
     /// <summary>
+    /// The active helpers of one managed account (ADR 0308 — FD6): every
+    /// delegate holding a **live, unexpired, unrevoked** grant owned by the
+    /// managed account <paramref name="ownerId"/>. The named-owner, plural
+    /// sibling of <see cref="GetActiveGrantForOwnerAsync(string, string)"/> /
+    /// <see cref="GetActiveGrantsAsync(string)"/>: "active" is the same
+    /// <see cref="DelegationGrant.IsActiveAt"/> window predicate the three
+    /// singular/plural reads above use (the single source of truth, invariant
+    /// C-2). Empty when <paramref name="ownerId"/> is null/blank or when no
+    /// live grant is owned by it. The managed-account notification copy loop
+    /// reads through this — one row per helper.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetActiveHelpersAsync(string ownerId);
+
+    /// <summary>
     /// The acting-as resolution (ADR 0308 D3/D9): "may this actor perform
     /// <paramref name="actionId"/> for managed account <paramref name="managedAccountId"/>?"
     /// Answered from the **live** grant rows (invariant C-4: no projection,

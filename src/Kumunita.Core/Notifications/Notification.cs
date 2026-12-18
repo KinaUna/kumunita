@@ -26,6 +26,17 @@ public sealed class Notification
     public string? AcceptPath { get; set; }                    // ADR 0095 — the same-origin relative path to the ACCEPT action this notification offers (e.g. /groups/{id}/invitations/accept); the inbox renders it as a clickable action and the email carries it BaseUrl-prefixed (the same absolute-link precedent as LinkPath). `null` = no accept action (kinds that aren't actionable — the overwhelming majority, and every emitter that predates the field).
     public string? DeclinePath { get; set; }                   // ADR 0095 — the same-origin relative path to the DECLINE action this notification offers (e.g. /groups/{id}/invitations/decline); rendered/linked exactly like AcceptPath. `null` = no decline action.
 
+    /// <summary>
+    /// The managed-account copy marker (ADR 0308 — FD6, additive per
+    /// ADR 0004 §B): <c>null</c> on every ordinary row; on a row written as a
+    /// **copy for a helper** of a managed account's inbound notification, the
+    /// managed account's subject id — the account the row is "for" (the
+    /// inbox later labels it "for {name}" and offers to answer as them).
+    /// <c>null</c> default = every pre-existing row reads as "not a copy" —
+    /// no migration (ADR 0004 §B.1).
+    /// </summary>
+    public string? OnBehalfOfId { get; set; }
+
     public DateTimeOffset Created { get; set; }
     public DateTimeOffset? ReadAt { get; set; }                // `null` = unread (D8 — the "mark all read" set is one bulk update)
 

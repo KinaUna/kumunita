@@ -173,6 +173,32 @@ public sealed class UserInfoService(IDocumentStore store, IServiceProvider? serv
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> GetActiveHelpersAsync(string ownerId)
+    {
+        // The managed account's active helpers (ADR 0308 — FD6): every delegate
+        // holding a live grant OWNED by this managed account. The named-owner,
+        // plural sibling of the two reads above — same live rows (invariant
+        // C-4), same "active" predicate (DelegationGrant.IsActiveAt: not
+        // expired, not revoked). Empty for a blank/unknown owner (no grant can
+        // be owned by it) — the managed-account notification copy loop reads
+        // through this and writes nothing when the set is empty.
+        if (string.IsNullOrWhiteSpace(ownerId))
+            return [];
+
+        await using var session = store.QuerySession();
+        var grants = await session
+            .Query<DelegationGrant>()
+            .Where(g => g.OwnerId == ownerId)
+            .ToListAsync()
+            .ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow;
+        return grants
+            .Where(g => g.IsActiveAt(g.DelegateId, now))
+            .Select(g => g.DelegateId)
+            .ToList();
+    }
+
+    /// <inheritdoc />
     public async Task<bool> CanActForAsync(string helperId, string managedAccountId, string actionId)
     {
         // The acting-as resolution (ADR 0308 D3/D9): "may this actor perform
