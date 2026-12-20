@@ -486,7 +486,7 @@ public sealed class DeleteAccountRowsTests(PostgresFixture fixture)
     // ── ADR 0308 (D2): the managed-account request row is eraser-handled ───
 
     [Fact]
-    public async Task DeleteAccount_ManagedAccountRequest_Removed()
+    public async Task DeleteAccount_ManagedAccountRequest_Pseudonymized()
     {
         var boot = await BootAsync();
         var actor  = await SeedAccountAsync(boot, "ga-actor@examplium.com", globalAdmin: true);
@@ -494,26 +494,32 @@ public sealed class DeleteAccountRowsTests(PostgresFixture fixture)
         var other  = await SeedAccountAsync(boot, "rows-mar-other@examplium.com", globalAdmin: false);
 
         var now = DateTimeOffset.UtcNow;
+        var resolvedAt = now.AddDays(-1);
+        var targetRowId = Guid.NewGuid().ToString("N");
+        var otherRowId = Guid.NewGuid().ToString("N");
         await using (var session = boot.Store.LightweightSession())
         {
             // The managed-account request row (ADR 0308 D2, IMPROVE-SOCIETY):
             // one row per requesting resident (the unique business key
-            // in CoreDocTypes). [DataClass] AuditModeration / Delete / Never —
-            // the request is the resident's action; deleting the account drops
-            // it (the DeletionRequest / CommunityMembershipRequest request-row
-            // shape; ResidentAccountRowsEraser block 16).
+            // in CoreDocTypes). [DataClass] AuditModeration /
+            // Pseudonymize / Never (ADR 0308 D2 / FD7): the consent record
+            // — attestation, dates, approving admin — survives its requester
+            // under audit retention; only RequesterId is tombstoned
+            // (ResidentAccountRowsEraser block 16).
             session.Store(new ManagedAccountRequest
             {
-                Id = Guid.NewGuid().ToString("N"),
+                Id = targetRowId,
                 RequesterId = target,
                 DisplayName = "Synthetic Requester",
                 ConsentAttested = now,
-                Status = ManagedAccountRequestStatus.Pending,
-                RequestedAt = now
+                Status = ManagedAccountRequestStatus.Approved,
+                RequestedAt = now,
+                ResolvedAt = resolvedAt,
+                ResolvedBy = "u-admin-1"
             });
             session.Store(new ManagedAccountRequest
             {
-                Id = Guid.NewGuid().ToString("N"),
+                Id = otherRowId,
                 RequesterId = other,
                 DisplayName = "Synthetic Other",
                 ConsentAttested = now,
@@ -525,21 +531,97 @@ public sealed class DeleteAccountRowsTests(PostgresFixture fixture)
 
         await boot.Identity.DeleteAccountAsync(target, adminSubjectId: actor);
 
-        // The requesting resident's request row is gone…
+        // The requesting resident's consent record SURVIVES, pseudonymised:
+        // the row stays, only RequesterId is tombstoned — the attestation,
+        // the dates, and the approving admin stay intact (audit retention).
+        var kept = await LoadAsync<ManagedAccountRequest>(boot.Store, targetRowId);
+        Assert.NotNull(kept);
+        Assert.Equal($"deleted:{target}", kept!.RequesterId);
+        Assert.Equal("Synthetic Requester", kept.DisplayName);
+        Assert.Equal(now, kept.ConsentAttested);
+        Assert.Equal(ManagedAccountRequestStatus.Approved, kept.Status);
+        Assert.Equal(now, kept.RequestedAt);
+        Assert.Equal(resolvedAt, kept.ResolvedAt);
+        Assert.Equal("u-admin-1", kept.ResolvedBy);
+
+        // …and the tombstone is the only addressable form now: no row still
+        // carries the deleted requester's live id.
         await using (var qs = boot.Store.QuerySession())
         {
-            var targetRows = await Marten.QueryableExtensions.ToListAsync(
+            var liveRows = await Marten.QueryableExtensions.ToListAsync(
                 qs.Query<ManagedAccountRequest>().Where(r => r.RequesterId == target),
                 TestContext.Current.CancellationToken);
-            Assert.Empty(targetRows);
+            Assert.Empty(liveRows);
 
-            // …while the OTHER resident's request row survives (the delete is
-            // requester-scoped, not a blanket wipe).
-            var otherRows = await Marten.QueryableExtensions.ToListAsync(
-                qs.Query<ManagedAccountRequest>().Where(r => r.RequesterId == other),
-                TestContext.Current.CancellationToken);
-            Assert.Single(otherRows);
+            // …while the OTHER resident's request row survives untouched
+            // (the pseudonymize is requester-scoped, not a blanket wipe).
+            var otherRow = await LoadAsync<ManagedAccountRequest>(boot.Store, otherRowId);
+            Assert.NotNull(otherRow);
+            Assert.Equal(other, otherRow!.RequesterId);
+            Assert.Equal(ManagedAccountRequestStatus.Pending, otherRow.Status);
         }
+    }
+
+    [Fact]
+    public async Task DeleteAccount_ManagedAccount_RequestRowRemovedWithManagedAccount()
+    {
+        var boot = await BootAsync();
+        var actor     = await SeedAccountAsync(boot, "ga-actor@examplium.com", globalAdmin: true);
+        var requester = await SeedAccountAsync(boot, "rows-mar-helper@examplium.com", globalAdmin: false);
+        // A second requester: the unique business key is RequesterId, so one
+        // row per requesting resident (CoreDocTypes).
+        var otherRequester = await SeedAccountAsync(boot, "rows-mar-helper-2@examplium.com", globalAdmin: false);
+        var managed  = await SeedAccountAsync(boot, "rows-mar-managed@examplium.com", globalAdmin: false);
+        var otherManaged = await SeedAccountAsync(boot, "rows-mar-other-managed@examplium.com", globalAdmin: false);
+
+        var now = DateTimeOffset.UtcNow;
+        var managedRowId = Guid.NewGuid().ToString("N");
+        var otherRowId = Guid.NewGuid().ToString("N");
+        await using (var session = boot.Store.LightweightSession())
+        {
+            // The approved request row that produced the managed account:
+            // ManagedAccountId is the link the approve lane stamps
+            // (ADR 0308 D2 / FD7) — the row is deleted when the MANAGED
+            // account is erased, not when the requester is.
+            session.Store(new ManagedAccountRequest
+            {
+                Id = managedRowId,
+                RequesterId = requester,
+                DisplayName = "Synthetic Managed",
+                ConsentAttested = now,
+                Status = ManagedAccountRequestStatus.Approved,
+                RequestedAt = now,
+                ResolvedAt = now,
+                ResolvedBy = actor,
+                ManagedAccountId = managed
+            });
+            session.Store(new ManagedAccountRequest
+            {
+                Id = otherRowId,
+                RequesterId = otherRequester,
+                DisplayName = "Synthetic Other Managed",
+                ConsentAttested = now,
+                Status = ManagedAccountRequestStatus.Approved,
+                RequestedAt = now,
+                ResolvedAt = now,
+                ResolvedBy = actor,
+                ManagedAccountId = otherManaged
+            });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await boot.Identity.DeleteAccountAsync(managed, adminSubjectId: actor);
+
+        // The row that produced the erased managed account is gone…
+        Assert.Null(await LoadAsync<ManagedAccountRequest>(boot.Store, managedRowId));
+
+        // …while a row for a DIFFERENT managed account (and its requester)
+        // survives untouched (the delete is ManagedAccountId-scoped, not a
+        // requester blanket wipe).
+        var otherRow = await LoadAsync<ManagedAccountRequest>(boot.Store, otherRowId);
+        Assert.NotNull(otherRow);
+        Assert.Equal(otherRequester, otherRow!.RequesterId);
+        Assert.Equal(otherManaged, otherRow.ManagedAccountId);
     }
 
     // ── Harness (mirrors DeleteAccountThreadTests / IdentityServiceDeleteLaneGdprTests) ──

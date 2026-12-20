@@ -26,7 +26,8 @@ public enum ManagedAccountRequestStatus
 /// a resident requesting a managed account for an adult (ADR 0308 D2; the
 /// <see cref="CommunityMembershipRequest"/> lane shape: the request is history,
 /// the live rows — the managed account + the helper grant — are the fact,
-/// written by the approve lane, never stored on this document).
+/// written by the approve lane; the row records only the created account's
+/// id, the erasure link).
 /// <c>ManagedAccountRequestStatus</c> is the single state field; the business
 /// key is <c>RequesterId</c> (one row per requesting resident — a resident
 /// cannot request two managed accounts through this lane; the requested person
@@ -44,8 +45,9 @@ public enum ManagedAccountRequestStatus
 /// rows on their own seams.
 /// </para>
 /// </summary>
-[DataClass(DataClassKind.AuditModeration, Erasure.Delete, ExportScope.Never,
-    reason: "ADR 0308 D2: the request is the resident's action; deleting the account drops it")]
+[DataClass(DataClassKind.AuditModeration, Erasure.Pseudonymize, ExportScope.Never,
+    reason: "ADR 0308 D2 / FD7: the consent record (attestation, dates, approving admin) survives its requester pseudonymised under audit retention; the row is deleted only with the managed account it produced",
+    principalField: "RequesterId")]
 public sealed class ManagedAccountRequest
 {
     /// <summary>Surrogate PK; <see cref="RequesterId"/> is the business key
@@ -82,4 +84,12 @@ public sealed class ManagedAccountRequest
     /// The standing check (who may approve) lives with the caller — the seam
     /// records the admin id, it does not verify it.</summary>
     public string? ResolvedBy { get; set; }
+
+    /// <summary>The managed account's subject id the approve lane created
+    /// (null while <see cref="ManagedAccountRequestStatus.Pending"/> and on
+    /// a decline — no account exists). The link that erases this consent
+    /// record <i>with the managed account</i> (ADR 0308 D2 / FD7): erasing
+    /// the requester pseudonymizes <see cref="RequesterId"/> and keeps the
+    /// row for audit retention; erasing the managed account deletes it.</summary>
+    public string? ManagedAccountId { get; set; }
 }

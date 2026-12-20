@@ -25,9 +25,9 @@ namespace Kumunita.Core.Identity;
 /// <see cref="CommunityMembershipRequest"/>) and the three pseudonymizations
 /// (<see cref="ErrorReport"/> + <see cref="EscalationToken"/> +
 /// <see cref="UsageEvent"/>). The ADR 0308 lane adds the
-/// managed-account request row (<see cref="ManagedAccountRequest"/> — the
-/// requester-scoped resolution record, the <see cref="DeletionRequest"/> /
-/// <see cref="CommunityMembershipRequest"/> request-row shape). The [DataClass]
+/// managed-account consent record (<see cref="ManagedAccountRequest"/> —
+/// requester-pseudonymized, deleted with the managed account it produced;
+/// ADR 0308 D2 / FD7). The [DataClass]
 /// rows are the spec; this class is
 /// the execution (one fact lives in one place — the same part-vs-whole
 /// contract as <see cref="ResidentContentEraser"/> and
@@ -82,7 +82,7 @@ public static class ResidentAccountRowsEraser
         typeof(DeletionRequest),              // ADR 0301 (R11) — block 13: the pending self-delete request (never exportable; erased with the account, the GuardianLink shape)
         typeof(KioskLink),                    // ADR 0302 (R15) — block 14: the shared kiosk link credential (owner-scoped, never exportable; erased with the owner account, the DeletionRequest shape — the R19 SEC review confirms this seam)
         typeof(Invitation),                   // ADR 0304 (A07) — block 15: the email invitation credential (inviter-scoped, never exportable; erased with the inviter's account, the KioskLink shape — the ADR 0304 D7 erasure rule)
-        typeof(ManagedAccountRequest),        // ADR 0308 (D2) — block 16: the managed-account request row (requester-scoped, never exportable; erased with the account, the DeletionRequest / CommunityMembershipRequest request-row shape)
+        typeof(ManagedAccountRequest),        // ADR 0308 (D2 / FD7) — block 16: the managed-account consent record (requester-pseudonymized, managed-account-deleted; never exportable)
     };
 
     /// <summary>
@@ -131,7 +131,7 @@ public static class ResidentAccountRowsEraser
         touched += await EraseDeletionRequestAsync(session, residentSubjectId, ct).ConfigureAwait(false);
         touched += await EraseKioskLinksAsync(session, residentSubjectId, ct).ConfigureAwait(false);
         touched += await EraseInvitationsAsync(session, residentSubjectId, ct).ConfigureAwait(false);
-        touched += await EraseManagedAccountRequestsAsync(session, residentSubjectId, ct).ConfigureAwait(false);
+        touched += await PseudonymizeManagedAccountRequestsAsync(session, residentSubjectId, ct).ConfigureAwait(false);
 
         if (logger is not null)
         {
@@ -413,22 +413,35 @@ public static class ResidentAccountRowsEraser
         return rows.Count;
     }
 
-    // 16. ManagedAccountRequest — the managed-account request row (ADR 0308 D2,
-    //     IMPROVE-SOCIETY). Owner field: RequesterId (the requesting
-    //     resident's subject id; the unique business key in CoreDocTypes).
-    //     [DataClass] Delete (ADR 0308 D2 — a resolution record, never
-    //     exportable): the request is the resident's action; deleting the
-    //     account drops it (the DeletionRequest / CommunityMembershipRequest
-    //     request-row shape — the ADR 0308 D2 request-row seam owns the
-    //     resolution/state-machine rows).
-    private static async Task<int> EraseManagedAccountRequestsAsync(
+    // 16. ManagedAccountRequest — the managed-account consent record (ADR 0308
+    //     D2 / FD7). Two-sided, the DelegationGrant either-side shape:
+    //     * RequesterId == the resident: PSEUDONYMIZE — the row STAYS under
+    //       audit retention (attestation, dates, approving admin intact);
+    //       only RequesterId → tombstone (the blocks 10–12 shape).
+    //     * ManagedAccountId == the resident: DELETE — the row that produced
+    //       the managed account is removed with the managed account itself.
+    //       (The delete runs first, so a resident who is both requester and
+    //       managed account for one row deletes rather than pseudonymizes.)
+    //     [DataClass] Pseudonymize (ADR 0308 D2 / FD7 — never exportable,
+    //     principalField: "RequesterId").
+    private static async Task<int> PseudonymizeManagedAccountRequestsAsync(
         IDocumentSession session, string residentSubjectId, CancellationToken ct)
     {
+        var byManaged = await session.Query<ManagedAccountRequest>()
+            .Where(r => r.ManagedAccountId == residentSubjectId)
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var row in byManaged)
+            session.Delete(row);
+
+        var tombstone = $"deleted:{residentSubjectId}";
         var rows = await session.Query<ManagedAccountRequest>()
             .Where(r => r.RequesterId == residentSubjectId)
             .ToListAsync(ct).ConfigureAwait(false);
         foreach (var row in rows)
-            session.Delete(row);
-        return rows.Count;
+        {
+            row.RequesterId = tombstone;
+            session.Store(row);
+        }
+        return byManaged.Count + rows.Count;
     }
 }

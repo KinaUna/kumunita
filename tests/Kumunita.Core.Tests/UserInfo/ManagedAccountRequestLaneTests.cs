@@ -109,12 +109,16 @@ public sealed class ManagedAccountRequestLaneTests(PostgresFixture fixture)
         Assert.Equal(HelperScope.Preset, grant.Scope);
 
         // 3. The row is Approved (resolved stamps set); the audit rows ride the
-        //    account + grant seams and the approve state write.
+        //    account + grant seams and the approve state write. The approve
+        //    lane stamps the created account's id on the row (the link the
+        //    managed-account erasure deletes by, ADR 0308 D2 / FD7 — the row
+        //    is removed when the managed account is erased, not the requester).
         var approved = await OneRowAsync(boot.Store);
         Assert.NotNull(approved);
         Assert.Equal(ManagedAccountRequestStatus.Approved, approved!.Status);
         Assert.NotNull(approved.ResolvedAt);
         Assert.Equal("u-admin-1", approved.ResolvedBy);
+        Assert.Equal(user!.Id, approved.ManagedAccountId);
 
         // No mail staged anywhere in the approve lane (the "never mailed"
         // contract — the managed account stages no OutboxEmail).

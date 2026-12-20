@@ -148,6 +148,7 @@ public sealed class ManagedAccountService(
             row.Status = ManagedAccountRequestStatus.Approved;
             row.ResolvedAt = now;
             row.ResolvedBy = adminId;
+            row.ManagedAccountId = principal.SubjectId;
             session.Store(row);
 
             session.Store(new AccessAudit
