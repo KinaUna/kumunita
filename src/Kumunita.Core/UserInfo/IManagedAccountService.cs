@@ -127,6 +127,19 @@ public interface IManagedAccountService
     Task<IReadOnlyList<ManagedAccountRequest>> GetPendingRequestsAsync(string adminId);
 
     /// <summary>
+    /// The <c>/admin/managed-accounts</c> queue's <b>data-requests</b> read
+    /// (ADR 0308 FD7 part 1): the <b>pending</b> <see cref="ManagedDataRequest"/>
+    /// rows, oldest first — the GlobalAdmin's completion queue. The standing
+    /// check lives with the caller (the Web gate is
+    /// <c>[Authorize(Roles = GlobalAdmin)]</c>, the same posture as
+    /// <see cref="GetPendingRequestsAsync"/>: the seam records, it does not
+    /// verify). Completed rows are history, not queue. One row per ask, so
+    /// the list carries every outstanding data right.
+    /// </summary>
+    /// <exception cref="ArgumentException">The actor id is blank.</exception>
+    Task<IReadOnlyList<ManagedDataRequest>> GetPendingDataRequestsAsync(string adminId);
+
+    /// <summary>
     /// The helper list for the <c>/admin/managed-accounts</c> queue (ADR 0308
     /// D3/D9): every live, unexpired, unrevoked <see cref="DelegationGrant"/>
     /// the platform holds, with the owner's display name resolved — the

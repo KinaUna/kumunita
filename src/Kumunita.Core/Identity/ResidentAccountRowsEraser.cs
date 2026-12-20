@@ -83,6 +83,7 @@ public static class ResidentAccountRowsEraser
         typeof(KioskLink),                    // ADR 0302 (R15) — block 14: the shared kiosk link credential (owner-scoped, never exportable; erased with the owner account, the DeletionRequest shape — the R19 SEC review confirms this seam)
         typeof(Invitation),                   // ADR 0304 (A07) — block 15: the email invitation credential (inviter-scoped, never exportable; erased with the inviter's account, the KioskLink shape — the ADR 0304 D7 erasure rule)
         typeof(ManagedAccountRequest),        // ADR 0308 (D2 / FD7) — block 16: the managed-account consent record (requester-pseudonymized, managed-account-deleted; never exportable)
+        typeof(ManagedDataRequest),           // ADR 0308 (FD7) — block 17: the data-rights request record (requester-pseudonymized, managed-account-deleted; never exportable)
     };
 
     /// <summary>
@@ -132,6 +133,7 @@ public static class ResidentAccountRowsEraser
         touched += await EraseKioskLinksAsync(session, residentSubjectId, ct).ConfigureAwait(false);
         touched += await EraseInvitationsAsync(session, residentSubjectId, ct).ConfigureAwait(false);
         touched += await PseudonymizeManagedAccountRequestsAsync(session, residentSubjectId, ct).ConfigureAwait(false);
+        touched += await PseudonymizeManagedDataRequestsAsync(session, residentSubjectId, ct).ConfigureAwait(false);
 
         if (logger is not null)
         {
@@ -440,6 +442,39 @@ public static class ResidentAccountRowsEraser
         foreach (var row in rows)
         {
             row.RequesterId = tombstone;
+            session.Store(row);
+        }
+        return byManaged.Count + rows.Count;
+    }
+
+    // 17. ManagedDataRequest — the data-rights request record (ADR 0308 FD7).
+    //     Two-sided, the block 16 shape:
+    //     * ManagedAccountId == the resident: DELETE — the data right was
+    //       exercised FOR the managed account; the row goes with the managed
+    //       account itself (the delete runs first, so a resident who is both
+    //       requester and managed account for one row deletes rather than
+    //       pseudonymizes).
+    //     * RequestedById == the resident: PSEUDONYMIZE — the row STAYS under
+    //       audit retention (kind, dates, deciding admin intact); only
+    //       RequestedById → tombstone (the blocks 10–12 shape).
+    //     [DataClass] Pseudonymize (ADR 0308 FD7 — never exportable,
+    //     principalField: "RequestedById").
+    private static async Task<int> PseudonymizeManagedDataRequestsAsync(
+        IDocumentSession session, string residentSubjectId, CancellationToken ct)
+    {
+        var byManaged = await session.Query<ManagedDataRequest>()
+            .Where(r => r.ManagedAccountId == residentSubjectId)
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var row in byManaged)
+            session.Delete(row);
+
+        var tombstone = $"deleted:{residentSubjectId}";
+        var rows = await session.Query<ManagedDataRequest>()
+            .Where(r => r.RequestedById == residentSubjectId)
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var row in rows)
+        {
+            row.RequestedById = tombstone;
             session.Store(row);
         }
         return byManaged.Count + rows.Count;

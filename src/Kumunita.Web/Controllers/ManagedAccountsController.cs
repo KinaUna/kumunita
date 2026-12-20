@@ -1,3 +1,4 @@
+using Kumunita.Core.Authorization;
 using Kumunita.Core.Identity;
 using Kumunita.Core.UserInfo;
 using Kumunita.Web.Models;
@@ -8,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Kumunita.Web.Controllers;
 
 /// <summary>
-/// The <b>managed-account request lane</b> (ADR 0308 D2) — the two surfaces
+/// The <b>managed-account request lane</b> (ADR 0308 D2) — the three surfaces
 /// of one Core lane (<see cref="IManagedAccountService"/>):
 /// <list type="bullet">
 /// <item><c>GET /managed-accounts/request</c> + <c>POST</c> — the resident
@@ -27,6 +28,18 @@ namespace Kumunita.Web.Controllers;
 /// removes-only lever), decline. The approve / decline actions record the acting
 /// GlobalAdmin's id (the Core seam records it; the controller never verifies the
 /// standing itself — the Web gate is the boundary, the ADR 0050 split).</item>
+/// <item><c>POST /managed-accounts/data-request</c> — the acting-as banner's
+/// data-rights ask (ADR 0308 FD7 part 3): a helper or guardian acting as a
+/// managed account asks for an export or a deletion. The owner is the
+/// <see cref="IActingAsContext"/> marker, never a form field (ADR 0308 D9);
+/// <see cref="IManagedAccountService.RequestDataActionAsync"/> decides the
+/// standing (the helper/guardian gate) and audits the ask.</item>
+/// <item><c>POST /admin/managed-accounts/data-requests/{id}/export</c> and
+/// <c>/delete</c> — the GlobalAdmin completes a pending data-rights request
+/// (<see cref="IManagedAccountService.CompleteDataActionAsync"/>): the export
+/// streams the managed account's archive as a <c>*.kumunita</c> download; the
+/// delete runs the deletion. The seam's GlobalAdmin gate is defense in depth
+/// behind the <c>[Authorize(Roles = Roles.GlobalAdmin)]</c> gate.</item>
 /// </list>
 /// <para>
 /// <b>Thin controller (ADR 0006-D):</b> every write + standing decision is
@@ -41,7 +54,8 @@ namespace Kumunita.Web.Controllers;
 [Route("managed-accounts")]
 public sealed class ManagedAccountsController(
     IManagedAccountService managedAccounts,
-    IUserInfoService userInfo) : Controller
+    IUserInfoService userInfo,
+    IActingAsContext actingAs) : Controller
 {
     private static string? SubjectId(System.Security.Claims.ClaimsPrincipal user) =>
         KumunitaPrincipal.SubjectId(user);
@@ -152,6 +166,27 @@ public sealed class ManagedAccountsController(
 
         var grants = await managedAccounts.ListHelperGrantsAsync(adminId);
 
+        // The pending data-rights requests (ADR 0308 FD7 part 3 — the
+        // completion queue): the helper/guardian asked, the admin carries it
+        // out. Display names resolve at read time (the ADR 0308 D4 display
+        // contract renders the name, not the subject id); a profile read that
+        // resolves nothing falls back to the subject id.
+        var pendingData = await managedAccounts.GetPendingDataRequestsAsync(adminId);
+        var dataRows = new List<ManagedDataRequestRow>(pendingData.Count);
+        foreach (var row in pendingData)
+        {
+            var ownerProfile = await userInfo.GetProfileAsync(row.ManagedAccountId);
+            var requesterProfile = await userInfo.GetProfileAsync(row.RequestedById);
+            dataRows.Add(new ManagedDataRequestRow(
+                row.Id,
+                row.Kind,
+                row.ManagedAccountId,
+                ownerProfile?.DisplayName ?? row.ManagedAccountId,
+                row.RequestedById,
+                requesterProfile?.DisplayName ?? row.RequestedById,
+                row.RequestedAt.ToString("O")));
+        }
+
         // The approve form's scope vocabulary: the fixed preset's action ids,
         // presented as narrowable checkboxes (the narrowable-only rule, ADR
         // 0308 D3 — Narrow removes, never widens). Each id resolves through its
@@ -164,7 +199,8 @@ public sealed class ManagedAccountsController(
         {
             PendingRequests = rows,
             HelperGrants = grants,
-            ScopeOptions = scopeOptions
+            ScopeOptions = scopeOptions,
+            PendingDataRequests = dataRows
         });
     }
 
@@ -232,6 +268,178 @@ public sealed class ManagedAccountsController(
             // state machine, ADR 0308 D2). Surfaced on the queue's error
             // surface, never a 500.
             TempData["error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(AdminIndex));
+    }
+
+    /// <summary>
+    /// <c>POST /managed-accounts/data-request</c> — the acting-as banner's
+    /// data-rights ask (ADR 0308 FD7 part 3): the helper or guardian acting as
+    /// a managed account asks a GlobalAdmin to export or delete its data.
+    /// The owner is the <see cref="IActingAsContext"/> marker — <b>never a
+    /// form field</b> (ADR 0308 D9: the banner is the acting surface) — and
+    /// the requester is the signed-in principal (the thin-token posture).
+    /// <see cref="IManagedAccountService.RequestDataActionAsync"/> decides the
+    /// standing (the helper/guardian gate) and audits the ask; a refusal
+    /// (e.g. the acting-as standing went stale) flashes an error, never a 500.
+    /// </summary>
+    [HttpPost("data-request")]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestDataAction(string kind, string? returnUrl = null)
+    {
+        // The returnUrl guard (the house /theme /language idiom — open-redirect
+        // safe): only a local url redirects back; a null Url helper (a bare
+        // test harness with no routing pipeline) falls back to the form.
+        IActionResult redirect =
+            string.IsNullOrWhiteSpace(returnUrl) || Url is null || !Url.IsLocalUrl(returnUrl)
+                ? RedirectToAction(nameof(RequestForm))
+                : Redirect(returnUrl);
+
+        var requesterId = SubjectId(User);
+        var ownerId = actingAs.ActingAsOwnerId;
+        if (string.IsNullOrWhiteSpace(requesterId) || string.IsNullOrWhiteSpace(ownerId))
+        {
+            // No acting-as marker ⇒ no grant (ADR 0308 D9) — the banner is the
+            // only surface, so a marker-less post is a stale page, not a
+            // standing. The Core lane is never reached.
+            TempData["error"] = await this.FlashAsync(
+                "managed.data_request.not_acting",
+                "You are not acting as anyone right now, so no data request was made.");
+            return redirect;
+        }
+
+        ManagedDataRequestKind? parsedKind = kind?.Trim().ToLowerInvariant() switch
+        {
+            "export" => ManagedDataRequestKind.Export,
+            "delete" => ManagedDataRequestKind.Delete,
+            _ => null
+        };
+        if (parsedKind is null)
+        {
+            TempData["error"] = await this.FlashAsync(
+                "managed.data_request.unknown_kind", "Choose a data request type.");
+            return redirect;
+        }
+
+        try
+        {
+            // The Core lane (ADR 0308 FD7 part 1): the Pending row + its
+            // managed-account.data-action.request audit row, one commit (C-3).
+            // No export, no deletion — a GlobalAdmin carries it out.
+            await managedAccounts.RequestDataActionAsync(requesterId, ownerId, parsedKind.Value);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // A stale acting-as standing (the grant was revoked between the
+            // switch and the ask) — user-presentable, never a 500.
+            TempData["error"] = await this.FlashAsync(
+                "managed.data_request.requested_refused",
+                "Your standing to act for this account has ended, so no data request was made.");
+            return redirect;
+        }
+
+        TempData["info"] = await this.FlashAsync(
+            "managed.data_request.requested",
+            "Your request was sent to the admins. A community admin will carry it out.");
+        return redirect;
+    }
+
+    /// <summary>
+    /// <c>POST /admin/managed-accounts/data-requests/{id}/export</c> — the
+    /// GlobalAdmin completes a pending Export request:
+    /// <see cref="IManagedAccountService.CompleteDataActionAsync"/> runs the
+    /// managed account's resident export and returns its archive, served here
+    /// as a <c>*.kumunita</c> download (the <c>UserPortabilityController.Export</c>
+    /// header shape). GlobalAdmin-only (the <c>[Authorize(Roles = Roles.GlobalAdmin)]</c>
+    /// gate; the seam's own GlobalAdmin gate is defense in depth). An invalid
+    /// transition flashes an error, never a 500.
+    /// </summary>
+    [HttpPost("admin/managed-accounts/data-requests/{id}/export")]
+    [Authorize(Roles = Roles.GlobalAdmin)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CompleteDataActionExport(string id)
+    {
+        var adminId = SubjectId(User);
+        if (string.IsNullOrEmpty(adminId))
+            return Unauthorized();
+
+        try
+        {
+            var completion = await managedAccounts.CompleteDataActionAsync(id, adminId);
+            if (completion.Kind != ManagedDataRequestKind.Export || completion.Archive is null)
+            {
+                TempData["error"] = await this.FlashAsync(
+                    "managed.data_request.unknown_kind",
+                    "This data request is not a pending export.");
+                return RedirectToAction(nameof(AdminIndex));
+            }
+
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers["Content-Disposition"] =
+                $"attachment; filename=\"{id}.kumunita\"";
+            return File(completion.Archive, "application/octet-stream", $"{id}.kumunita");
+        }
+        catch (InvalidOperationException ex)
+        {
+            // A missing / already-resolved row (an invalid transition — the
+            // state machine, ADR 0308 FD7). The queue's error surface, never a 500.
+            TempData["error"] = ex.Message;
+            return RedirectToAction(nameof(AdminIndex));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The seam's GlobalAdmin gate (defense in depth behind the Web gate).
+            TempData["error"] = await this.FlashAsync(
+                "managed.data_request.requested_refused",
+                "You do not have permission to complete data requests.");
+            return RedirectToAction(nameof(AdminIndex));
+        }
+    }
+
+    /// <summary>
+    /// <c>POST /admin/managed-accounts/data-requests/{id}/delete</c> — the
+    /// GlobalAdmin completes a pending Delete request:
+    /// <see cref="IManagedAccountService.CompleteDataActionAsync"/> runs the
+    /// managed account's deletion (the audit trail is the Core lane's). The
+    /// view puts a confirm step on the form; the controller adds none (the
+    /// resident-delete confirm precedent). GlobalAdmin-only. An invalid
+    /// transition flashes an error, never a 500.
+    /// </summary>
+    [HttpPost("admin/managed-accounts/data-requests/{id}/delete")]
+    [Authorize(Roles = Roles.GlobalAdmin)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CompleteDataActionDelete(string id)
+    {
+        var adminId = SubjectId(User);
+        if (string.IsNullOrEmpty(adminId))
+            return Unauthorized();
+
+        try
+        {
+            var completion = await managedAccounts.CompleteDataActionAsync(id, adminId);
+            if (completion.Kind != ManagedDataRequestKind.Delete)
+            {
+                TempData["error"] = await this.FlashAsync(
+                    "managed.data_request.unknown_kind",
+                    "This data request is not a pending deletion.");
+                return RedirectToAction(nameof(AdminIndex));
+            }
+
+            TempData["info"] = await this.FlashAsync(
+                "managed.data_request.completed_delete",
+                "The managed account's data has been deleted.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            TempData["error"] = ex.Message;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            TempData["error"] = await this.FlashAsync(
+                "managed.data_request.requested_refused",
+                "You do not have permission to complete data requests.");
         }
 
         return RedirectToAction(nameof(AdminIndex));

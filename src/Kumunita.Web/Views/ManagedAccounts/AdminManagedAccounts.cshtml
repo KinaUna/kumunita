@@ -1,6 +1,16 @@
 @model Kumunita.Web.Models.ManagedAccountsAdminViewModel
+@using Kumunita.Core.Localization
+@using Kumunita.Web.Security
+@inject ITranslationProvider Translation
+@inject ILocalizationService Localization
 @{
     ViewData["Title"] = "Admin — Managed accounts";
+    // The delete form's confirm text (the ADR 0072 attribute idiom — the kw-l
+    // TagHelper can't wrap an attribute, so it resolves through the provider
+    // in the viewer's language). The en floor covers a resolution failure.
+    var _dataRequestLang = await EffectiveLanguageCode.ResolveAsync(
+        ViewContext.HttpContext?.Request, Localization, Translation);
+    var _deleteConfirm = await Translation.GetAsync("managed.data_request.delete_confirm_admin", _dataRequestLang);
 }
 
 <div class="mb-2"><a href="/admin" class="btn btn-link p-0">&larr; <kw-l key="nav.admin">Admin</kw-l></a></div>
@@ -104,4 +114,71 @@ else
             }
         </tbody>
     </table>
+}
+
+<h2><kw-l key="managed.data_request.title">Data-rights requests</kw-l></h2>
+<p class="text-muted">
+    <kw-l key="managed.data_request.lede">A helper or guardian has asked you to export or delete a managed account's data. Completing a request carries it out: the export downloads the account's archive, the deletion removes the account.</kw-l>
+</p>
+
+@if (Model.PendingDataRequests.Count == 0)
+{
+    <div class="alert alert-light border text-muted small">
+        <kw-l key="managed.data_request.empty">No pending data-rights requests.</kw-l>
+    </div>
+}
+else
+{
+    <ul class="list-group mb-4">
+        @foreach (var row in Model.PendingDataRequests)
+        {
+            <li class="list-group-item p-3">
+                <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+                    <div>
+                        <div class="fw-semibold">
+                            <kw-l key="managed.data_request.for_person">For</kw-l>:
+                            @row.ManagedAccountDisplayName
+                        </div>
+                        <div class="text-muted">
+                            <kw-l key="managed.data_request.requested_by">Requested by</kw-l>:
+                            @row.RequesterDisplayName
+                            <span class="ms-1">(@row.RequestedAt)</span>
+                        </div>
+                        <div class="text-muted">
+                            <kw-l key="managed.data_request.kind">Request</kw-l>:
+                            @if (row.Kind == Kumunita.Core.UserInfo.ManagedDataRequestKind.Export)
+                            {
+                                <kw-l key="managed.data_request.kind_export">Export the archive</kw-l>
+                            }
+                            else
+                            {
+                                <kw-l key="managed.data_request.kind_delete">Delete the account</kw-l>
+                            }
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        @if (row.Kind == Kumunita.Core.UserInfo.ManagedDataRequestKind.Export)
+                        {
+                            <form method="post" action="/admin/managed-accounts/data-requests/@row.Id/export">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-primary">
+                                    <kw-l key="managed.data_request.download_export">Download export</kw-l>
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form method="post" action="/admin/managed-accounts/data-requests/@row.Id/delete"
+                                  data-confirm="@_deleteConfirm.Replace("{0}", row.ManagedAccountDisplayName)">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-sm btn-danger">
+                                    <kw-l key="managed.data_request.delete_account">Delete account</kw-l>
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </li>
+        }
+    </ul>
 }

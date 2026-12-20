@@ -624,6 +624,118 @@ public sealed class DeleteAccountRowsTests(PostgresFixture fixture)
         Assert.Equal(otherManaged, otherRow.ManagedAccountId);
     }
 
+    [Fact]
+    public async Task DeleteAccount_ManagedDataRequest_RequesterRowSurvivesPseudonymised()
+    {
+        var boot = await BootAsync();
+        var actor  = await SeedAccountAsync(boot, "ga-actor@examplium.com", globalAdmin: true);
+        var target = await SeedAccountAsync(boot, "rows-mdr-requester@examplium.com", globalAdmin: false);
+        var other  = await SeedAccountAsync(boot, "rows-mdr-other@examplium.com", globalAdmin: false);
+        var managed = await SeedAccountAsync(boot, "rows-mdr-managed@examplium.com", globalAdmin: false);
+
+        var now = DateTimeOffset.UtcNow;
+        var targetRowId = Guid.NewGuid().ToString("N");
+        var otherRowId = Guid.NewGuid().ToString("N");
+        await using (var session = boot.Store.LightweightSession())
+        {
+            // The data-rights request row (ADR 0308 FD7): a helper asked a
+            // GlobalAdmin to export the managed account's data. [DataClass]
+            // AuditModeration / Pseudonymize / Never — the row STAYS under
+            // audit retention when its requester is erased (block 17); only
+            // RequestedById is tombstoned.
+            session.Store(new ManagedDataRequest
+            {
+                Id = targetRowId,
+                Kind = ManagedDataRequestKind.Export,
+                ManagedAccountId = managed,
+                RequestedById = target,
+                Status = ManagedDataRequestStatus.Pending,
+                RequestedAt = now
+            });
+            session.Store(new ManagedDataRequest
+            {
+                Id = otherRowId,
+                Kind = ManagedDataRequestKind.Delete,
+                ManagedAccountId = managed,
+                RequestedById = other,
+                Status = ManagedDataRequestStatus.Completed,
+                RequestedAt = now,
+                DecidedAt = now,
+                DecidedBy = actor
+            });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await boot.Identity.DeleteAccountAsync(target, adminSubjectId: actor);
+
+        // The row SURVIVES, pseudonymised: only RequestedById is tombstoned —
+        // the kind, the managed account, the dates and the decision stay
+        // intact (audit retention, ADR 0308 FD7 part 2).
+        var kept = await LoadAsync<ManagedDataRequest>(boot.Store, targetRowId);
+        Assert.NotNull(kept);
+        Assert.Equal($"deleted:{target}", kept!.RequestedById);
+        Assert.Equal(ManagedDataRequestKind.Export, kept.Kind);
+        Assert.Equal(managed, kept.ManagedAccountId);
+        Assert.Equal(now, kept.RequestedAt);
+        Assert.Equal(ManagedDataRequestStatus.Pending, kept.Status);
+
+        // …while the OTHER requester's row survives untouched (the
+        // pseudonymize is requester-scoped, not a blanket wipe).
+        var otherRow = await LoadAsync<ManagedDataRequest>(boot.Store, otherRowId);
+        Assert.NotNull(otherRow);
+        Assert.Equal(other, otherRow!.RequestedById);
+        Assert.Equal(ManagedDataRequestStatus.Completed, otherRow.Status);
+        Assert.Equal(actor, otherRow.DecidedBy);
+    }
+
+    [Fact]
+    public async Task DeleteAccount_ManagedDataRequest_RowsRemovedWithManagedAccount()
+    {
+        var boot = await BootAsync();
+        var actor = await SeedAccountAsync(boot, "ga-actor@examplium.com", globalAdmin: true);
+        var requester = await SeedAccountAsync(boot, "rows-mdr-helper@examplium.com", globalAdmin: false);
+        var managed = await SeedAccountAsync(boot, "rows-mdr-managed-2@examplium.com", globalAdmin: false);
+        var otherManaged = await SeedAccountAsync(boot, "rows-mdr-other-managed-2@examplium.com", globalAdmin: false);
+
+        var now = DateTimeOffset.UtcNow;
+        var managedRowId = Guid.NewGuid().ToString("N");
+        var otherRowId = Guid.NewGuid().ToString("N");
+        await using (var session = boot.Store.LightweightSession())
+        {
+            session.Store(new ManagedDataRequest
+            {
+                Id = managedRowId,
+                Kind = ManagedDataRequestKind.Export,
+                ManagedAccountId = managed,
+                RequestedById = requester,
+                Status = ManagedDataRequestStatus.Pending,
+                RequestedAt = now
+            });
+            session.Store(new ManagedDataRequest
+            {
+                Id = otherRowId,
+                Kind = ManagedDataRequestKind.Delete,
+                ManagedAccountId = otherManaged,
+                RequestedById = requester,
+                Status = ManagedDataRequestStatus.Pending,
+                RequestedAt = now
+            });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await boot.Identity.DeleteAccountAsync(managed, adminSubjectId: actor);
+
+        // The row about the erased managed account is gone…
+        Assert.Null(await LoadAsync<ManagedDataRequest>(boot.Store, managedRowId));
+
+        // …while the row about a DIFFERENT managed account survives untouched
+        // (the delete is ManagedAccountId-scoped, not a requester wipe).
+        var otherRow = await LoadAsync<ManagedDataRequest>(boot.Store, otherRowId);
+        Assert.NotNull(otherRow);
+        Assert.Equal(requester, otherRow!.RequestedById);
+        Assert.Equal(otherManaged, otherRow.ManagedAccountId);
+    }
+
     // ── Harness (mirrors DeleteAccountThreadTests / IdentityServiceDeleteLaneGdprTests) ──
 
     private sealed record Boot

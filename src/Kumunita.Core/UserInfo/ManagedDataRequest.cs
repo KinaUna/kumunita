@@ -50,6 +50,13 @@ public enum ManagedDataRequestStatus
 /// audit family (invariant C-3: the state write + its audit row are one
 /// commit). The export's own <c>portability.export</c> row rides the
 /// <c>IUserPortabilityService</c> seam on top of the completion row.
+/// <para>
+/// Erasure (ADR 0308 FD7 part 2): <c>ResidentAccountRowsEraser</c> block 17
+/// — erasing the <b>requester</b> pseudonymizes <see cref="RequestedById"/>
+/// (the row stays under audit retention, the <see cref="ManagedAccountRequest"/>
+/// consent-record precedent); erasing the <b>managed account</b> deletes the
+/// row with it.
+/// </para>
 /// </para>
 /// </summary>
 [DataClass(DataClassKind.AuditModeration, Erasure.Pseudonymize, ExportScope.Never,

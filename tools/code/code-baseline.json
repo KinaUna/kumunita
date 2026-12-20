@@ -1601,6 +1601,13 @@
     {
       "from": "Identity",
       "to": "UserInfo",
+      "symbol": "ManagedDataRequest",
+      "count": 1,
+      "adr": "0308 FD7 — the ResidentAccountRowsEraser block 17 erases the data-rights request record (requester-pseudonymized, managed-account-deleted, the ManagedAccountRequest block-16 shape); the Identity->UserInfo edge is the ADR 0006 module-boundary seam, the erasure is the ADR 0308 decision"
+    },
+    {
+      "from": "Identity",
+      "to": "UserInfo",
       "symbol": "ModeratorAssignment",
       "count": 2,
       "adr": "0294"

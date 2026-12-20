@@ -289,6 +289,26 @@ public sealed class ManagedAccountService(
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<ManagedDataRequest>> GetPendingDataRequestsAsync(string adminId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(adminId);
+
+        // The queue's data-requests read (ADR 0308 FD7 part 1): the pending
+        // rows, oldest first — the standing check lives with the caller (the
+        // Web gate is [Authorize(Roles = GlobalAdmin)]; the seam records, it
+        // does not verify, the same posture as GetPendingRequestsAsync). A
+        // read — no audit row (the queue read is the standing itself, not a
+        // decision).
+        await using var session = store.QuerySession();
+        var rows = await session.Query<ManagedDataRequest>()
+            .Where(r => r.Status == ManagedDataRequestStatus.Pending)
+            .OrderBy(r => r.RequestedAt)
+            .ToListAsync()
+            .ConfigureAwait(false);
+        return rows;
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<HelperGrantSummary>> ListHelperGrantsAsync(string adminId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(adminId);

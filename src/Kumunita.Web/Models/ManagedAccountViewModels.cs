@@ -56,7 +56,40 @@ public sealed class ManagedAccountsAdminViewModel
     /// presented as narrowable checkboxes (unchecked = removed from the
     /// narrowed scope; the narrowable-only rule, ADR 0308 D3).</summary>
     public IReadOnlyList<HelperScopeOption> ScopeOptions { get; init; } = [];
+
+    /// <summary>The pending data-rights requests (oldest first — the
+    /// GlobalAdmin's completion queue, ADR 0308 FD7 part 3): a helper or
+    /// guardian has asked, the admin carries it out. Each row carries the
+    /// managed account's + the requester's display names (resolved at read
+    /// time, falling back to the subject id).</summary>
+    public IReadOnlyList<ManagedDataRequestRow> PendingDataRequests { get; init; } = [];
 }
+
+/// <summary>
+/// One pending <see cref="ManagedDataRequest"/> row as the admin queue renders
+/// it (ADR 0308 FD7 part 3 — the completion queue): the <see cref="Id"/> keys
+/// the export / delete completion forms; <see cref="ManagedAccountDisplayName"/>
+/// + <see cref="RequesterDisplayName"/> are resolved at read time, falling
+/// back to the subject id. <see cref="RequestedAt"/> renders as an ISO-8601
+/// string (the house date idiom on the admin surfaces).
+/// </summary>
+/// <param name="Id">The data-request row's surrogate id (the form key).</param>
+/// <param name="Kind">The data right asked for: export the archive, or delete the account.</param>
+/// <param name="ManagedAccountId">The managed account the request is for.</param>
+/// <param name="ManagedAccountDisplayName">The managed account's display name,
+/// resolved at read time; falls back to the subject id.</param>
+/// <param name="RequesterId">The helper or guardian who asked.</param>
+/// <param name="RequesterDisplayName">The requester's display name, resolved
+/// at read time; falls back to the subject id.</param>
+/// <param name="RequestedAt">When the request was asked, ISO-8601.</param>
+public sealed record ManagedDataRequestRow(
+    string Id,
+    ManagedDataRequestKind Kind,
+    string ManagedAccountId,
+    string ManagedAccountDisplayName,
+    string RequesterId,
+    string RequesterDisplayName,
+    string RequestedAt);
 
 /// <summary>
 /// One pending <see cref="ManagedAccountRequest"/> row as the queue renders it

@@ -50,6 +50,21 @@
         // renders — the switch still works).
     }
     var _actingAsReturnUrl = HttpContextAccessor.HttpContext?.Request.Path + HttpContextAccessor.HttpContext?.Request.QueryString;
+    // The delete form's confirm text (the ADR 0072 attribute idiom — the
+    // kw-l TagHelper can't wrap an attribute, so it resolves through the
+    // provider in the viewer's language, the _noticesMore idiom below).
+    string _dataRequestConfirm = "Request deletion of their data?";
+    try
+    {
+        var _drLang = await EffectiveLanguageCode.ResolveAsync(
+            HttpContextAccessor.HttpContext?.Request, Localization, Translation);
+        _dataRequestConfirm = (await Translation.GetAsync("managed.data_request.delete_confirm", _drLang))
+            .Replace("{0}", string.IsNullOrWhiteSpace(_actingAsName) ? "?" : _actingAsName);
+    }
+    catch
+    {
+        // Keep the en floor on a resolution failure — the banner must never break.
+    }
     <div class="container-fluid">
         <div class="kmb-notice alert alert-info py-2" role="status" data-acting-as-banner="@_actingAsOwnerId">
             <span>
@@ -62,6 +77,35 @@
                     <input type="hidden" name="returnUrl" value="@_actingAsReturnUrl" />
                     <button type="submit" class="btn btn-link p-0 alert-link">
                         <kw-l key="account.act_as_switch_back">Switch back to yourself</kw-l>
+                    </button>
+                </form>
+            </span>
+            @*
+                Data-rights asks (ADR 0308 FD7 part 3): the helper or guardian
+                asks a GlobalAdmin to export or delete the managed account's
+                data. The owner is this banner's acting-as context — never a
+                form field (ADR 0308 D9) — and the ask lands Pending; the
+                admin carries it out. Delete carries the confirm step (the
+                resident-delete confirm precedent); export needs none.
+            *@
+            <span class="ms-2">
+                <form method="post" action="/managed-accounts/data-request" class="m-0 d-inline-block">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@_actingAsReturnUrl" />
+                    <input type="hidden" name="kind" value="export" />
+                    <button type="submit" class="btn btn-link p-0 alert-link">
+                        <kw-l key="managed.data_request.export">Request a copy of their data</kw-l>
+                    </button>
+                </form>
+            </span>
+            <span class="ms-2">
+                <form method="post" action="/managed-accounts/data-request" class="m-0 d-inline-block"
+                      data-confirm="@_dataRequestConfirm">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="returnUrl" value="@_actingAsReturnUrl" />
+                    <input type="hidden" name="kind" value="delete" />
+                    <button type="submit" class="btn btn-link p-0 alert-link">
+                        <kw-l key="managed.data_request.delete">Request deletion of their data</kw-l>
                     </button>
                 </form>
             </span>
