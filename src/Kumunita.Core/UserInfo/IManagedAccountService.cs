@@ -2,7 +2,7 @@ using Kumunita.Core.Identity;
 
 namespace Kumunita.Core.UserInfo;
 // (The managed-account lanes: the adult-request shape + the child-shape
-// guardian lane, ADR 0308 D1/D2/D3.)
+// guardian lane + the data-rights request seam, ADR 0308 D1/D2/D3/FD7.)
 
 /// <summary>
 /// The managed-account lanes (ADR 0308): the adult-request shape (D2 — a
@@ -138,4 +138,67 @@ public interface IManagedAccountService
     /// </summary>
     /// <exception cref="ArgumentException">The actor id is blank.</exception>
     Task<IReadOnlyList<HelperGrantSummary>> ListHelperGrantsAsync(string adminId);
+
+    /// <summary>
+    /// A helper or guardian asks a GlobalAdmin to export or delete a managed
+    /// account's data (ADR 0308 FD7 part 1): one
+    /// <see cref="ManagedDataRequest"/> row lands in
+    /// <see cref="ManagedDataRequestStatus.Pending"/> with one
+    /// <c>managed-account.data-action.request</c> audit row, in one commit
+    /// (invariant C-3). <b>No export, no deletion, no mail</b> — the ask
+    /// stages nothing outward; a GlobalAdmin carries it out with
+    /// <see cref="CompleteDataActionAsync"/> (D3 stays intact: a helper
+    /// never exports or deletes — <c>export</c> / <c>delete</c> are
+    /// <c>Never</c> actions, so no grant scope can carry them).
+    /// <para>
+    /// The standing gate: the caller must be an <b>active helper</b> — a
+    /// live grant owned by the managed account whose scope carries
+    /// <see cref="HelperActionId.Read"/> (the acting-as resolution,
+    /// <see cref="IUserInfoService.CanActForAsync"/>) — or the
+    /// <b>guardian</b> — an active <see cref="GuardianLink"/> for the
+    /// (guardian, managed account) pair (the GU formation standing, ADR
+    /// 0028). Either standing asks; neither acts. A caller with neither is
+    /// refused before any row lands (the refusal's record is the
+    /// <c>delegation.resolve</c> row <see cref="IUserInfoService.CanActForAsync"/>
+    /// writes for the failed helper probe).
+    /// </para>
+    /// </summary>
+    /// <returns>The new request row's <see cref="ManagedDataRequest.Id"/>.</returns>
+    /// <exception cref="UnauthorizedAccessException">The caller is neither an
+    /// active helper of the managed account nor its guardian.</exception>
+    /// <exception cref="ArgumentException">A required argument is blank.</exception>
+    Task<string> RequestDataActionAsync(string requesterId, string managedAccountId, ManagedDataRequestKind kind);
+
+    /// <summary>
+    /// A GlobalAdmin carries out a <see cref="ManagedDataRequest"/> (ADR
+    /// 0308 FD7 part 1): completes a Pending request by running the kind's
+    /// resident seam — <c>Export</c> via
+    /// <see cref="Kumunita.Core.Portability.IUserPortabilityService.ExportAsync"/>
+    /// (the archive is returned to the admin), <c>Delete</c> via
+    /// <see cref="Kumunita.Core.Identity.IIdentityService.DeleteAccountAsync"/>
+    /// — then flips the row to <see cref="ManagedDataRequestStatus.Completed"/>
+    /// (decided-at/by) with one <c>managed-account.data-action.complete</c>
+    /// audit row. <b>The GlobalAdmin gate runs first</b> — a helper calling
+    /// it is refused even if they requested it. A non-Pending request is an
+    /// invalid transition.
+    /// </summary>
+    /// <returns>The completion record: the kind, and the export
+    /// <see cref="Stream"/> for an <c>Export</c> (null for a <c>Delete</c>).</returns>
+    /// <exception cref="UnauthorizedAccessException"><paramref name="adminId"/>
+    /// is not a GlobalAdmin.</exception>
+    /// <exception cref="InvalidOperationException">The request row does not
+    /// exist, or is already resolved (a resolved row is an invalid
+    /// transition).</exception>
+    /// <exception cref="ArgumentException">A required argument is blank.</exception>
+    Task<ManagedDataRequestCompletion> CompleteDataActionAsync(string id, string adminId);
 }
+
+/// <summary>
+/// The outcome of <see cref="IManagedAccountService.CompleteDataActionAsync"/>
+/// (ADR 0308 FD7 part 1): the kind that ran, and — for an
+/// <c>Export</c> — the managed account's archive stream for the admin to
+/// serve; a <c>Delete</c> completion carries no stream.
+/// </summary>
+public sealed record ManagedDataRequestCompletion(
+    ManagedDataRequestKind Kind,
+    Stream? Archive);

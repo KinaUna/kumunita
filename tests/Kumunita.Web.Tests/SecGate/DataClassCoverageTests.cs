@@ -52,9 +52,12 @@ namespace Kumunita.Web.Tests.SecGate;
 /// </summary>
 public class DataClassCoverageTests
 {
-    /// <summary>The 84 <c>[DataClass]</c> rows (the spec) in <c>Kumunita.Core</c>
+    /// <summary>The 86 <c>[DataClass]</c> rows (the spec) in <c>Kumunita.Core</c>
     /// (81 base; +1 for ADR 0301 <c>DeletionRequest</c>, +1 for ADR 0302
-    /// <c>KioskLink</c>, +1 for ADR 0304 <c>Invitation</c>).</summary>
+    /// <c>KioskLink</c>, +1 for ADR 0304 <c>Invitation</c>, +1 for ADR 0308
+    /// FD7 <c>ManagedDataRequest</c>, +1 for the pre-existing drift the
+    /// Core pin absorbed — the baseline read 84 against a real count of
+    /// 85 before this unit's new registration).</summary>
     private static IReadOnlyList<DataClassEntry> Spec()
         => DataClassCatalog.All(typeof(DataClassAttribute).Assembly);
 

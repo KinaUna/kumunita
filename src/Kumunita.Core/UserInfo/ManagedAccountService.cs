@@ -35,7 +35,8 @@ public sealed class ManagedAccountService(
     IUserInfoService userInfo,
     IGuardianService guardian,
     INotificationEmitter? notifications = null,
-    ILogger? logger = null) : IManagedAccountService
+    ILogger? logger = null,
+    Portability.IUserPortabilityService? portability = null) : IManagedAccountService
 {
     /// <inheritdoc />
     public async Task RequestAsync(string requesterId, string displayName, DateTimeOffset consentAttested)
@@ -321,6 +322,161 @@ public sealed class ManagedAccountService(
         return summaries
             .OrderBy(s => s.To ?? DateTimeOffset.MaxValue)
             .ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<string> RequestDataActionAsync(string requesterId, string managedAccountId, ManagedDataRequestKind kind)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(requesterId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(managedAccountId);
+
+        // The standing gate (ADR 0308 FD7 part 1): the helper or the
+        // guardian asks; neither acts. Helper = a live grant owned by the
+        // managed account (the acting-as resolution — probed with Read, the
+        // base preset action every helper grant carries; a refusal appends
+        // the delegation.resolve row, the audit-by-default record). Guardian
+        // = an active GuardianLink for the pair (the GU standing, ADR 0028 —
+        // the delete-child lane's direct-query shape: IGuardianService has
+        // no active-link read seam, and this service already queries docs
+        // directly). A caller with neither is refused before any row lands.
+        var isHelper = await userInfo.CanActForAsync(requesterId, managedAccountId, HelperScope.HelperActionId.Read)
+            .ConfigureAwait(false);
+        if (!isHelper && !await HasActiveGuardianLinkAsync(requesterId, managedAccountId).ConfigureAwait(false))
+            throw new UnauthorizedAccessException(
+                $"Account {requesterId} is neither an active helper of nor the guardian of managed account {managedAccountId}.");
+
+        var now = DateTimeOffset.UtcNow;
+        var row = new ManagedDataRequest
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Kind = kind,
+            ManagedAccountId = managedAccountId,
+            RequestedById = requesterId,
+            Status = ManagedDataRequestStatus.Pending,
+            RequestedAt = now
+        };
+
+        // The row + its audit row, one commit (invariant C-3).
+        await using var session = store.OpenSession(new SessionOptions());
+        session.Store(row);
+        session.Store(new AccessAudit
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            At = now,
+            ActorId = requesterId,
+            EffectivePrincipalId = managedAccountId,
+            Action = "managed-account.data-action.request",
+            TargetKind = "managed_data_request",
+            TargetId = row.Id,
+            Via = AccessVia.Resident,
+            Outcome = AccessOutcome.Allow
+        });
+        await session.SaveChangesAsync().ConfigureAwait(false);
+
+        return row.Id;
+    }
+
+    /// <inheritdoc />
+    public async Task<ManagedDataRequestCompletion> CompleteDataActionAsync(string id, string adminId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(adminId);
+
+        // The GlobalAdmin gate FIRST (ADR 0308 FD7 part 1 — a helper calling
+        // it is refused even if they requested it). The same gate
+        // DeleteAccountAsync's admin branch runs; here it is checked before
+        // the row is read, so a non-admin learns nothing about the row's
+        // state. The admin list is the ADR 0303 enumeration seam.
+        var admins = await identity.ListGlobalAdminsAsync().ConfigureAwait(false);
+        if (!admins.Contains(adminId, StringComparer.Ordinal))
+            throw new UnauthorizedAccessException($"Account {adminId} is not a GlobalAdmin.");
+
+        var now = DateTimeOffset.UtcNow;
+
+        // Read the pending row first (fail fast on a missing/resolved row
+        // before any export or deletion runs — a re-completion must not run
+        // the seam twice).
+        ManagedDataRequest row;
+        await using (var session = store.QuerySession())
+        {
+            var found = await session.Query<ManagedDataRequest>()
+                .Where(r => r.Id == id)
+                .FirstOrDefaultAsync()
+                .ConfigureAwait(false);
+
+            if (found is null)
+                throw new InvalidOperationException($"No managed-data request with id '{id}' exists.");
+            if (found.Status != ManagedDataRequestStatus.Pending)
+                throw new InvalidOperationException(
+                    $"The managed-data request '{id}' is already {found.Status}; only a Pending request can be completed.");
+
+            row = found;
+        }
+
+        // Run the kind's resident seam (the primary domain op — the
+        // invitation-accept cross-store shape: the seam first, the
+        // derivative state write second). Export runs the resident export
+        // for the managed account (its portability.export row rides that
+        // seam; the completion row below is this seam's record on top of
+        // it — neither suppresses the other). Delete runs the deletion
+        // core, whose own admin gate passes by the check above.
+        Stream? archive = null;
+        if (row.Kind == ManagedDataRequestKind.Export)
+        {
+            if (portability is null)
+                throw new InvalidOperationException(
+                    "The data-action completion needs the resident export seam, which was not wired into this service.");
+            archive = await portability.ExportAsync(row.ManagedAccountId).ConfigureAwait(false);
+        }
+        else
+        {
+            await identity.DeleteAccountAsync(row.ManagedAccountId, adminId).ConfigureAwait(false);
+        }
+
+        // The state write + the completion audit row — one Marten commit
+        // (invariant C-3).
+        await using (var session = store.OpenSession(new SessionOptions()))
+        {
+            row.Status = ManagedDataRequestStatus.Completed;
+            row.DecidedAt = now;
+            row.DecidedBy = adminId;
+            session.Store(row);
+
+            session.Store(new AccessAudit
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                At = now,
+                ActorId = adminId,
+                EffectivePrincipalId = row.ManagedAccountId,
+                Action = "managed-account.data-action.complete",
+                TargetKind = "managed_data_request",
+                TargetId = row.Id,
+                Via = AccessVia.Admin,
+                Outcome = AccessOutcome.Allow
+            });
+
+            await session.SaveChangesAsync().ConfigureAwait(false);
+        }
+
+        return new ManagedDataRequestCompletion(row.Kind, archive);
+    }
+
+    /// <summary>
+    /// Whether an <see cref="GuardianLinkStatus.Active"/> link exists for
+    /// the (guardian, child) pair (ADR 0028 G·2 — the service is the
+    /// resolver, off <see cref="GuardianLink.Status"/> at decision time).
+    /// The direct-query shape the delete-child lane uses: <c>IGuardianService</c>
+    /// has no active-link read seam, and this service already queries docs
+    /// directly. Read-only — no audit row (the request's audit row records
+    /// the ask; a failed helper probe records the delegation refusal).
+    /// </summary>
+    private async Task<bool> HasActiveGuardianLinkAsync(string guardianId, string childId)
+    {
+        await using var session = store.QuerySession();
+        return await session.Query<GuardianLink>()
+            .AnyAsync(g => g.GuardianId == guardianId && g.ChildId == childId
+                && g.Status == GuardianLinkStatus.Active)
+            .ConfigureAwait(false);
     }
 
     /// <summary>

@@ -42,7 +42,8 @@ public static class UserInfoModule
                 sp.GetRequiredService<IUserInfoService>(),
                 sp.GetRequiredService<IGuardianService>(),
                 sp.GetService<Notifications.INotificationEmitter>(),
-                sp.GetService<Microsoft.Extensions.Logging.ILogger>()));
+                sp.GetService<Microsoft.Extensions.Logging.ILogger>(),
+                sp.GetService<Portability.IUserPortabilityService>()));
 
         // M2 (plan U5) + IMPROVE-CODE-2 C2-03: the directory-side composition
         // root. Registered against both the concrete (for the existing

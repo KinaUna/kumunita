@@ -98,6 +98,12 @@ public static class CoreDocTypes
         opts.Schema.For<ManagedAccountRequest>()
                .UniqueIndex(r => r.RequesterId);
 
+        // Managed-account data-rights request (ADR 0308 FD7 part 1): one row
+        // per request — a helper or guardian asks a GlobalAdmin to export or
+        // delete a managed account's data. No unique index: each ask is a
+        // fresh row, re-requests included.
+        opts.Schema.For<ManagedDataRequest>();
+
         // Identity
         opts.Schema.For<IdentityToken>();
         // M19 (ADR 0120, D2) — the admin-settled guest standing. A Marten-native
