@@ -24,47 +24,40 @@ TRACKED = (
     "email_bound_account_paths",
     "kiosk_no_pause",
     "guide_long_sentences_en",
+    "dir_not_direction",
 )
 
-# I05–I07 (plan-improve-society.md): the views that render user-authored text
-# (an authored-in language, ADR 0018) and must carry `lang`/`dir` on the
-# content. A file added to SURVIVORS is excluded from the count and MUST
-# carry a one-line comment in this file justifying why it has no stored
-# language (per I07).
-UGC_VIEWS = (
-    # I05 — batch 1
-    "Posts/Detail.cshtml",
-    "Shared/_PostReply.cshtml",
-    "Groups/PostDetail.cshtml",
-    "Groups/_GroupPostReplies.cshtml",
-    "Announcement/Detail.cshtml",
-    "Event/Detail.cshtml",
-    "Groups/EventDetail.cshtml",
-    # I06 — batch 2
-    "Page/Show.cshtml",
-    "StaticPages/Page.cshtml",
-    "Projects/ProjectDetail.cshtml",
-    "Todos/TodoDetail.cshtml",
-    "Todos/_TodoComments.cshtml",
-    "Todos/_TodoDisplay.cshtml",
-    "Boards/BoardDetail.cshtml",
-    # I07 — batch 3
-    "Shared/_BoardCard.cshtml",
-    "Inventory/Detail.cshtml",
-    "Directory/Detail.cshtml",
-    "Notes/Index.cshtml",
-    "Notifications/Index.cshtml",
-    "Event/Calendar.cshtml",
-    "Shared/_MentionRenderer.cshtml",
-)
+# The UGC render-site scan (ADR 0018): every view under
+# src/Kumunita.Web/Views that renders user-authored text must carry
+# `lang`/`dir` on the content. The scan counts render sites, not files:
+# a view that wraps one render and leaves another bare is not clean, and
+# a view added later is scanned without being listed here. A survivor
+# MUST carry a one-line justification here; survivors are of two kinds:
+# whole files with no stored authored-in language, and single fail-safe
+# `else` branches (keyed "file:line" of the guarded bare render) that
+# render only when the stored language code is blank.
 SURVIVORS: tuple[str, ...] = (
     # I07 — justified survivors: surfaces with no stored authored-in language,
     # so they render no lang=/dir= by design (the card's "no stored language
-    # passes none" clause). Each MUST carry its one-line justification here.
-    # Personal notes store no LanguageCode (PersonalNote is deliberately a
-    # D1/D2/D4 private surface — the service doc pins "no LanguageCode"); a
-    # note is the resident's own raw writing, not a language-tagged doc.
+    # passes none" clause). Personal notes store no LanguageCode (PersonalNote
+    # is deliberately a D1/D2/D4 private surface — the service doc pins "no
+    # LanguageCode"); a note is the resident's own raw writing, not a
+    # language-tagged doc.
     "Notes/Index.cshtml",  # no stored language: PersonalNote carries none by design (D1/D2/D4)
+    # Fail-safe else branches: each renders bare only when the stored
+    # authored-in language code is blank/whitespace, so there is no language
+    # to attribute; the guarded branch above it carries lang="@.
+    "StaticPages/Page.cshtml:25",  # fail-safe: else of `bodyLang is not null` guard (blank code)
+    "Todos/_TodoDisplay.cshtml:67",  # fail-safe: else of `trBodyLang is not null` guard (blank code)
+    "Boards/BoardDetail.cshtml:214",  # fail-safe: else of `boardBodyLang is not null` guard (blank code)
+    "Boards/BoardDetail.cshtml:248",  # fail-safe: else of `trBodyLang is not null` guard (blank code)
+    "Groups/EventDetail.cshtml:129",  # fail-safe: else of `eventBodyLang is not null` guard (blank code)
+    "Todos/TodoDetail.cshtml:389",  # fail-safe: else of `todoBodyLang is not null` guard (blank code)
+    # _MentionRenderer.cshtml renders its `final` string (the MarkdownRenderer
+    # output plus the mention pass), not RenderHtml( directly; its call sites
+    # are covered by the MentionBodyModel language-argument rule and its own
+    # contentLang wrapper.
+    "Shared/_MentionRenderer.cshtml",  # renders `final`, not RenderHtml(; covered by MentionBodyModel rule + contentLang wrapper
 )  # S00 was empty; I07 added the justified survivors
 
 
@@ -81,20 +74,222 @@ def count_html_lang_static() -> int:
     return 0
 
 
-LANG_DIR = re.compile(r"\b(?:lang|dir)\s*=")
+def _view_rel(file: Path, views_root: Path) -> str:
+    return file.relative_to(views_root).as_posix()
 
 
-def count_ugc_render_no_lang() -> int:
-    """E2 — UGC views that render authored-in content with no lang/dir."""
-    count = 0
-    for name in UGC_VIEWS:
-        if name in SURVIVORS:
+def _is_survivor(file: Path, views_root: Path, lineno: int | None) -> bool:
+    """True when `file` (whole-file survivor) or `file:lineno` (fail-safe
+    `else` branch) is listed in SURVIVORS."""
+    rel = _view_rel(file, views_root)
+    if rel in SURVIVORS:
+        return True
+    return lineno is not None and f"{rel}:{lineno}" in SURVIVORS
+
+
+def _top_level_arg_count(text: str, open_paren: int) -> int:
+    """Number of top-level arguments in the call whose `(` is at `open_paren`.
+
+    Commas nested in calls, brackets, or string literals do not count, so
+    `new MentionBodyModel(Join("a, b", "c"), author, "en")` has 3 arguments.
+    """
+    depth = 0
+    in_string = False
+    escaped = False
+    args = 0
+    seen = False
+    for i in range(open_paren, len(text)):
+        char = text[i]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
             continue
-        file = ROOT / "src/Kumunita.Web/Views" / name
-        if not file.exists():
-            continue  # a renamed view should be re-listed here, not silently dropped
-        if not LANG_DIR.search(file.read_text(encoding="utf-8")):
+        if char == '"':
+            in_string = True
+            seen = True
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+            if depth == 0:
+                return args + 1 if seen else 0
+        elif char == "," and depth == 1:
+            args += 1
+            seen = True
+        elif not char.isspace():
+            seen = True
+    return 0
+
+
+def _enclosing_tag_has_lang(text: str, call_pos: int) -> bool:
+    """True when the opening tag enclosing the call at `call_pos` carries a
+    language: `lang="@` (the inline shape), or `lang=\\"` (the interpolated
+    `Html.Raw($"lang=\\"..\\"")` shape) — the tag starting at the nearest
+    `<` before the call, through its closing `>` (or the end of the prefix
+    when the tag spans lines and is still open). A closing tag `</...>`
+    before the call means no enclosing opening tag was found."""
+    prefix = text[:call_pos]
+    tag_start = prefix.rfind("<")
+    if tag_start < 0 or prefix[tag_start : tag_start + 2] == "</":
+        return False
+    close = prefix.find(">", tag_start)
+    tag = prefix[tag_start:] if close < 0 else prefix[tag_start : close + 1]
+    return 'lang="@' in tag or 'lang=\\"' in tag
+
+
+def _in_local_function_definition(line: str, call_pos: int) -> bool:
+    """True when the call sits on a local-function definition line in the
+    expression-bodied form, e.g.
+    `string CommentBodyHtml(string body) => ...RenderHtml(...)`: the
+    definition is not a render site, the call site is."""
+    before = line[:call_pos]
+    return bool(
+        re.search(
+            r"(?m)(?:^|;)\s*(?:[\w<>\[\],\s]*\s+)?\w+\s*\([^()]*\)\s*=>",
+            before,
+        )
+    )
+
+
+MENTION_MODEL_CALL = re.compile(r"\bnew\s+MentionBodyModel\s*\(")
+RENDER_HTML_CALL = re.compile(r"\bMarkdownRenderer\.RenderHtml\s*\(")
+
+
+def count_ugc_render_no_lang(views_root: Path | None = None) -> int:
+    """E2 — UGC render sites that render authored-in content with no lang.
+
+    Scans every `*.cshtml` under `views_root` (default
+    `src/Kumunita.Web/Views`) and counts, per render site:
+
+    1. `new MentionBodyModel(` with fewer than 3 top-level arguments —
+       the record's third parameter is the authored-in language
+       (ADR 0018), and its empty default is exactly the bug.
+    2. `MarkdownRenderer.RenderHtml(` whose enclosing opening tag does not
+       carry `lang="@`. Definitions inside a local function are not render
+       sites; whole-file and `file:line` SURVIVORS are not counted.
+    """
+    if views_root is None:
+        views_root = ROOT / "src/Kumunita.Web/Views"
+    count = 0
+    for file in files_under(views_root, "*.cshtml"):
+        if _is_survivor(file, views_root, None):
+            continue
+        text = file.read_text(encoding="utf-8")
+        for match in MENTION_MODEL_CALL.finditer(text):
+            if _top_level_arg_count(text, match.end() - 1) < 3:
+                count += 1
+        offset = 0
+        for line in text.splitlines(keepends=True):
+            for match in RENDER_HTML_CALL.finditer(line):
+                if not _in_local_function_definition(line, match.start()):
+                    if not _is_survivor(file, views_root, text.count("\n", 0, offset) + 1) and not _enclosing_tag_has_lang(text, offset + match.start()):
+                        count += 1
+            offset += len(line)
+        # Local-function wrappers: a `RenderHtml(` inside a `string F(...) =>`
+        # definition is not itself a site, but each `F(` call site renders
+        # the body, so judge it on its enclosing element like a direct call.
+        for func_match in LOCAL_FUNCTION_DEF.finditer(text):
+            func_name, definition = func_match.group(1), func_match.group(0)
+            if not RENDER_HTML_CALL.search(definition):
+                continue
+            for call in re.finditer(r"\b" + re.escape(func_name) + r"\s*\(", text):
+                if func_match.start() <= call.start() < func_match.end() or _is_survivor(file, views_root, text.count("\n", 0, call.start()) + 1):
+                    continue
+                if not _enclosing_tag_has_lang(text, call.start()):
+                    count += 1
+    return count
+
+
+LOCAL_FUNCTION_DEF = re.compile(
+    r"(?m)^\s*(?:[\w<>\[\],\s]*\s+)?(\w+)\s*\([^()]*\)\s*=>.*$"
+)
+
+
+DIR_ATTR = re.compile(r'\bdir\s*=\s*"([^"]*)"')
+TEXT_DIRECTION_FOR = re.compile(r"\bTextDirection\.For\s*\(")
+
+
+def _strip_code_blocks(text: str) -> str:
+    """Blank out `@{ ... }` code blocks and `@functions { ... }` blocks
+    (both brace-balanced) and `@* ... *@` comments, preserving offsets,
+    so attribute scans see markup only. `@if`/`@foreach` openers keep
+    their markup and are not stripped."""
+    chars = list(text)
+    for opener, closer in (("@{", None), ("@functions", None), ("@*", "*@")):
+        start = 0
+        while True:
+            i = text.find(opener, start)
+            if i < 0:
+                break
+            if closer is not None:
+                end = text.find(closer, i + len(opener))
+                if end < 0:
+                    break
+                end += len(closer)
+            else:
+                # Brace-balanced: skip whitespace to the first `{`, then
+                # count from there (`@functions` has a space before it).
+                end = text.find("{", i + len(opener))
+                if end < 0:
+                    break
+                depth = 0
+                while end < len(text):
+                    if text[end] == "{":
+                        depth += 1
+                    elif text[end] == "}":
+                        depth -= 1
+                        if depth == 0:
+                            end += 1
+                            break
+                    end += 1
+            for j in range(i, end):
+                if chars[j] != "\n":
+                    chars[j] = " "
+            start = end
+    return "".join(chars)
+
+
+def count_dir_not_direction(views_root: Path | None = None) -> int:
+    """`dir` values not produced by TextDirection.For (the single source
+    of truth for direction, ADR 0018 / the TextDirection seam).
+
+    Counts every `dir="..."` attribute whose value is not a
+    `TextDirection.For(...)` call (inline, in `@(...)`, or as a
+    `Html.Raw($"dir=\\"..." dir from TextDirection.For")` interpolation),
+    nor a bare variable the file assigns from `TextDirection.For`. A
+    hard-coded `dir="rtl"` or a raw language-derived value counts.
+    Unquoted `dir=@...` renderings (the layout's expression form) are
+    not attribute values and are not counted. Matches inside `@{ }` code
+    blocks (e.g. a `sb.Append("dir=")` URL builder) are not attributes
+    and are skipped.
+    """
+    if views_root is None:
+        views_root = ROOT / "src/Kumunita.Web/Views"
+    count = 0
+    for file in files_under(views_root, "*.cshtml"):
+        text = file.read_text(encoding="utf-8")
+        assigned = set(re.findall(r"\b(\w+)\s*=[^;\n]*TextDirection\.For\s*\(", text))
+        markup = _strip_code_blocks(text)
+        for match in DIR_ATTR.finditer(markup):
+            value = match.group(1)
+            if TEXT_DIRECTION_FOR.search(value):
+                continue
+            bare = value.lstrip("@(").rstrip(")")
+            if re.fullmatch(r"[A-Za-z_]\w*", bare) and bare in assigned:
+                continue
             count += 1
+        # Interpolated `Html.Raw($"lang=\"..\" dir=\"{TextDirection.For(..)}\"")`
+        # shapes: the quoted `dir="` is inside a string literal, so DIR_ATTR
+        # cannot see it. A `dir=\"` whose interpolation contains no
+        # TextDirection.For before its closing `}` counts.
+        for match in re.finditer(r'dir=\\"\s*\{', text):
+            end = text.find("}", match.end())
+            if end >= 0 and not TEXT_DIRECTION_FOR.search(text[match.end() : end]):
+                count += 1
     return count
 
 
@@ -187,6 +382,7 @@ def measure() -> dict[str, int]:
         "email_bound_account_paths": count_email_bound_account_paths(),
         "kiosk_no_pause": count_kiosk_no_pause(),
         "guide_long_sentences_en": count_guide_long_sentences_en(),
+        "dir_not_direction": count_dir_not_direction(),
     }
 
 
