@@ -14,6 +14,8 @@
   "notifications.empty": "Ingenting endnu \u2014 ting, der h\u00E6nder dig, vises her.",
   "notifications.bell": "Notifikationer",
   "notifications.view": "Se",
+  "notifications.for": "for {0}",
+  "notifications.switch_to": "Skift til {0}",
   "notifications.accept": "Accept\u00E9r",
   "notifications.decline": "Afvis",
   "notifications.preferences.title": "Notifikationsindstillinger",

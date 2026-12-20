@@ -142,7 +142,31 @@ public sealed class NotificationsController(
             }
         }
 
-        return View(new NotificationsInboxViewModel(rows, rows.Count, todoCards));
+        // Helper-copy rows (ADR 0308 — a row written for a helper of a
+        // managed account's inbound notification carries OnBehalfOfId = the
+        // managed account) are enriched at read time with that account's
+        // display name, so the inbox can label them "for {name}" and offer
+        // to switch to {name} (the read-time name-map precedent of the
+        // todo.assign enrichment above). One profile read per distinct
+        // managed account; a missing / blank profile contributes no entry
+        // (the row renders without the label — never the subject id). A
+        // read only — the switch itself re-validates the live grant.
+        Dictionary<string, string>? onBehalfOfDisplayNames = null;
+        if (userInfo is not null)
+        {
+            onBehalfOfDisplayNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var ownerId in rows.Select(r => r.OnBehalfOfId)
+                         .Where(id => !string.IsNullOrWhiteSpace(id))
+                         .Select(id => id!)
+                         .Distinct())
+            {
+                var profile = await userInfo.GetProfileAsync(ownerId);
+                if (!string.IsNullOrWhiteSpace(profile?.DisplayName))
+                    onBehalfOfDisplayNames[ownerId] = profile.DisplayName.Trim();
+            }
+        }
+
+        return View(new NotificationsInboxViewModel(rows, rows.Count, todoCards, onBehalfOfDisplayNames));
     }
 
     /// <summary>

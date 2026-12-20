@@ -14,6 +14,8 @@
   "notifications.empty": "Rien pour l\u0027instant \u2014 les choses qui t\u0027arrivent appara\u00EEtront ici.",
   "notifications.bell": "Notifications",
   "notifications.view": "Voir",
+  "notifications.for": "pour {0}",
+  "notifications.switch_to": "Passer à {0}",
   "notifications.accept": "Accepter",
   "notifications.decline": "Refuser",
   "notifications.preferences.title": "Pr\u00E9f\u00E9rences de notification",

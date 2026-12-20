@@ -28,6 +28,18 @@ namespace Kumunita.Web.Models;
 /// seam is absent (the test harness).
 /// </para>
 /// <para>
+/// **<see cref="OnBehalfOfDisplayNames"/>** maps a <see cref="Notification.OnBehalfOfId"/>
+/// (the managed account a helper-copy row is "for") to that account's display
+/// name, resolved at read time through <c>IUserInfoService.GetProfileAsync</c>
+/// (ADR 0308 — the helper-copy display contract: the inbox labels the row
+/// "for {name}" and offers to switch to {name}, never the subject id). An
+/// entry is present only when a row carries <c>OnBehalfOfId</c> and the
+/// profile read produced a non-blank display name — a missing profile is a
+/// display gap (the row renders without the label), never a raw id.
+/// <c>null</c> when the controller's user-info seam is absent (the test
+/// harness) — the view guards on it.
+/// </para>
+/// <para>
 /// A **personal read** (C-M6·3): the recipient reads their own rows — the
 /// <c>RecipientId</c> is the whole access story; no <c>IAuthorizationService</c>
 /// call, no audit row (F11).
@@ -36,7 +48,8 @@ namespace Kumunita.Web.Models;
 public sealed record NotificationsInboxViewModel(
     IReadOnlyList<Notification> Notifications,
     int Count,
-    IReadOnlyDictionary<string, TodoCard> TodoCards);
+    IReadOnlyDictionary<string, TodoCard> TodoCards,
+    IReadOnlyDictionary<string, string>? OnBehalfOfDisplayNames = null);
 
 /// <summary>
 /// The live shape of a <c>todo.assign</c> notification's to-do, resolved at

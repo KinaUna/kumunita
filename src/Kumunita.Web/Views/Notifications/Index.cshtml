@@ -2,8 +2,33 @@
 @using Kumunita.Core.Notifications
 @using Kumunita.Core.Projects
 @using Kumunita.Web.Security
+@inject Kumunita.Core.Localization.ILocalizationService Localization
+@inject Kumunita.Core.Localization.ITranslationProvider Translation
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
 @{
     ViewData["Title"] = "Notifications";
+    // The helper-copy label templates (ADR 0308 — a row copied for a helper
+    // of a managed account's inbound notification). The kw-l TagHelper
+    // can't substitute a {0} slot, so the two templates are server-resolved
+    // in the viewer's effective language (the Groups/Index member-count
+    // precedent); the en floor keeps the render non-blank when no provider
+    // is available.
+    string onBehalfOfTemplate = "for {0}";
+    string switchToTemplate = "Switch to {0}";
+    if (Translation is not null)
+    {
+        try
+        {
+            var _onBehalfLang = await EffectiveLanguageCode.ResolveAsync(
+                HttpContextAccessor.HttpContext?.Request, Localization, Translation);
+            onBehalfOfTemplate = await Translation.GetAsync("notifications.for", _onBehalfLang);
+            switchToTemplate = await Translation.GetAsync("notifications.switch_to", _onBehalfLang);
+        }
+        catch
+        {
+            // Keep the English floor — never blank the label.
+        }
+    }
     int unread = Model.Notifications.Count(n => n.ReadAt is null);
     // ADR 0069 — the fixed status vocabulary's label keys (the same closed set
     // the TodoDetail view + the Kanban lane's Set-status select offer: None +
@@ -143,6 +168,38 @@
                                 }
                             </span>
                         </div>
+
+                        @* ADR 0308 — the helper-copy marker (OnBehalfOfId = the
+                           managed account a copy of their inbound
+                           notification was written for). The row is labelled
+                           "for {name}" with the display name the controller
+                           resolved at read time (the name map — never the
+                           subject id), and offers a Switch-to action: an
+                           antiforgery-covered POST to /acting-as/{ownerId}
+                           carrying the item's LinkPath as the return URL, so
+                           the helper answers as the managed account on the
+                           item itself. The switch re-validates the live
+                           grant (no new authorization on this form); a row
+                           whose name could not be resolved renders as the
+                           helper's own row (no label, no id). *@
+                        @if (!string.IsNullOrWhiteSpace(n.OnBehalfOfId)
+                                && Model.OnBehalfOfDisplayNames is not null
+                                && Model.OnBehalfOfDisplayNames.TryGetValue(n.OnBehalfOfId, out var onBehalfOfName)
+                                && !string.IsNullOrWhiteSpace(onBehalfOfName))
+                        {
+                            <p class="mt-2 mb-1 small text-muted">
+                                @onBehalfOfTemplate.Replace("{0}", onBehalfOfName)
+                            </p>
+                            <p class="mb-0 mt-2">
+                                <form method="post" action="@($"/acting-as/{n.OnBehalfOfId}")" class="m-0 d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="returnUrl" value="@n.LinkPath" />
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">
+                                        @switchToTemplate.Replace("{0}", onBehalfOfName)
+                                    </button>
+                                </form>
+                            </p>
+                        }
 
                         @* todo.assign rows (SourceId = the TodoItem.Id) carry a
                            structured card — the controller enriched them at

@@ -14,6 +14,8 @@
   "notifications.empty": "Nothing yet \u2014 things that happen to you will show up here.",
   "notifications.bell": "Notifications",
   "notifications.view": "View",
+  "notifications.for": "for {0}",
+  "notifications.switch_to": "Switch to {0}",
   "notifications.accept": "Accept",
   "notifications.decline": "Decline",
   "notifications.preferences.title": "Notification preferences",

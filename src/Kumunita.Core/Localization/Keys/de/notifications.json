@@ -14,6 +14,8 @@
   "notifications.empty": "Noch nichts \u2014 Dinge, die dir passieren, erscheinen hier.",
   "notifications.bell": "Benachrichtigungen",
   "notifications.view": "Ansehen",
+  "notifications.for": "für {0}",
+  "notifications.switch_to": "Zu {0} wechseln",
   "notifications.accept": "Annehmen",
   "notifications.decline": "Ablehnen",
   "notifications.preferences.title": "Benachrichtigungseinstellungen",

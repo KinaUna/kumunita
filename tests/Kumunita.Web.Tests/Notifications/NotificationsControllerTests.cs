@@ -491,6 +491,74 @@ public class NotificationsControllerTests(PostgresFixture fixture)
         Assert.IsType<BadRequestResult>(result);
     }
 
+    // ── 6 — ADR 0308 (FD6) — helper-copy rows resolve the managed account's name ─
+
+    /// <summary>
+    /// <c>GET /notifications</c> — a helper-copy row (the F12b
+    /// <c>OnBehalfOfId</c> copy of a managed account's inbound
+    /// notification) is enriched at read time with the managed account's
+    /// display name, so the inbox can label it "for {name}" without ever
+    /// rendering the subject id. The name-map is keyed by
+    /// <c>OnBehalfOfId</c>; a row without <c>OnBehalfOfId</c> contributes
+    /// nothing.
+    /// </summary>
+    [Fact]
+    public async Task GET_Notifications_Resolves_OnBehalfOf_Display_Names()
+    {
+        var store = await BootStoreAsync();
+        const string managed = "subj-managed-ingrid";
+        await PlantNotification(store, Actor, NotificationKinds.PostReply,
+            key: "notification:post.reply:ob-1", readAt: null,
+            onBehalfOfId: managed, linkPath: "/posts/post-1#reply-9");
+        // An ordinary row of the helper's own — no copy marker.
+        await PlantNotification(store, Actor, NotificationKinds.PostReply,
+            key: "notification:post.reply:ob-own", readAt: null);
+
+        var userInfo = Substitute.For<IUserInfoService>();
+        userInfo.GetProfileAsync(managed)
+            .Returns(Task.FromResult<Profile?>(new Profile { SubjectId = managed, DisplayName = "Ingrid Hansen" }));
+
+        var controller = Build(store, userInfo);
+        var result = await controller.Index();
+
+        var view = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<NotificationsInboxViewModel>(view.ViewData.Model);
+        Assert.Equal(2, vm.Notifications.Count);
+        // The helper-copy row's name resolves from the profile read; the
+        // ordinary row adds nothing to the map.
+        Assert.Equal("Ingrid Hansen", Assert.Single(vm.OnBehalfOfDisplayNames).Value);
+        Assert.True(vm.OnBehalfOfDisplayNames.TryGetValue(managed, out var name));
+        Assert.Equal("Ingrid Hansen", name);
+    }
+
+    /// <summary>
+    /// The name-map enrichment degrades gracefully: a managed account
+    /// whose profile cannot be read (no profile row) contributes no
+    /// entry — the row renders without the "for {name}" label rather
+    /// than a raw subject id (ADR 0308 D4 display discipline).
+    /// </summary>
+    [Fact]
+    public async Task GET_Notifications_OnBehalfOf_Without_Profile_Omits_Name()
+    {
+        var store = await BootStoreAsync();
+        const string managed = "subj-managed-noprofile";
+        await PlantNotification(store, Actor, NotificationKinds.PostReply,
+            key: "notification:post.reply:ob-noprofile", readAt: null,
+            onBehalfOfId: managed);
+
+        var userInfo = Substitute.For<IUserInfoService>();
+        userInfo.GetProfileAsync(managed)
+            .Returns(Task.FromResult<Profile?>(null));
+
+        var controller = Build(store, userInfo);
+        var result = await controller.Index();
+
+        var view = Assert.IsType<ViewResult>(result);
+        var vm = Assert.IsType<NotificationsInboxViewModel>(view.ViewData.Model);
+        Assert.Single(vm.Notifications);
+        Assert.Empty(vm.OnBehalfOfDisplayNames);
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -557,7 +625,8 @@ public class NotificationsControllerTests(PostgresFixture fixture)
     }
 
     private static async Task PlantNotification(IDocumentStore store, string recipientId, string kind,
-        string key, DateTimeOffset? readAt, DateTimeOffset? created = null)
+        string key, DateTimeOffset? readAt, DateTimeOffset? created = null,
+        string? onBehalfOfId = null, string? linkPath = null)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var w = store.OpenSession(new Marten.Services.SessionOptions());
@@ -572,6 +641,8 @@ public class NotificationsControllerTests(PostgresFixture fixture)
             Body = "B",
             Created = created ?? DateTimeOffset.UtcNow,
             ReadAt = readAt,
+            OnBehalfOfId = onBehalfOfId,
+            LinkPath = linkPath,
         });
         await w.SaveChangesAsync(ct);
     }
