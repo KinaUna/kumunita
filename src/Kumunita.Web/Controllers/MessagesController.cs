@@ -1,3 +1,4 @@
+using Kumunita.Core.Authorization;
 using Kumunita.Core.Localization;
 using Kumunita.Core.Messaging;
 using Kumunita.Core.UserInfo;
@@ -60,7 +61,16 @@ public sealed class MessagesController(
     // raw key); DI always supplies the live ILocalizationService +
     // ITranslationProvider in the app.
     ILocalizationService? localization = null,
-    ITranslationProvider? translationProvider = null) : Controller
+    ITranslationProvider? translationProvider = null,
+    // ADR 0308 D9 — the per-request acting-as marker: while a helper acts
+    // for a managed account, the list / thread / mark-read lanes read the
+    // managed account's conversations (the signed-in subject is the
+    // fallback when no switch is set). The reply lane keeps passing the
+    // signed-in subject so the service's acting-as authorship seam (ADR
+    // 0308 D4) resolves the FD2 pair. Optional (trailing, the CS1736 idiom)
+    // so existing test-construction sites keep compiling; DI always
+    // supplies the live scoped instance.
+    IActingAsContext? actingAs = null) : Controller
 {
     private readonly ILogger<MessagesController> _logger = logger;
     private readonly IMessagingService _messaging = messaging;
@@ -68,6 +78,22 @@ public sealed class MessagesController(
     private readonly IProfileSettingsService _profileSettings = profileSettings;
     private readonly ILocalizationService? _localization = localization;
     private readonly ITranslationProvider? _translationProvider = translationProvider;
+    private readonly IActingAsContext? _actingAs = actingAs;
+
+    /// <summary>
+    /// The subject the list / thread / mark-read lanes read for: the managed
+    /// account the acting-as marker names, or the signed-in subject when no
+    /// switch is set (ADR 0308 D9 — the marker is per-request and validated
+    /// against a live grant on every request; the cookie is never trusted
+    /// as standing).
+    /// </summary>
+    private string? ReadSubjectId()
+    {
+        var ownerId = _actingAs?.ActingAsOwnerId;
+        return string.IsNullOrWhiteSpace(ownerId)
+            ? KumunitaPrincipal.SubjectId(User)
+            : ownerId;
+    }
 
     /// <summary>
     /// Resolve a UI-string template in the resident's effective language and
@@ -99,7 +125,7 @@ public sealed class MessagesController(
     [HttpGet("/messages")]
     public async Task<IActionResult> Index(int? page)
     {
-        var actorId = KumunitaPrincipal.SubjectId(User);
+        var actorId = ReadSubjectId();
         if (actorId is null)
             return NotFound();
 
@@ -163,7 +189,7 @@ public sealed class MessagesController(
     [HttpPost("/messages/open")]
     public async Task<IActionResult> Open([FromForm] string? otherId)
     {
-        var actorId = KumunitaPrincipal.SubjectId(User);
+        var actorId = ReadSubjectId();
         if (actorId is null)
             return NotFound();
 
@@ -210,7 +236,7 @@ public sealed class MessagesController(
     [HttpGet("/messages/{id}")]
     public async Task<IActionResult> Thread(string id, int? page)
     {
-        var actorId = KumunitaPrincipal.SubjectId(User);
+        var actorId = ReadSubjectId();
         if (actorId is null)
             return NotFound();
 

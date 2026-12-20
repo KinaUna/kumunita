@@ -1,3 +1,4 @@
+using Kumunita.Core.Authorization;
 using Kumunita.Core.Notifications;
 using Kumunita.Core.Pages;
 using Kumunita.Core.Projects;
@@ -67,8 +68,30 @@ public sealed class NotificationsController(
     IUserInfoService? userInfo = null,
     IProfileSettingsService? profileSettings = null,
     IGroupService? groupService = null,
-    IPageService? pages = null) : Controller
+    IPageService? pages = null,
+    // ADR 0308 D9 — the per-request acting-as marker: while a helper acts
+    // for a managed account, the inbox + mark-read lanes read the managed
+    // account's rows (the signed-in subject is the fallback when no switch
+    // is set). Optional (trailing, the CS1736 idiom) so existing
+    // test-construction sites keep compiling; DI always supplies the live
+    // scoped instance.
+    IActingAsContext? actingAs = null) : Controller
 {
+    /// <summary>
+    /// The subject the inbox / mark-read lanes read for: the managed
+    /// account the acting-as marker names, or the signed-in subject when no
+    /// switch is set (ADR 0308 D9 — the marker is per-request and validated
+    /// against a live grant on every request; the cookie is never trusted
+    /// as standing).
+    /// </summary>
+    private string? ReadSubjectId()
+    {
+        var ownerId = actingAs?.ActingAsOwnerId;
+        return string.IsNullOrWhiteSpace(ownerId)
+            ? KumunitaPrincipal.SubjectId(User)
+            : ownerId;
+    }
+
     /// <summary>
     /// <c>GET /notifications</c> — the inbox (design doc §6.4 route 1,
     /// F11): the caller's most recent 50 rows, newest-first (C-M6·8). A
@@ -78,7 +101,7 @@ public sealed class NotificationsController(
     [HttpGet("/notifications")]
     public async Task<IActionResult> Index()
     {
-        var actorId = KumunitaPrincipal.SubjectId(User);
+        var actorId = ReadSubjectId();
         if (string.IsNullOrEmpty(actorId))
             return NotFound();
 
@@ -131,7 +154,7 @@ public sealed class NotificationsController(
     [HttpGet("/notifications/unread-count")]
     public async Task<IActionResult> UnreadCount()
     {
-        var actorId = KumunitaPrincipal.SubjectId(User);
+        var actorId = ReadSubjectId();
         if (string.IsNullOrEmpty(actorId))
             return NotFound();
 
@@ -150,7 +173,7 @@ public sealed class NotificationsController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkAllRead()
     {
-        var actorId = KumunitaPrincipal.SubjectId(User);
+        var actorId = ReadSubjectId();
         if (string.IsNullOrEmpty(actorId))
             return NotFound();
 
@@ -170,7 +193,7 @@ public sealed class NotificationsController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkRead(string id)
     {
-        var actorId = KumunitaPrincipal.SubjectId(User);
+        var actorId = ReadSubjectId();
         if (string.IsNullOrEmpty(actorId))
             return NotFound();
 
@@ -190,7 +213,7 @@ public sealed class NotificationsController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkUnread(string id)
     {
-        var actorId = KumunitaPrincipal.SubjectId(User);
+        var actorId = ReadSubjectId();
         if (string.IsNullOrEmpty(actorId))
             return NotFound();
 
