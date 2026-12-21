@@ -35,6 +35,7 @@
   "languages.confirm_remove": "Fjern {0}? Dens overs\u00E6ttelsesr\u00E6kker beholdes og gendannes, hvis sproget tilf\u00F8jes igen.",
   "languages.rtl_warning": "Det er fint at tilf\u00F8je et sprog, der skrives fra h\u00F8jre mod venstre (som arabisk eller hebraisk) \u2014 men layoutet er kun delvist tilpasset h\u00F8jre-til-venstre, indtil CSS-overgangen til logiske egenskaber er f\u00E6rdig. Indtil da kan nogle afstande og justeringer se spejlede ud.",
   "languages.reviewed": "{n} % gennemg\u00E5et",
+  "languages.reviewed_count": "{a} af {b} gennemg\u00e5et",
   "translations.needs_review": "Skal gennemg\u00E5s",
   "translations.needs_review_active": "Viser n\u00F8gler, der stadig skal gennemg\u00E5s",
   "translations.needs_review_clear": "Vis alle n\u00F8gler",

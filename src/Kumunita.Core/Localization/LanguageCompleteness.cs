@@ -15,11 +15,16 @@ namespace Kumunita.Core.Localization;
 /// stored text that differs from the bundled baseline (the resident's own
 /// edit through the editor). <see cref="ReviewedPercent"/> is the share of
 /// the `en` universe that is reviewed, whole-number percent, 0 when the
-/// universe is empty.
+/// universe is empty. <see cref="ReviewedCount"/> / <see cref="TotalKeys"/>
+/// carry the same reviewed definition as a fraction, so a handful of fixes
+/// moves observably on a large universe where the whole-number percent
+/// still reads 0.
 /// </para>
 /// </summary>
 public sealed record LanguageCompleteness(
     string LanguageCode,
     IReadOnlyList<string> PresentKeys,
     IReadOnlyList<string> MissingKeys,
-    int ReviewedPercent = 0);
+    int ReviewedPercent = 0,
+    int ReviewedCount = 0,
+    int TotalKeys = 0);

@@ -35,6 +35,7 @@
   "languages.confirm_remove": "Remove {0}? Its translation rows are retained and will be restored if the language is re-added.",
   "languages.rtl_warning": "Adding a right-to-left language (such as Arabic or Hebrew) is fine \u2014 but the layout is partly right-to-left only until the CSS logical-properties sweep lands. Until then, some spacing and alignment may look mirrored.",
   "languages.reviewed": "{n} % reviewed",
+  "languages.reviewed_count": "{a} of {b} reviewed",
   "translations.needs_review": "Needs review",
   "translations.needs_review_active": "Showing keys that still need review",
   "translations.needs_review_clear": "Show all keys",

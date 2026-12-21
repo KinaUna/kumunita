@@ -35,6 +35,7 @@
   "languages.confirm_remove": "{0} entfernen? Ihre \u00DCbersetzungszeilen bleiben erhalten und werden wiederhergestellt, wenn die Sprache erneut hinzugef\u00FCgt wird.",
   "languages.rtl_warning": "Das Hinzuf\u00FCgen einer Sprache von rechts nach links (wie Arabisch oder Hebr\u00E4isch) ist unproblematisch \u2014 aber das Layout ist nur teilweise rechtsb\u00FCndig, bis die CSS-Umstellung auf logische Eigenschaften abgeschlossen ist. Bis dahin k\u00F6nnen einige Abst\u00E4nde und Ausrichtungen gespiegelt aussehen.",
   "languages.reviewed": "{n} % gepr\u00FCft",
+  "languages.reviewed_count": "{a} von {b} gepr\u00fcft",
   "translations.needs_review": "Pr\u00FCfung ausstehend",
   "translations.needs_review_active": "Zeigt Schl\u00FCssel, die noch gepr\u00FCft werden m\u00FCssen",
   "translations.needs_review_clear": "Alle Schl\u00FCssel anzeigen",

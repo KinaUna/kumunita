@@ -35,6 +35,7 @@
   "languages.confirm_remove": "Retirer {0} ? Ses lignes de traduction sont conserv\u00E9es et seront restaur\u00E9es si la langue est r\u00E9ajout\u00E9e.",
   "languages.rtl_warning": "Ajouter une langue de droite \u00E0 gauche (comme l\u0027arabe ou l\u0027h\u00E9breu) ne pose pas de probl\u00E8me \u2014 mais la mise en page n\u0027est que partiellement adapt\u00E9e \u00E0 droite \u00E0 gauche tant que la conversion CSS vers des propri\u00E9t\u00E9s logiques n\u0027est pas termin\u00E9e. Jusque-l\u00E0, certains espacements et alignements peuvent para\u00EEtre invers\u00E9s.",
   "languages.reviewed": "{n} % v\u00E9rifi\u00E9es",
+  "languages.reviewed_count": "{a} sur {b} v\u00e9rifi\u00e9es",
   "translations.needs_review": "\u00C0 v\u00E9rifier",
   "translations.needs_review_active": "Affichage des cl\u00E9s qui attendent encore une v\u00E9rification",
   "translations.needs_review_clear": "Afficher toutes les cl\u00E9s",

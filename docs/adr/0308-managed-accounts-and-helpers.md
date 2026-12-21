@@ -187,3 +187,12 @@ written, they do not revise them.
   survives its requester pseudonymised — `RequesterId` becomes the erasure
   tombstone, attestation, dates and approving admin kept under audit
   retention, and the row is erased only with the managed account itself.
+- **"% reviewed" is shown as a fraction, not only a percent.** The
+  whole-number percent over the full `en` universe (~2,946 keys) still
+  reads `0 %` after a handful of community fixes, so the admin languages
+  page also renders the reviewed count ("{a} of {b} reviewed"). The count
+  and the percent share the same reviewed definition (not on
+  `_unreviewed.json`, or a stored text differing from the bundled
+  baseline); `ReviewedPercent`'s integer semantics are unchanged. Chosen
+  over a one-decimal display because the fraction is the observable the
+  translator journey actually needs.

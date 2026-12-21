@@ -96,6 +96,8 @@ public sealed class LanguagesController(
                 PresentKeys      = completeness.PresentKeys,
                 MissingKeys      = completeness.MissingKeys,
                 ReviewedPercent  = completeness.ReviewedPercent,
+                ReviewedCount    = completeness.ReviewedCount,
+                TotalKeys        = completeness.TotalKeys,
             });
         }
 
@@ -504,6 +506,8 @@ public sealed class LanguagesController(
         public IReadOnlyList<string> PresentKeys { get; init; } = Array.Empty<string>();
         public IReadOnlyList<string> MissingKeys { get; init; } = Array.Empty<string>();
         public int ReviewedPercent { get; init; }
+        public int ReviewedCount { get; init; }
+        public int TotalKeys { get; init; }
     }
 
     // U6 (ML-UI): the key-managed editor (FACES L5). Same D6-5 pattern as the

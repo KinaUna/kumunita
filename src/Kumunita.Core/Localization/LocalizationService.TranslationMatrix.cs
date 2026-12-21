@@ -91,11 +91,14 @@ public partial class LocalizationService
 
         var missingStringKeys = enKeys.Except(presentStringKeys).OrderBy(k => k).ToList();
 
+        var (reviewedCount, reviewedPercent) = ReviewedStats(enKeys, allStringRows, languageCode);
         return new LanguageCompleteness(
             languageCode,
             presentStringKeys.OrderBy(k => k).ToList(),
             missingStringKeys,
-            ReviewedPercent(enKeys, allStringRows, languageCode));
+            reviewedPercent,
+            reviewedCount,
+            enKeys.Count);
     }
 
     // The share of the `en` universe that is reviewed (ADR 0005): a key is
@@ -103,13 +106,13 @@ public partial class LocalizationService
     // a community override row exists — a stored text that differs from the
     // bundled baseline (KnownTranslationKeys). A stored row that still
     // equals the baseline is unreviewed. 0 when the universe is empty.
-    private static int ReviewedPercent(
+    private static (int ReviewedCount, int ReviewedPercent) ReviewedStats(
         HashSet<string> enKeys,
         IReadOnlyList<TranslationResource> allStringRows,
         string languageCode)
     {
         if (enKeys.Count == 0)
-            return 0;
+            return (0, 0);
 
         var unreviewed = UnreviewedKeys.For(languageCode);
         var baseline = languageCode switch
@@ -141,7 +144,10 @@ public partial class LocalizationService
                 reviewed++;
             }
         }
-        return reviewed * 100 / enKeys.Count;
+        // The count travels with the percent (same reviewed definition) so
+        // the admin surface can show the fraction that moves on a handful
+        // of fixes; the percent keeps its whole-number semantics.
+        return (reviewed, reviewed * 100 / enKeys.Count);
     }
 
     // ── ADR 0044: the bundled baseline read + the create-if-missing seed ──

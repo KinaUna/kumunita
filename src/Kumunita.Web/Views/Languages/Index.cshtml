@@ -31,8 +31,12 @@
     var downloadTitle = Translation is null ? "Download this language's UI strings as a CSV file" :
         await Translation.GetAsync("translations.bulk.export_title", effLang);
     // The reviewed-percent template carries an inlined value ({n}) —
-    // server-resolved (the kw-l TagHelper does not interpolate).
+    // server-resolved (the kw-l TagHelper does not interpolate). The
+    // reviewed-count template carries two ({a} of {b}) — the fraction that
+    // moves when a handful of strings are fixed, where the whole-number
+    // percent over the full universe still reads 0 (ADR 0005).
     var reviewedTemplate = Translation is null ? "{n} % reviewed" : await Translation.GetAsync("languages.reviewed", effLang);
+    var reviewedCountTemplate = Translation is null ? "{a} of {b} reviewed" : await Translation.GetAsync("languages.reviewed_count", effLang);
 }
 
 <h1><kw-l key="languages.title">Languages</kw-l></h1>
@@ -140,6 +144,7 @@
                     </td>
                     <td data-label="@thUiStrings">
                         <span class="small">@reviewedTemplate.Replace("{n}", row.ReviewedPercent.ToString())</span>
+                        <span class="text-muted small">· @reviewedCountTemplate.Replace("{a}", row.ReviewedCount.ToString()).Replace("{b}", row.TotalKeys.ToString())</span>
                     </td>
                     <td class="text-nowrap kmb-actions">
                         <div class="btn-group btn-group-sm" role="group">
