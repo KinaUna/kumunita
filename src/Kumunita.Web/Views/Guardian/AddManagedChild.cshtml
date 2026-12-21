@@ -26,8 +26,8 @@
             <div asp-validation-summary="All" class="text-danger mb-3"></div>
 
             <div class="mb-3">
-                <label asp-for="DisplayName" class="form-label"><kw-l key="common.display_name">Display name</kw-l></label>
-                <input asp-for="DisplayName" class="form-control" maxlength="100" required />
+                <label for="ManagedDisplayName" class="form-label"><kw-l key="common.display_name">Display name</kw-l></label>
+                <input id="ManagedDisplayName" asp-for="DisplayName" class="form-control" maxlength="100" required />
                 <span asp-validation-for="DisplayName" class="text-danger"></span>
             </div>
 
@@ -45,8 +45,8 @@
                     <li><kw-l key="guardian.consent.duties_data">This data is fully isolated to this community's own instance and will never be sold, profiled, or used for advertising.</kw-l></li>
                 </ul>
                 <div class="form-check">
-                    <input asp-for="GuardianConsent" value="true" class="form-check-input" required />
-                    <label asp-for="GuardianConsent" class="form-check-label"><kw-l key="guardian.consent.checkbox">I consent to the processing of my child's data under these terms.</kw-l></label>
+                    <input id="ManagedGuardianConsent" asp-for="GuardianConsent" value="true" class="form-check-input" required />
+                    <label for="ManagedGuardianConsent" class="form-check-label"><kw-l key="guardian.consent.checkbox">I consent to the processing of my child's data under these terms.</kw-l></label>
                     <span asp-validation-for="GuardianConsent" class="text-danger"></span>
                 </div>
             </div>
