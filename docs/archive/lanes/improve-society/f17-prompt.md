@@ -74,7 +74,7 @@ that no longer traces to a commit or test. Verify, don't assume:
 - **Cite ADRs, never unit codes** in prose where the ADR states it.
   Run `pwsh tools/devx/devx-check.ps1` and keep it green; regenerate
   `docs/dev/code-map.md` if a doc move changes the map.
-- **Doc conventions** ([`docs/DOCS-CONVENTIONS.md`](../../DOCS-CONVENTIONS.md)):
+- **Doc conventions** ([`docs/DOCS-CONVENTIONS.md`](../../../DOCS-CONVENTIONS.md)):
   front-matter, abstract, links, archive tier rules. Guide edits must
   keep sentences ≤ 25 words in `en` (`society-measure.py --check`).
 - **Open questions are asked, not decided.** A `// TODO ❓` is a

@@ -32,7 +32,7 @@ The plan is
 [`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F12, F14–F16c are landed (F07 was dropped — FD5).**
 Your unit is F13 (plan's units table, F13 row). The six cards live in
-[`docs/archive/lanes/improve-society/plan-improve-society.md`](../../archive/lanes/improve-society/plan-improve-society.md)
+[`docs/archive/lanes/improve-society/plan-improve-society.md`](plan-improve-society.md)
 rows I09, I10, I15–I18 — read each card before starting it. Do not
 touch F17's docs truth pass.
 
