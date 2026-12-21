@@ -6,9 +6,9 @@ En administreret konto er en konto for en nabo uden e-mail og uden eget login, s
 
 **Sådan anmoder du om en.** Åbn **Anmod om en administreret konto**, indtast personens navn, læs den samtykkeerklæring, du bekræfter, sæt fluebenet, og klik på **Send anmodning**. En community-administrator gennemgår hver anmodning — intet går udad, før den er godkendt.
 
-**Hvad hjælperen kan.** Hjælperen handler som personen, via kontakten « Handl som denne person ». Hjælperen kan læse, takke ja til arrangementer, opslå, svare, kommentere, reagere, skrive beskeder og låne inventar. Det er den hele liste.
+**Hvad hjælperen kan.** Hjælperen handler som personen, via kontakten « Handl som denne person ». Hjælperen kan læse, takke ja til arrangementer, opslå, svare, kommentere, reagere, skrive beskeder og låne inventar. Det er den hele liste. Tænding er påkrævet: med kontakten slukket handler hjælperen kun som sig selv, aldrig som personen. Hver handling kontrolleres mod hjælperens berettigelse på skrivetidspunktet; en handling uden for omfanget afvises.
 
-**Hvad hjælperen ikke kan.** Hjælperen kan ikke administrere kontoen selv, ændre dens berettigelse, eksportere eller slette dens data, eller stemme ved fællesskabets beslutninger. En community-administrator kan indskrænke hjælperens omfang — fjerne handlinger — men aldrig udvide det.
+**Hvad hjælperen ikke kan.** Hjælperen kan ikke administrere kontoen selv, ændre dens berettigelse, eksportere eller slette dens data, eller stemme ved fællesskabets beslutninger. En community-administrator kan indskrænke hjælperens omfang — fjerne handlinger — men aldrig udvide det. En hjælper kan anmode om en kopi eller sletning af personens data, men kun en community-administrator udfører den.
 
 **Personens egne regler.** Den administrerede konto er en forfatter: personens eget synlighedsvalg er absolut, og hjælperens berettigelse overstrømmer dem aldrig. Hjælperen læser aldrig de indhold, personen ikke har delt.
 

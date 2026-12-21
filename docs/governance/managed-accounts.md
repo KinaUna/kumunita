@@ -9,7 +9,7 @@ related:
   - docs/adr/0308-managed-accounts-and-helpers.md
   - docs/guides/CONVENTIONS.md
 lane: improve-society
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 > **Abstract:** the managed-account governance guidance for the neighborhood —
@@ -91,6 +91,10 @@ Reviewed by (community admin): ________   Date: ____________
 
 A helper acts **as** the managed person, through an explicit "Acting as"
 switch — never silently, and never without the person's knowledge:
+Switching on is required: with the switch off, the helper is themself and
+holds no delegated standing. Each action is checked against the live grant
+at the moment of writing; an action outside the scope is refused and the
+refusal is audited.
 
 - **Both identities always visible.** Every post, reply, RSVP, message, and
   check-out the helper makes on the person's behalf carries "· via {helper}".
@@ -98,7 +102,9 @@ switch — never silently, and never without the person's knowledge:
 - **The scope is the preset, narrowable only.** The helper may read, RSVP,
   post, reply, comment, react, message, and check out inventory — nothing
   else. Account management, grant changes, export, delete, and voting are
-  never in the preset.
+  never in the preset. A helper may *request* a managed person's data export
+  or deletion in the app; only a GlobalAdmin carries it out, with an audit
+  row per step.
 - **The standing is time-boxed.** The grant runs 12 months. Renewal is a
   deliberate act (a notification opens the window 30 days before expiry), not
   a silent extension.

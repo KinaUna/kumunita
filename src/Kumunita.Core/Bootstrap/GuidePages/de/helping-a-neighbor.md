@@ -6,9 +6,9 @@ Ein verwaltetes Konto ist ein Konto für eine nachbarin oder einen nachbarn ohne
 
 **So beantragst du eines.** Öffne **Ein verwaltetes Konto anfordern**, gib den Namen der Person ein, lies die Zustimmung, die du bestätigst, setze das Häkchen und klicke auf **Anfrage senden**. Ein Community-Admin prüft jede Anfrage — nach außen passiert nichts, bis sie genehmigt wird.
 
-**Was der Helper tun kann.** Der Helper handelt als die Person, über den Schalter „Als dieser Person handeln". Der Helper darf lesen, Event-Teilnahmen zusagen, Beiträge veröffentlichen, antworten, kommentieren, reagieren, Nachrichten schreiben und Inventar ausleihen. Das ist die ganze Liste.
+**Was der Helper tun kann.** Der Helper handelt als die Person, über den Schalter „Als dieser Person handeln“. Der Helper darf lesen, Event-Teilnahmen zusagen, Beiträge veröffentlichen, antworten, kommentieren, reagieren, Nachrichten schreiben und Inventar ausleihen. Das ist die ganze Liste. Das Einschalten ist erforderlich: Mit ausgeschaltetem Schalter handelt der Helper nur als sich selbst, niemals als die Person. Jede Aktion wird beim Schreiben gegen die Berechtigung des Helpers geprüft; eine Aktion außerhalb des Umfangs wird verweigert.
 
-**Was der Helper nicht tun kann.** Der Helper kann das Konto nicht verwalten, seine Berechtigung nicht ändern, dessen Daten nicht exportieren oder löschen und nicht bei Entscheidungen der Gemeinschaft abstimmen. Ein Community-Admin kann den Umfang des Helpers einschränken — Aktionen entfernen — aber nie erweitern.
+**Was der Helper nicht tun kann.** Der Helper kann das Konto nicht verwalten, seine Berechtigung nicht ändern, dessen Daten nicht exportieren oder löschen und nicht bei Entscheidungen der Gemeinschaft abstimmen. Ein Community-Admin kann den Umfang des Helpers einschränken — Aktionen entfernen — aber nie erweitern. Ein Helper kann eine Kopie oder Löschung der Daten der Person anfordern, aber nur ein Community-Admin führt sie aus.
 
 **Die eigenen Regeln der Person.** Das verwaltete Konto ist eine Autorin oder ein Autor: Die eigenen Sichtbarkeitsentscheidungen sind absolut, und die Berechtigung des Helpers überstimmt sie nie. Der Helper liest nie Inhalte, die die Person nicht geteilt hat.
 
