@@ -1,12 +1,12 @@
 ---
 id: f02-prompt
 title: "Prompt: IMPROVE-SOCIETY F02 — the IActingAuthorship seam"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society-fix
 updated: 2026-12-16

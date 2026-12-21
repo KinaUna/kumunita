@@ -1,12 +1,12 @@
 ---
 id: f12a-prompt
 title: "Prompt: IMPROVE-SOCIETY F12a — never mail a managed account: the email nudge skips Profile.IsManaged, the inbox row stays"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
 lane: improve-society-fix
 updated: 2026-12-18
 landed: 6004a723
@@ -35,7 +35,7 @@ stamped as `c7f09662`. Your baseline is whatever `development` is at the
 time you start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F11 are landed (F07 was dropped — FD5).** Your unit is
 F12a (plan's units table, F12a row).
 

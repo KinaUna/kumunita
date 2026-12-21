@@ -1,12 +1,12 @@
 ---
 id: f01-prompt
 title: "Prompt: IMPROVE-SOCIETY F01 — no marker ⇒ no grant"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society-fix
 updated: 2026-12-16

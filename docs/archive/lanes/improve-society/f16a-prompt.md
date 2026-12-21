@@ -1,12 +1,12 @@
 ---
 id: f16a-prompt
 title: "Prompt: IMPROVE-SOCIETY F16a — the consent record survives its requester"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society-fix
 updated: 2026-12-20
@@ -31,7 +31,7 @@ the commit you start from** — F15 landed as `bc52d5e4`, stamped as
 start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F15 are landed (F07 was dropped — FD5).** Your unit is
 F16a (plan's units table, F16a row, FD7 line 59). Do not touch
 F16b/F16c's data-rights seam, F13's missing units, or any view.
@@ -108,7 +108,7 @@ agreement with `HandledTypes`.
 
 ## Files to read first
 
-- `docs/plans-milestones/plan-improve-society-fix.md` — F16a row
+- `docs/archive/lanes/improve-society/plan-improve-society-fix.md` — F16a row
   (≈line 111) and FD7 (≈line 59).
 - `src/Kumunita.Core/Identity/ResidentAccountRowsEraser.cs` —
   blocks 10–12 (pseudonymize shape), block 16, `HandledTypes`.

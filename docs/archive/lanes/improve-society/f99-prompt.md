@@ -1,12 +1,12 @@
 ---
 id: f99-prompt
 title: "Prompt: IMPROVE-SOCIETY F99 — cold read"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/archive/lanes/improve-society/plan-improve-society.md
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
   - docs/adr/0308-managed-accounts-and-helpers.md
@@ -33,7 +33,7 @@ Wolverine; server-rendered Razor). Start from `development` and
 start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F16c, F13 and F17 are landed (F07 was dropped — FD5).**
 Your unit is F99 (plan's units table, F99 row). This is a **cold read**,
 not a build: fresh eyes on a running instance, the journeys as written.

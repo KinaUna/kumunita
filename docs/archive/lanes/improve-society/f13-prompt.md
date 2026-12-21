@@ -1,12 +1,12 @@
 ---
 id: f13-prompt
 title: "Prompt: IMPROVE-SOCIETY F13 — land the six missing units (I09, I10, I15–I18)"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/archive/lanes/improve-society/plan-improve-society.md
 lane: improve-society-fix
 updated: 2026-12-21
@@ -29,7 +29,7 @@ stamped as `466f5c6a`. Your baseline is whatever `development` is at
 the time you start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F12, F14–F16c are landed (F07 was dropped — FD5).**
 Your unit is F13 (plan's units table, F13 row). The six cards live in
 [`docs/archive/lanes/improve-society/plan-improve-society.md`](../../archive/lanes/improve-society/plan-improve-society.md)

@@ -1,12 +1,12 @@
 ---
 id: f15-prompt
 title: "Prompt: IMPROVE-SOCIETY F15 — `ugc_render_no_lang` scans every view again"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
 lane: improve-society-fix
 updated: 2026-12-20
 landed: bc52d5e4
@@ -36,7 +36,7 @@ the commit you start from** — F12d landed as `87770180`, stamped as
 start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F12d, F14 are landed (F07 was dropped — FD5).** Your
 unit is F15 (plan's units table, F15 row). It depends on **F11**
 (landed — notice/weekly `lang`/`dir` are fixed, so the new scan

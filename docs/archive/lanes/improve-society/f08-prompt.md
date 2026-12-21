@@ -1,12 +1,12 @@
 ---
 id: f08-prompt
 title: "Prompt: IMPROVE-SOCIETY F08 — _Byline resolves the helper's display name from ActedById (the visible fix)"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society-fix
 updated: 2026-12-17
@@ -36,7 +36,7 @@ group-messages lanes through the seam; the whole Core grep closed),
 stamped as `0bf63691`. Your baseline is whatever `development` is at
 the time you start; say so in the commit body.
 
-The plan is [`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+The plan is [`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06 are landed (F07 was dropped — FD5).** Your unit is F08 (plan's
 units table, F08 row): the "via" label's visible fix. F09 (the "via"
 label on replies / to-do comments / message threads) depends on F08 —

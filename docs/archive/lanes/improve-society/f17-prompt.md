@@ -1,12 +1,12 @@
 ---
 id: f17-prompt
 title: "Prompt: IMPROVE-SOCIETY F17 — docs truth pass"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/adr/0308-managed-accounts-and-helpers.md
   - docs/SECURITY-AUDIT.md
 lane: improve-society-fix
@@ -32,7 +32,7 @@ baseline is whatever `development` is at the time you start; say so
 in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F16c and F13 are landed (F07 was dropped — FD5).**
 Your unit is F17 (plan's units table, F17 row). **Docs only — no code
 changes.** Do not start F99's cold read.

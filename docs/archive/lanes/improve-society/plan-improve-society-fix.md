@@ -1,9 +1,9 @@
 ---
 id: plan-improve-society-fix
 title: "Plan: IMPROVE-SOCIETY fix round — close the scale-A seams"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society.md
@@ -12,7 +12,7 @@ related:
   - docs/SECURITY-AUDIT.md
   - docs/philosophy/anti-patterns.md
 lane: improve-society
-updated: 2026-12-15
+updated: 2026-12-21
 ---
 
 > **Abstract:** the follow-on round of IMPROVE-SOCIETY scale A. An independent

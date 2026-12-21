@@ -1,12 +1,12 @@
 ---
 id: f11-prompt
 title: "Prompt: IMPROVE-SOCIETY F11 — Notice + weekly lang/dir: the swap returns the language of the text it chose"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
 lane: improve-society-fix
 updated: 2026-12-17
 landed: 8682207d
@@ -36,7 +36,7 @@ baseline is whatever `development` is at the time you start; say so in
 the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F10 are landed (F07 was dropped — FD5).** Your unit is
 F11 (plan's units table, F11 row; evidence M1): the `lang`/`dir` fix.
 

@@ -1,12 +1,12 @@
 ---
 id: f16b-prompt
 title: "Prompt: IMPROVE-SOCIETY F16b — the data-rights request seam"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society-fix
 updated: 2026-12-20
@@ -32,7 +32,7 @@ the commit you start from** — F16a landed as `97c17757`, stamped as
 start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F16a are landed (F07 was dropped — FD5).** Your unit is
 F16b (plan's units table, F16b row, FD7 line 59), and it depends on
 **F16a** (landed — `ManagedAccountRequest` now pseudonymizes with the
@@ -149,7 +149,7 @@ crossing test; a model-only test does not count as Done.
 
 ## Files to read first
 
-- `docs/plans-milestones/plan-improve-society-fix.md` — F16b row
+- `docs/archive/lanes/improve-society/plan-improve-society-fix.md` — F16b row
   (≈line 113) and FD7 (≈line 59).
 - `src/Kumunita.Core/UserInfo/IManagedAccountService.cs` — the
   interface (all existing members; append yours at the end).

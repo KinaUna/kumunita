@@ -1,12 +1,12 @@
 ---
 id: f10-prompt
 title: "Prompt: IMPROVE-SOCIETY F10 — the weekly sheet's headings, resolved in the controller"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
 lane: improve-society-fix
 updated: 2026-12-17
 landed: 31dfef80
@@ -34,7 +34,7 @@ whatever `development` is at the time you start; say so in the commit
 body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08, F09 are landed (F07 was dropped — FD5).** Your unit is
 F10 (plan's units table, F10 row): the weekly sheet headings.
 

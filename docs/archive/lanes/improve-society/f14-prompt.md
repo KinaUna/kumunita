@@ -1,12 +1,12 @@
 ---
 id: f14-prompt
 title: "Prompt: IMPROVE-SOCIETY F14 — the I01/I03 layout tests match the real <html> tag, not the Razor comment above it"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
 lane: improve-society-fix
 updated: 2026-12-18
 landed: 1817ae3c
@@ -35,7 +35,7 @@ skips `Profile.IsManaged` recipients; the inbox row stays), stamped as
 time you start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F12a are landed (F07 was dropped — FD5).** Your unit is
 F14 (plan's units table, F14 row). It is independent — no dependencies.
 

@@ -6,7 +6,7 @@ kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society-fix
@@ -133,7 +133,7 @@ translator journey re-run in G06 must see the value move.
 
 Re-run **journey 2 (guardian → child)** and **journey 8 (admin
 unticks `message`)** on a live instance, end to end, exactly as
-written in the F99 prompt (the `docs/plans-milestones/in-progress/f99-prompt.md`
+written in the F99 prompt (the `docs/archive/lanes/improve-society/f99-prompt.md`
 journeys section). Also re-run journey 1's admin-approval leg (G01)
 and journey 5's "fixes 10 strings → % reviewed rises" (G05). Record
 each pass/fail with what was actually seen, appended to the handoff
@@ -143,13 +143,13 @@ all four legs pass** — any failure holds it again, honestly.
 Then archive the fix round (the IMPROVE-SOCIETY I59 / IMPROVE-DOCX
 close precedent):
 
-1. `git mv` `docs/plans-milestones/plan-improve-society-fix.md`,
+1. `git mv` `docs/archive/lanes/improve-society/plan-improve-society-fix.md`,
    `docs/plans-milestones/f01-prompt.md`,
    `docs/plans-milestones/f02-prompt.md`,
    `docs/plans-milestones/f03-prompt.md`, and all 19 prompts in
-   `docs/plans-milestones/in-progress/f*-prompt.md` into
+   `docs/archive/lanes/improve-society/f*-prompt.md` into
    `docs/archive/lanes/improve-society/`. Remove the now-empty
-   `docs/plans-milestones/in-progress/` directory. (`f99-prompt.md`
+   `docs/archive/lanes/improve-society/` directory. (`f99-prompt.md`
    is one of the 19 — the F99 prompt is archive history, not a
    living doc.)
 2. Fix the links that break: every moved prompt links to the plan as
@@ -165,7 +165,7 @@ close precedent):
 3. Update `docs/archive/README.md`'s `improve-society` row to name
    the fix-round register + its 22 prompts, and add a
    `docs/archive/REDIRECTS.md` row for the old paths
-   (`docs/plans-milestones/plan-improve-society-fix.md` and
+   (`docs/archive/lanes/improve-society/plan-improve-society-fix.md` and
    `docs/plans-milestones/(in-progress/)f*-prompt.md`), following
    the existing rows' shape. Update
    `docs/plans-milestones/README.md`'s "Current in-progress lane"

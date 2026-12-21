@@ -1,12 +1,12 @@
 ---
 id: f12d-prompt
 title: "Prompt: IMPROVE-SOCIETY F12d — the inbox shows \"for {name}\" and a Switch-to action on helper-copied rows"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
 lane: improve-society-fix
 updated: 2026-12-20
 landed: 87770180
@@ -35,7 +35,7 @@ acting), stamped as `65fb2b62`. Your baseline is whatever `development`
 is at the time you start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F12c, F14 are landed (F07 was dropped — FD5).** Your unit
 is F12d (plan's units table, F12d row). It depends on **F12b** (landed
 `4625e0f6` — the copy rows with `OnBehalfOfId`) and **F08** (landed `0f24d8cb` — the `_Byline` name-resolution precedent).

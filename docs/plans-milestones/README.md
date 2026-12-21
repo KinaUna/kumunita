@@ -41,6 +41,8 @@ to live here are in
 
 ## Current in-progress lane
 
+**IMPROVE-SOCIETY fix round** — held at F99 (2026-12-21, 5 journeys pass / 1 caveat / 2 fail), **closed by G06** (2026-12-21): G01–G05 fixed the five F99 defects (D1–D5) and the re-cold-read passed all four held legs. The fix-round register, its 22 `f*-prompt.md` unit prompts, and the closing log moved to the archive at [`archive/lanes/improve-society/`](../archive/lanes/improve-society/) (register [plan-improve-society-fix](../archive/lanes/improve-society/plan-improve-society-fix.md), closing log [improve-society-handoff-notes](../archive/lanes/improve-society/improve-society-handoff-notes.md), § The G06 re-cold-read). The finish prompt stays living here as the lane's record of the close.
+
 **IMPROVE-SOCIETY** — closed on 2026-12-15 (scale A) — shipped and closed; the register, the `s`/`i`-prompt unit prompts, and the handoff note moved to the archive at [`archive/lanes/improve-society/`](../archive/lanes/improve-society/) (register [plan-improve-society](../archive/lanes/improve-society/plan-improve-society.md), closing log [improve-society-handoff-notes](../archive/lanes/improve-society/improve-society-handoff-notes.md)). Scales B–D stay open in the register.
 
 **IMPROVE-DEVX** — closed on 2026-11-17 — shipped and closed; the register, the `dx*-prompt` unit prompts, and the handoff notes moved to the archive at [`archive/lanes/improve-devx/`](../archive/lanes/improve-devx/) (register [plan-improve-devx](../archive/lanes/improve-devx/plan-improve-devx.md), closing log [improve-devx-handoff-notes](../archive/lanes/improve-devx/improve-devx-handoff-notes.md)).

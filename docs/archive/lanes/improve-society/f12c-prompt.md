@@ -1,12 +1,12 @@
 ---
 id: f12c-prompt
 title: "Prompt: IMPROVE-SOCIETY F12c — the notifications and messages pages read the managed account's inbox and threads while acting"
-tier: living
+tier: archive
 kind: plan
 status: proposed
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/archive/lanes/improve-society/plan-improve-society-fix.md
 lane: improve-society-fix
 updated: 2026-12-18
 landed: adac4137
@@ -34,7 +34,7 @@ stamped as `cddc9188`. Your baseline is whatever `development` is at the
 time you start; say so in the commit body.
 
 The plan is
-[`plan-improve-society-fix.md`](../plan-improve-society-fix.md).
+[`plan-improve-society-fix.md`](plan-improve-society-fix.md).
 **F01–F06, F08–F12b, F14 are landed (F07 was dropped — FD5).** Your unit is
 F12c (plan's units table, F12c row). It depends on **F06** (landed
 `e061b338` — the message/reply lanes go through the IActingAuthorship seam)
