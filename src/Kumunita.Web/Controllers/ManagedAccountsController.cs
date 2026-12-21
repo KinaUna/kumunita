@@ -34,7 +34,7 @@ namespace Kumunita.Web.Controllers;
 /// <see cref="IActingAsContext"/> marker, never a form field (ADR 0308 D9);
 /// <see cref="IManagedAccountService.RequestDataActionAsync"/> decides the
 /// standing (the helper/guardian gate) and audits the ask.</item>
-/// <item><c>POST /admin/managed-accounts/data-requests/{id}/export</c> and
+/// <item><c>POST /managed-accounts/admin/managed-accounts/data-requests/{id}/export</c> and
 /// <c>/delete</c> — the GlobalAdmin completes a pending data-rights request
 /// (<see cref="IManagedAccountService.CompleteDataActionAsync"/>): the export
 /// streams the managed account's archive as a <c>*.kumunita</c> download; the
@@ -205,7 +205,7 @@ public sealed class ManagedAccountsController(
     }
 
     /// <summary>
-    /// <c>POST /admin/managed-accounts/{id}/approve</c> — the GlobalAdmin
+    /// <c>POST /managed-accounts/admin/managed-accounts/{id}/approve</c> — the GlobalAdmin
     /// approves: <see cref="IManagedAccountService.ApproveAsync"/> creates the
     /// managed account + the preset-scoped helper grant (scope = the preset
     /// narrowed by the approver's lever) and flips the row to Approved. The
@@ -244,7 +244,7 @@ public sealed class ManagedAccountsController(
     }
 
     /// <summary>
-    /// <c>POST /admin/managed-accounts/{id}/decline</c> — the GlobalAdmin
+    /// <c>POST /managed-accounts/admin/managed-accounts/{id}/decline</c> — the GlobalAdmin
     /// declines: <see cref="IManagedAccountService.DeclineAsync"/> flips the row
     /// to Declined. <b>Creates no account, no grant</b> (the done-when: decline
     /// creates nothing).
@@ -347,7 +347,7 @@ public sealed class ManagedAccountsController(
     }
 
     /// <summary>
-    /// <c>POST /admin/managed-accounts/data-requests/{id}/export</c> — the
+    /// <c>POST /managed-accounts/admin/managed-accounts/data-requests/{id}/export</c> — the
     /// GlobalAdmin completes a pending Export request:
     /// <see cref="IManagedAccountService.CompleteDataActionAsync"/> runs the
     /// managed account's resident export and returns its archive, served here
@@ -399,7 +399,7 @@ public sealed class ManagedAccountsController(
     }
 
     /// <summary>
-    /// <c>POST /admin/managed-accounts/data-requests/{id}/delete</c> — the
+    /// <c>POST /managed-accounts/admin/managed-accounts/data-requests/{id}/delete</c> — the
     /// GlobalAdmin completes a pending Delete request:
     /// <see cref="IManagedAccountService.CompleteDataActionAsync"/> runs the
     /// managed account's deletion (the audit trail is the Core lane's). The

@@ -83,7 +83,7 @@ public sealed class ManagedAccountsSurfaceTests
         // The approve form posts the scope checkboxes (the narrowable lever —
         // each checkbox's value is the closed helper vocabulary's action id).
         Assert.Contains("name=\"scope\"", html, StringComparison.Ordinal);
-        Assert.Contains("/admin/managed-accounts/", html, StringComparison.Ordinal);
+        Assert.Contains("/managed-accounts/admin/managed-accounts/", html, StringComparison.Ordinal);
         Assert.Contains("AntiForgeryToken", html, StringComparison.Ordinal);
 
         // The decline form + the helpers table (the renewal-date column).
@@ -119,7 +119,7 @@ public sealed class ManagedAccountsSurfaceTests
         // The pending data-requests section + its two completion lanes
         // (the Core seam completes; the controller serves the archive).
         Assert.Contains("key=\"managed.data_request.title\"", html, StringComparison.Ordinal);
-        Assert.Contains("/admin/managed-accounts/data-requests/", html, StringComparison.Ordinal);
+        Assert.Contains("/managed-accounts/admin/managed-accounts/data-requests/", html, StringComparison.Ordinal);
         Assert.Contains("/export", html, StringComparison.Ordinal);
         Assert.Contains("/delete", html, StringComparison.Ordinal);
         Assert.Contains("key=\"managed.data_request.download_export\"", html, StringComparison.Ordinal);

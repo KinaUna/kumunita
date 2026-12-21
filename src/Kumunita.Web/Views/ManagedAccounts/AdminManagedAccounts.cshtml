@@ -59,7 +59,7 @@ else
                             are absent from the post, so the narrowed scope is
                             always a subset of the preset.
                         *@
-                        <form method="post" action="/admin/managed-accounts/@row.Id/approve">
+                        <form method="post" action="/managed-accounts/admin/managed-accounts/@row.Id/approve">
                             @Html.AntiForgeryToken()
                             @foreach (var option in Model.ScopeOptions)
                             {
@@ -73,7 +73,7 @@ else
                             }
                             <button type="submit" class="btn btn-sm btn-primary mt-2"><kw-l key="managed.admin.approve">Approve</kw-l></button>
                         </form>
-                        <form method="post" action="/admin/managed-accounts/@row.Id/decline">
+                        <form method="post" action="/managed-accounts/admin/managed-accounts/@row.Id/decline">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="btn btn-sm btn-outline-secondary mt-2"><kw-l key="managed.admin.decline">Decline</kw-l></button>
                         </form>
@@ -159,7 +159,7 @@ else
                     <div class="d-flex gap-2">
                         @if (row.Kind == Kumunita.Core.UserInfo.ManagedDataRequestKind.Export)
                         {
-                            <form method="post" action="/admin/managed-accounts/data-requests/@row.Id/export">
+                            <form method="post" action="/managed-accounts/admin/managed-accounts/data-requests/@row.Id/export">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="btn btn-sm btn-primary">
                                     <kw-l key="managed.data_request.download_export">Download export</kw-l>
@@ -168,7 +168,7 @@ else
                         }
                         else
                         {
-                            <form method="post" action="/admin/managed-accounts/data-requests/@row.Id/delete"
+                            <form method="post" action="/managed-accounts/admin/managed-accounts/data-requests/@row.Id/delete"
                                   data-confirm="@_deleteConfirm.Replace("{0}", row.ManagedAccountDisplayName)">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="btn btn-sm btn-danger">
