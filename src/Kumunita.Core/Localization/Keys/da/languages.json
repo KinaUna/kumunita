@@ -33,5 +33,10 @@
   "languages.reorder_title": "Send den nuv\u00E6rende r\u00E6kkef\u00F8lge (som vist nedenfor) som den nye sortering",
   "languages.reorder_hint": "Drag-and-drop-sortering er ikke tilg\u00E6ngelig; sorteringsformularet accepterer koderne i den r\u00E6kkef\u00F8lge, de optr\u00E6der her. For at \u00E6ndre r\u00E6kkef\u00F8lgen skal admin indsende listen i den \u00F8nskede r\u00E6kkef\u00F8lge.",
   "languages.confirm_remove": "Fjern {0}? Dens overs\u00E6ttelsesr\u00E6kker beholdes og gendannes, hvis sproget tilf\u00F8jes igen.",
-  "languages.rtl_warning": "Det er fint at tilf\u00F8je et sprog, der skrives fra h\u00F8jre mod venstre (som arabisk eller hebraisk) \u2014 men layoutet er kun delvist tilpasset h\u00F8jre-til-venstre, indtil CSS-overgangen til logiske egenskaber er f\u00E6rdig. Indtil da kan nogle afstande og justeringer se spejlede ud."
+  "languages.rtl_warning": "Det er fint at tilf\u00F8je et sprog, der skrives fra h\u00F8jre mod venstre (som arabisk eller hebraisk) \u2014 men layoutet er kun delvist tilpasset h\u00F8jre-til-venstre, indtil CSS-overgangen til logiske egenskaber er f\u00E6rdig. Indtil da kan nogle afstande og justeringer se spejlede ud.",
+  "languages.reviewed": "{n} % gennemg\u00E5et",
+  "translations.needs_review": "Skal gennemg\u00E5s",
+  "translations.needs_review_active": "Viser n\u00F8gler, der stadig skal gennemg\u00E5s",
+  "translations.needs_review_clear": "Vis alle n\u00F8gler",
+  "languages.th_reviewed": "Gennemg\u00E5et"
 }

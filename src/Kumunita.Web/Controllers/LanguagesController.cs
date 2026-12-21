@@ -95,6 +95,7 @@ public sealed class LanguagesController(
                 SortOrder        = row.SortOrder,
                 PresentKeys      = completeness.PresentKeys,
                 MissingKeys      = completeness.MissingKeys,
+                ReviewedPercent  = completeness.ReviewedPercent,
             });
         }
 
@@ -208,7 +209,7 @@ public sealed class LanguagesController(
     // modes"). No new view, no new view model type — one additive property on
     // the existing <see cref="TranslationEditorViewModel"/>.
     [HttpGet("{code}/translations")]
-    public async Task<IActionResult> Translations(string code, [FromQuery] bool batch = false)
+    public async Task<IActionResult> Translations(string code, [FromQuery] bool batch = false, [FromQuery] bool needsReview = false)
     {
         if (string.IsNullOrWhiteSpace(code))
             return RedirectToAction(nameof(Index));
@@ -217,11 +218,14 @@ public sealed class LanguagesController(
         var rows = new List<TranslationRow>(KnownTranslationKeys.AllKeys.Count);
         foreach (var key in KnownTranslationKeys.AllKeys)
         {
+            var currentValue = values.TryGetValue(key, out var text) ? text : string.Empty;
+            if (needsReview && !IsUnreviewed(code, key, currentValue, values.ContainsKey(key)))
+                continue;
             rows.Add(new TranslationRow
             {
                 Key         = key,
                 EnReference = KnownTranslationKeys.EnValues[key],
-                CurrentValue = values.TryGetValue(key, out var text) ? text : string.Empty,
+                CurrentValue = currentValue,
             });
         }
 
@@ -232,7 +236,31 @@ public sealed class LanguagesController(
             // M15 U05 (D6) — the additive mode: Batch on ?batch=true, the
             // frozen Single per-row editor otherwise (C-M15·7).
             Mode = batch ? TranslationEditorMode.Batch : TranslationEditorMode.Single,
+            NeedsReview = needsReview,
         });
+    }
+
+    // A key needs review when it is on the language's unreviewed list and
+    // no community override exists — a stored text that differs from the
+    // bundled baseline. A key not on the list is reviewed by definition; a
+    // missing row needs review only when the key is listed (the baseline
+    // seeds a row for every bundled key, so a missing row is itself a gap
+    // the review must close).
+    private static bool IsUnreviewed(string code, string key, string currentValue, bool hasRow)
+    {
+        if (!UnreviewedKeys.For(code).Contains(key))
+            return false;
+        if (!hasRow)
+            return true;
+        var baseline = code switch
+        {
+            "de" => KnownTranslationKeys.DeValues,
+            "fr" => KnownTranslationKeys.FrValues,
+            "da" => KnownTranslationKeys.DaValues,
+            _ => null,
+        };
+        return baseline is null || !baseline.TryGetValue(key, out var bundled)
+            || string.Equals(currentValue, bundled, StringComparison.Ordinal);
     }
 
     [HttpPost("{code}/translations")]
@@ -475,6 +503,7 @@ public sealed class LanguagesController(
         public int SortOrder { get; init; }
         public IReadOnlyList<string> PresentKeys { get; init; } = Array.Empty<string>();
         public IReadOnlyList<string> MissingKeys { get; init; } = Array.Empty<string>();
+        public int ReviewedPercent { get; init; }
     }
 
     // U6 (ML-UI): the key-managed editor (FACES L5). Same D6-5 pattern as the
@@ -506,6 +535,11 @@ public sealed class LanguagesController(
         // batch flag additive + view-readable, and adds no new reflected
         // property to the frozen editor view model.
         public TranslationEditorMode Mode = TranslationEditorMode.Single;
+        // The "Needs review" filter flag (ADR 0005) — a field, like Mode,
+        // so the ML-UI L5 closed-shape pin (public *properties* exactly
+        // { Code, Rows }) stays byte-identical. Rows is pre-filtered
+        // server-side; the view only renders the toggle state.
+        public bool NeedsReview;
     }
 
     public sealed class TranslationRow

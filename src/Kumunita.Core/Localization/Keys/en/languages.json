@@ -33,5 +33,10 @@
   "languages.reorder_title": "Submit the current order (as shown below) as the new sort order",
   "languages.reorder_hint": "Drag-and-drop reordering is not available; the reorder form accepts the codes in the order they appear here. To change the order, the admin should submit the list in the desired sequence.",
   "languages.confirm_remove": "Remove {0}? Its translation rows are retained and will be restored if the language is re-added.",
-  "languages.rtl_warning": "Adding a right-to-left language (such as Arabic or Hebrew) is fine \u2014 but the layout is partly right-to-left only until the CSS logical-properties sweep lands. Until then, some spacing and alignment may look mirrored."
+  "languages.rtl_warning": "Adding a right-to-left language (such as Arabic or Hebrew) is fine \u2014 but the layout is partly right-to-left only until the CSS logical-properties sweep lands. Until then, some spacing and alignment may look mirrored.",
+  "languages.reviewed": "{n} % reviewed",
+  "translations.needs_review": "Needs review",
+  "translations.needs_review_active": "Showing keys that still need review",
+  "translations.needs_review_clear": "Show all keys",
+  "languages.th_reviewed": "Reviewed"
 }

@@ -30,6 +30,9 @@
     var thUiStrings = Translation is null ? "UI strings" : await Translation.GetAsync("languages.th_ui_strings", effLang);
     var downloadTitle = Translation is null ? "Download this language's UI strings as a CSV file" :
         await Translation.GetAsync("translations.bulk.export_title", effLang);
+    // The reviewed-percent template carries an inlined value ({n}) —
+    // server-resolved (the kw-l TagHelper does not interpolate).
+    var reviewedTemplate = Translation is null ? "{n} % reviewed" : await Translation.GetAsync("languages.reviewed", effLang);
 }
 
 <h1><kw-l key="languages.title">Languages</kw-l></h1>
@@ -108,6 +111,7 @@
                 <th><kw-l key="languages.th_native_name">Native name</kw-l></th>
                 <th><kw-l key="languages.th_enabled">Enabled</kw-l></th>
                 <th><kw-l key="languages.th_ui_strings">UI strings</kw-l></th>
+                <th><kw-l key="languages.th_reviewed">Reviewed</kw-l></th>
                 <th><kw-l key="languages.th_actions">Actions</kw-l></th>
             </tr>
         </thead>
@@ -133,6 +137,9 @@
                         {
                             <span class="text-warning small">· @missingTemplate.Replace("{n}", row.MissingKeys.Count.ToString())</span>
                         }
+                    </td>
+                    <td data-label="@thUiStrings">
+                        <span class="small">@reviewedTemplate.Replace("{n}", row.ReviewedPercent.ToString())</span>
                     </td>
                     <td class="text-nowrap kmb-actions">
                         <div class="btn-group btn-group-sm" role="group">
