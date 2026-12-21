@@ -175,7 +175,7 @@ public class ManagedAccountsControllerTests
         managed.ListHelperGrantsAsync(Admin).Returns(
             new[]
             {
-                new HelperGrantSummary("owner-1", "Ingrid Hansen", DateTimeOffset.UtcNow.AddMonths(6), 8)
+                new HelperGrantSummary("owner-1", "Ingrid Hansen", DateTimeOffset.UtcNow.AddMonths(6), 8, "grant-1", HelperScope.Preset)
             });
 
         var result = await controller.AdminIndex();

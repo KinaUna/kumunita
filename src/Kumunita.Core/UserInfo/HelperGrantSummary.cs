@@ -19,8 +19,14 @@ namespace Kumunita.Core.UserInfo;
 /// "renewal is deliberate, not silent"); null = valid until revoked.</param>
 /// <param name="ScopeCount">The number of action ids in the grant's scope (the
 /// narrowed preset's size — the approver's lever's visible consequence).</param>
+/// <param name="GrantId">The grant's own id (the <c>delegation_grant</c>
+/// row the narrow / revoke actions key on, ADR 0308 D3).</param>
+/// <param name="Scope">The grant's current action ids (the scope editor's
+/// checked state — the admin narrows by unticking, never widens).</param>
 public sealed record HelperGrantSummary(
     string OwnerId,
     string OwnerDisplayName,
     DateTimeOffset? To,
-    int ScopeCount);
+    int ScopeCount,
+    string GrantId,
+    IReadOnlyList<string> Scope);

@@ -11,6 +11,7 @@
     var _dataRequestLang = await EffectiveLanguageCode.ResolveAsync(
         ViewContext.HttpContext?.Request, Localization, Translation);
     var _deleteConfirm = await Translation.GetAsync("managed.data_request.delete_confirm_admin", _dataRequestLang);
+    var _revokeConfirm = await Translation.GetAsync("managed.admin.helpers_revoke_confirm", _dataRequestLang);
 }
 
 <div class="mb-2"><a href="/admin" class="btn btn-link p-0">&larr; <kw-l key="nav.admin">Admin</kw-l></a></div>
@@ -101,6 +102,8 @@ else
                 <th scope="col"><kw-l key="managed.admin.helpers_owner">Managed account</kw-l></th>
                 <th scope="col"><kw-l key="managed.admin.helpers_renewal">Renewal date</kw-l></th>
                 <th scope="col"><kw-l key="managed.admin.helpers_scope">Scope size</kw-l></th>
+                <th scope="col"><kw-l key="managed.admin.helpers_narrow_title">Narrow scope</kw-l></th>
+                <th scope="col"><span class="visually-hidden"><kw-l key="managed.admin.helpers_revoke">Revoke</kw-l></span></th>
             </tr>
         </thead>
         <tbody>
@@ -110,6 +113,37 @@ else
                     <td>@grant.OwnerDisplayName</td>
                     <td>@(grant.To?.ToString("O") ?? "—")</td>
                     <td>@grant.ScopeCount</td>
+                    <td>
+                        @*
+                            The live-grant scope editor (ADR 0308 D3 — the
+                            removes-only lever after approval): the same
+                            checkbox shape as the approve form, checked from
+                            the grant's current scope; unchecked ids are
+                            absent from the post, so narrowing removes, never
+                            widens.
+                        *@
+                        <form method="post" action="/managed-accounts/admin/managed-accounts/grants/@grant.GrantId/narrow">
+                            @Html.AntiForgeryToken()
+                            @foreach (var option in Model.ScopeOptions)
+                            {
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           id="narrow-@grant.GrantId-@option.ActionId" name="scope" value="@option.ActionId"
+                                           @(grant.Scope.Contains(option.ActionId) ? "checked" : "") />
+                                    <label class="form-check-label small" for="narrow-@grant.GrantId-@option.ActionId">
+                                        <kw-l key="@option.LabelKey">@option.ActionId</kw-l>
+                                    </label>
+                                </div>
+                            }
+                            <button type="submit" class="btn btn-sm btn-outline-secondary mt-2"><kw-l key="managed.admin.helpers_narrow">Save scope</kw-l></button>
+                        </form>
+                    </td>
+                    <td>
+                        <form method="post" action="/managed-accounts/admin/managed-accounts/grants/@grant.GrantId/revoke" data-confirm="@_revokeConfirm.Replace("{0}", grant.OwnerDisplayName)">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><kw-l key="managed.admin.helpers_revoke">Revoke</kw-l></button>
+                        </form>
+                    </td>
                 </tr>
             }
         </tbody>

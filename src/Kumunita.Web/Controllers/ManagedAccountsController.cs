@@ -274,6 +274,75 @@ public sealed class ManagedAccountsController(
     }
 
     /// <summary>
+    /// <c>POST /managed-accounts/admin/managed-accounts/grants/{grantId}/narrow</c>
+    /// — the GlobalAdmin narrows a <b>live</b> helper grant's scope (ADR 0308
+    /// D3 — the removes-only lever, after approval): the Active helpers
+    /// table's scope editor posts the still-checked action ids; unchecked ids
+    /// are absent from the post, so the narrowed scope is always a subset of
+    /// the preset (<see cref="HelperScope.Narrow"/> removes, never widens).
+    /// Delegates to <see cref="IUserInfoService.NarrowGrantAsync"/> (the
+    /// <c>delegation.narrow</c> audit row is the seam's); a narrowed-out
+    /// action refuses on the next attempt with the
+    /// <c>delegation.resolve</c> deny row (the live-grant re-check, invariant
+    /// C-4). A missing grant lands on the queue's error surface, never a 500.
+    /// </summary>
+    [HttpPost("admin/managed-accounts/grants/{grantId}/narrow")]
+    [Authorize(Roles = Roles.GlobalAdmin)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> NarrowGrant(string grantId, IReadOnlyCollection<string>? scope)
+    {
+        var adminId = SubjectId(User);
+        if (string.IsNullOrEmpty(adminId))
+            return Unauthorized();
+
+        try
+        {
+            // The posted set is the actions that stay; NarrowGrantAsync
+            // computes the removed ids as the preset minus the posted set.
+            // A null post (no checkbox ticked) narrows to the empty scope.
+            var removed = HelperScope.Preset
+                .Where(id => scope is null || !scope.Contains(id, StringComparer.Ordinal))
+                .ToArray();
+            await userInfo.NarrowGrantAsync(grantId, adminId, removed);
+        }
+        catch (InvalidOperationException ex)
+        {
+            TempData["error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(AdminIndex));
+    }
+
+    /// <summary>
+    /// <c>POST /managed-accounts/admin/managed-accounts/grants/{grantId}/revoke</c>
+    /// — the GlobalAdmin revokes a <b>live</b> helper grant (ADR 0308 D3).
+    /// Delegates to <see cref="IUserInfoService.RevokeGrantAsync"/> (the
+    /// <c>delegation.revoke</c> audit row is the seam's; the grant row is
+    /// kept as history, and a second revoke is a no-op). A missing grant
+    /// lands on the queue's error surface, never a 500.
+    /// </summary>
+    [HttpPost("admin/managed-accounts/grants/{grantId}/revoke")]
+    [Authorize(Roles = Roles.GlobalAdmin)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevokeGrant(string grantId)
+    {
+        var adminId = SubjectId(User);
+        if (string.IsNullOrEmpty(adminId))
+            return Unauthorized();
+
+        try
+        {
+            await userInfo.RevokeGrantAsync(grantId, adminId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            TempData["error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(AdminIndex));
+    }
+
+    /// <summary>
     /// <c>POST /managed-accounts/data-request</c> — the acting-as banner's
     /// data-rights ask (ADR 0308 FD7 part 3): the helper or guardian acting as
     /// a managed account asks a GlobalAdmin to export or delete its data.

@@ -335,7 +335,9 @@ public sealed class ManagedAccountService(
                 grant.OwnerId,
                 ownerProfile ?? grant.OwnerId,
                 grant.To,
-                grant.Scope.Count));
+                grant.Scope.Count,
+                grant.Id,
+                grant.Scope));
         }
 
         // Expiry ascending, null To last (the renewal window opening first).
