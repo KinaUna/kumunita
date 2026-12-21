@@ -94,7 +94,54 @@ public partial class LocalizationService
         return new LanguageCompleteness(
             languageCode,
             presentStringKeys.OrderBy(k => k).ToList(),
-            missingStringKeys);
+            missingStringKeys,
+            ReviewedPercent(enKeys, allStringRows, languageCode));
+    }
+
+    // The share of the `en` universe that is reviewed (ADR 0005): a key is
+    // reviewed when it is not on the language's `_unreviewed.json` list, or
+    // a community override row exists — a stored text that differs from the
+    // bundled baseline (KnownTranslationKeys). A stored row that still
+    // equals the baseline is unreviewed. 0 when the universe is empty.
+    private static int ReviewedPercent(
+        HashSet<string> enKeys,
+        IReadOnlyList<TranslationResource> allStringRows,
+        string languageCode)
+    {
+        if (enKeys.Count == 0)
+            return 0;
+
+        var unreviewed = UnreviewedKeys.For(languageCode);
+        var baseline = languageCode switch
+        {
+            "de" => KnownTranslationKeys.DeValues,
+            "fr" => KnownTranslationKeys.FrValues,
+            "da" => KnownTranslationKeys.DaValues,
+            _ => null,
+        };
+
+        var storedByKey = allStringRows
+            .Where(t => t.LanguageCode == languageCode)
+            .GroupBy(t => t.Key, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First().Text, StringComparer.Ordinal);
+
+        var reviewed = 0;
+        foreach (var key in enKeys)
+        {
+            if (!unreviewed.Contains(key))
+            {
+                reviewed++;
+                continue;
+            }
+            if (baseline is not null
+                && storedByKey.TryGetValue(key, out var stored)
+                && baseline.TryGetValue(key, out var bundled)
+                && !string.Equals(stored, bundled, StringComparison.Ordinal))
+            {
+                reviewed++;
+            }
+        }
+        return reviewed * 100 / enKeys.Count;
     }
 
     // ── ADR 0044: the bundled baseline read + the create-if-missing seed ──

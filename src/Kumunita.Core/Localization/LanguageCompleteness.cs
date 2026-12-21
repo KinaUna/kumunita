@@ -8,8 +8,18 @@ namespace Kumunita.Core.Localization;
 /// would hit via the per-string fallback (M·2) **before** they hit it. The
 /// "known" universe of keys is the instance's seeded `en` set (M·9): a key is
 /// *missing* for a language iff it has an `en` row but no row in this language.
+/// <para>
+/// <b>Reviewed.</b> The bundled de/fr/da baselines are machine-translated:
+/// a key is <i>reviewed</i> when it is not on the language's
+/// `_unreviewed.json` list <b>or</b> a community override row exists — a
+/// stored text that differs from the bundled baseline (the resident's own
+/// edit through the editor). <see cref="ReviewedPercent"/> is the share of
+/// the `en` universe that is reviewed, whole-number percent, 0 when the
+/// universe is empty.
+/// </para>
 /// </summary>
 public sealed record LanguageCompleteness(
     string LanguageCode,
     IReadOnlyList<string> PresentKeys,
-    IReadOnlyList<string> MissingKeys);
+    IReadOnlyList<string> MissingKeys,
+    int ReviewedPercent = 0);
