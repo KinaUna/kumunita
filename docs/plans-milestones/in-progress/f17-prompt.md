@@ -11,7 +11,7 @@ related:
   - docs/SECURITY-AUDIT.md
 lane: improve-society-fix
 updated: 2026-12-21
-landed:
+landed: ae768c8c
 ---
 
 > **Abstract:** copy-ready prompt for a fresh-context agent doing
