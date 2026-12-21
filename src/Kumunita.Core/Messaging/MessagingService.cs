@@ -189,13 +189,25 @@ public sealed class MessagingService : IMessagingService
         // defense-in-depth backstop (C-M9·2).
         await EnsureEnabledAsync().ConfigureAwait(false);
 
+        // ADR 0308 D4 — while acting, the conversation belongs to the
+        // managed account (the resolved author), not the helper: the
+        // participant reads key off the stored pair, so an open keyed on
+        // the helper would never be found by the acting send's
+        // resolved-author participant check. The scope check stays with
+        // the send lane (SendAsync resolves the pair per call).
+        var authorId = _actingAs?.ActingAsOwnerId is { } owner
+            && !string.IsNullOrWhiteSpace(owner)
+            && !string.Equals(owner, actorId, StringComparison.Ordinal)
+            ? owner
+            : actorId;
+
         // The pair is stored **sorted** (ParticipantA < ParticipantB) so the
         // unordered pair has exactly one canonical form — the
         // <c>convo_uidx_pair</c> unique index (MessagingDocTypes) is the F1
         // idempotency witness: a second open of the same pair (either order)
         // finds the existing conversation instead of violating the index.
         var (participantA, participantB) =
-            string.CompareOrdinal(actorId, otherId) < 0 ? (actorId, otherId) : (otherId, actorId);
+            string.CompareOrdinal(authorId, otherId) < 0 ? (authorId, otherId) : (otherId, authorId);
 
         await using var session = _store.OpenSession(new SessionOptions());
         var existing = await session
@@ -359,10 +371,6 @@ public sealed class MessagingService : IMessagingService
         await using var session = _store.OpenSession(new SessionOptions());
         var ct = CancellationToken.None;
         var convo = await session.LoadAsync<Conversation>(conversationId, ct).ConfigureAwait(false);
-        if (convo is null || !IsParticipant(convo, actorId))
-            // D3/D4 — non-leaky 404 for a non-participant (never 403, never
-            // a write on a conversation the actor does not belong to).
-            throw new KeyNotFoundException("The conversation was not found.");
 
         // ADR 0308 D4 (the fix round) — the acting-as sender pair, through the
         // shared seam: while acting + in scope the stored pair is the FD2 shape
@@ -375,6 +383,16 @@ public sealed class MessagingService : IMessagingService
         var pair = _actingAuthorship is not null
             ? await _actingAuthorship.ResolveAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Message, ct).ConfigureAwait(false)
             : new Kumunita.Core.Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
+
+        // The participant check runs against the **resolved author**, not the
+        // raw actor: a conversation opened while acting is keyed on the
+        // managed account, so the helper's send must be checked as that
+        // account — checking the helper id 404s every acting send before
+        // the scope check above ever runs. Not acting, author == actor.
+        if (convo is null || !IsParticipant(convo, pair.AuthorId))
+            // D3/D4 — non-leaky 404 for a non-participant (never 403, never
+            // a write on a conversation the actor does not belong to).
+            throw new KeyNotFoundException("The conversation was not found.");
 
         var messageId = Guid.NewGuid().ToString("N");
         var now = DateTimeOffset.UtcNow;
@@ -404,7 +422,7 @@ public sealed class MessagingService : IMessagingService
         // refinement 3). When the nudge lane is unwired (U02's harness) the
         // emission is skipped — the Core contract (message + audit row)
         // stands on its own.
-        var recipient = actorId == convo.ParticipantA ? convo.ParticipantB : convo.ParticipantA;
+        var recipient = pair.AuthorId == convo.ParticipantA ? convo.ParticipantB : convo.ParticipantA;
         if (_notifications is not null)
         {
             // ADR 0078 — the suppression gate may return null (a sample

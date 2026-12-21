@@ -361,6 +361,10 @@ public sealed class MessagesController(
     [EnableRateLimiting("message")]
     public async Task<IActionResult> Send(string id, [FromForm] string? body)
     {
+        // The principal id, not the acting-as owner: the service resolves
+        // the acting-as pair from the marker (ADR 0308 D4) and checks
+        // participation against the resolved author, so the conversation
+        // opened under the owner's id still accepts the helper's send.
         var actorId = KumunitaPrincipal.SubjectId(User);
         if (actorId is null)
             return NotFound();
