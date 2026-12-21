@@ -9,12 +9,13 @@ status: accepted
 audiences: [developer, agent, community-admin]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society.md
+  - docs/plans-milestones/plan-improve-society-fix.md
   - docs/adr/0001-core-stack-and-identity-model.md
   - docs/adr/0028-guardian-controls-account-scope-supervision.md
   - docs/adr/0141-guardian-community-approval-lane.md
 supersedes: []
 superseded_by: []
-updated: 2026-12-09
+updated: 2026-12-21
 ---
 
 # ADR [0308](0308-managed-accounts-and-helpers.md) — Managed accounts and helpers
@@ -153,3 +154,36 @@ loses own standing); a per-composer "post as" picker.
 - Out of scope here, unchanged by this ADR: the guardian lane's direction
   (controls *over*, not *as*) stays as ADR 0028 decided; scale B (governance
   voting) is untouched except for the "Never: vote" pin.
+
+### Fix-round consequences (2026-12-21, recorded at F17)
+
+The fix round verified the scale-A close and repaired the seams it found.
+The decisions below state what the code now does; they restate D4/D9 as
+written, they do not revise them.
+
+- **The always-on read is removed (D9 as written).** `ResolveActiveGrantAsync`
+  returns null without an acting-as marker: a grant takes effect only while
+  the switch is on. The pre-lane fallback — first live grant for the actor,
+  marker or not — is deleted, not kept as a fallback; the integration test
+  that pins this is a guardian reading their own restricted group and their
+  own draft unswitched.
+- **One authorship seam (D4/D9 enforcement).** Every write lane resolves its
+  author pair through the single Core seam `IActingAuthorship`
+  (`ResolveAsync` / `IsAuthorAsync`), which checks the live grant's scope
+  via `CanActForAsync` and audits a refusal; out-of-scope throws
+  `UnauthorizedAccessException` at the write seam. The eight private
+  `ResolveActedById` copies are deleted. While acting the pair is stored as
+  D4 always wrote it: `AuthorId` = the managed account, `ActedById` = the
+  helper. The byline resolves the helper's display name itself (`_Byline` /
+  `_ViaHelper`, from `ActedById`) — no per-view name lookups, no raw subject
+  id in a rendered label.
+- **No migration for the inverted rows (FD5).** "Acting as" was never used
+  on a deployed `development` build, so the I41–I43 inverted rows are left
+  as they are; there is nothing to migrate.
+- **Data rights run through a GlobalAdmin, on request (D3 kept).** A helper
+  (or guardian) may *request* a managed person's export or deletion in the
+  app (`ManagedDataRequest`); only a GlobalAdmin completes it, with one audit
+  row per step. A helper never exports or deletes. The consent record
+  survives its requester pseudonymised — `RequesterId` becomes the erasure
+  tombstone, attestation, dates and approving admin kept under audit
+  retention, and the row is erased only with the managed account itself.
