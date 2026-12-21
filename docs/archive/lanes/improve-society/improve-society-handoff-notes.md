@@ -134,3 +134,67 @@ unit fixed one seam with a test that crosses it:
   record survives its requester pseudonymised; data rights run through a
   GlobalAdmin on request, never by the helper (ADR 0308 D3/D7).
 - **L1–L2** — F17 restated the docs that still claimed the pre-fix behaviour.
+
+## The F99 cold read (2026-12-21, started from `development` `f929142c`)
+
+A fresh-context agent walked the eight journeys on a running instance
+(`dotnet run` against a fresh Docker Postgres, sample data seeded).
+**Verdict: held — 5 pass, 1 pass with a caveat, 2 fail.** The close is
+not claimed. The failures are seams the F units left, recorded here for
+the next unit, not fixed in place.
+
+1. **Daughter → mother — PASS (with two blockers found and worked
+   around).** Request → admin approve → acting post renders
+   "Ingrid Hansen · via Anna Kowalska" with the stored pair
+   `(managed, helper)`, RSVP create stores the pair, switch-back clears
+   the banner. Blockers: (a) the admin queue's Approve/Decline/
+   data-request forms post to `/admin/managed-accounts/...` but the
+   controller routes them under `/managed-accounts/admin/...` — every
+   approval from the UI returns 405 (the lane works only via the
+   correct route); (b) the RSVP *update* branch (`EventRsvpGuardianService`)
+   mutates an existing row in place without resolving the acting pair,
+   so a helper RSVPing for a managed account on an event the helper
+   already RSVPed to writes the helper's row, not the managed account's.
+2. **Guardian → child — FAIL.** No Web surface calls
+   `CreateManagedChildAsync`: the Guardian index only offers the
+   email-required `AddChild` form, so a 7-year-old with no email cannot
+   be created from the UI. The upgrade (attach-email) lane exists on the
+   guardian Detail page but is unreachable without a managed child.
+3. **Screen-reader user (de) — PASS.** Signed in with a German UI:
+   `<html lang=de dir=ltr>` and the event's French variant carries
+   `lang="fr"` (4 variant languages rendered). (Anonymous viewers get
+   the sign-in form, as designed.)
+4. **Volunteer — PASS.** Signed in: the weekly sheet shows 11 rows
+   (events + announcements), real headings ("This week", "Events",
+   "Announcements"), `lang`/`dir` from `TextDirection.For`. (Anonymous:
+   announcements only — `ListInRangeAsync` runs `CanSeeAsync` for the
+   actor, so an anonymous printout has no events.)
+5. **Community translator — PASS with a caveat.** "Needs review" shows
+   the unreviewed keys (de: 0% reviewed); editing a key removes it
+   from the filter. But `% reviewed` is an integer percent over 2946
+   keys, so fixing 10 strings still reads `0 %` — the rise is real but
+   not visible until ~30 keys are fixed.
+6. **Kiosk viewer — PASS.** With two slides configured, Space toggles
+   `aria-pressed` and the iframe stayed on the same slide for 32s past
+   the 30s duration while paused.
+7. **A neighbor replies to Ingrid — PASS.** Ben's reply produced
+   Ingrid's `post.reply` row and a copy in Anna's inbox with
+   `OnBehalfOfId` = Ingrid; the inbox renders "for Ingrid Hansen" with
+   a working switch form; answering as Ingrid stores
+   `(Ingrid, Anna)` and renders "via Anna Kowalska".
+8. **Admin unticks `message` — FAIL (enforcement passes, narrowing
+   unreachable).** `NarrowGrantAsync`/`RevokeGrantAsync` exist in Core
+   but have no Web caller: the Active helpers table is read-only and
+   scope narrowing exists only on the approve form. Enforcement itself
+   verified via an approve-time narrowed grant (missing
+   `inventory.checkout`): the checkout was refused with a
+   `delegation.resolve` deny audit row, while `post` still worked.
+
+**Gates at F99:** `pwsh tools/check.ps1 -Fast` — build/tsc/devx PASS;
+web FAIL (4 pre-existing: `SecurityTxtResponseTests`,
+`DataClassCoverageTests` ×2, `DecisionFreeReadGateTests` at
+`GroupPostService.cs:561`), docs FAIL (17 front-matter, ADR 0304
+over-cap, 24 broken links, 23 orphans), code FAIL (boundary edges) —
+the same known red set recorded at the F17 baseline, no new reds
+(tree clean, so this run is the baseline). `society-measure.py
+--check` and `ux-measure.py --check` both exit 0.
