@@ -12,3 +12,9 @@ Un **traducteur** est un résident à qui est accordé le droit d'ajouter et de 
 - **Remplacer un administrateur global.** Un traducteur n'a aucun droit sur les propres pages de la plateforme, sur la modération, ou sur l'adhésion d'un groupe — ce sont les lanes d'un administrateur global (ou, si c'est concédé, d'un modérateur).
 
 Le travail d'un traducteur est visible : l'interface montre, à côté d'une chose traduite, la personne qui a ajouté cette traduction, et l'original est toujours à un clic.
+
+## Votre langue a été traduite par machine
+
+Les chaînes d'interface de la plateforme pour une langue peuvent commencer par une traduction automatique : le texte est à l'écran, mais aucune personne ne l'a encore vérifié. Nommer un traducteur (un administrateur global accorde la fonction) est ainsi qu'une communauté prend en charge sa langue.
+
+Vérifier n'est pas une recherche, c'est un filtre. Dans **Langues → Chaînes d'interface**, utilisez **À vérifier** — il ne liste que les clés qui ont encore besoin d'un humain : celles traduites par machine que personne n'a encore corrigées. Modifiez une clé ici, enregistrez, et elle sort de la liste. La page Langues montre où en est la communauté — « N % vérifiées ». Une clé compte comme vérifiée dès qu'une personne a changé son texte, donc la vérification est un progrès visible, pas une promesse invisible.
