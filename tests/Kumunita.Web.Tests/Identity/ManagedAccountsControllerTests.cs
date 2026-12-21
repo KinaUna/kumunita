@@ -196,9 +196,10 @@ public class ManagedAccountsControllerTests
     /// <summary>
     /// <c>POST /admin/managed-accounts/{id}/approve</c>: <see
     /// cref="IManagedAccountService.ApproveAsync"/> is called exactly once with
-    /// the row id + the acting GlobalAdmin's subject id + the posted scope (the
-    /// narrowable checkboxes — the <see cref="HelperScope.Narrow"/> removes-only
-    /// lever). Success redirects back to the queue.
+    /// the row id + the acting GlobalAdmin's subject id + the ids to remove
+    /// (the preset minus the posted, still-checked scope — the Core seam's
+    /// scope argument is the removed set, so posting only `message` narrows
+    /// away the other seven). Success redirects back to the queue.
     /// </summary>
     [Fact]
     public async Task Approve_Delegates_To_The_Core_Lane_With_The_Acting_Admin()
@@ -214,7 +215,9 @@ public class ManagedAccountsControllerTests
         await managed.Received(1).ApproveAsync(
             "req-1",
             Admin,
-            Arg.Any<IReadOnlyCollection<string>?>());
+            Arg.Is<IReadOnlyCollection<string>?>(removed => removed != null
+                && removed.Count == HelperScope.Preset.Count - 1
+                && !removed.Contains(HelperScope.HelperActionId.Message)));
     }
 
     /// <summary>

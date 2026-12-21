@@ -154,8 +154,12 @@ public sealed class ManagedAccountsQueueFormRoutingTests
 
         var result = await (Task<IActionResult>)method.Invoke(controller, new object?[] { ProbeId, new[] { HelperScope.HelperActionId.Message } })!;
         Assert.IsType<RedirectToActionResult>(result);
+        // The controller translates the posted (kept) set to the Core seam's
+        // removed set: preset minus `message`.
         await managed.Received(1).ApproveAsync(
-            ProbeId, Admin, Arg.Is<IReadOnlyCollection<string>?>(s => s != null && s.Contains(HelperScope.HelperActionId.Message)));
+            ProbeId, Admin, Arg.Is<IReadOnlyCollection<string>?>(removed => removed != null
+                && removed.Count == HelperScope.Preset.Count - 1
+                && !removed.Contains(HelperScope.HelperActionId.Message)));
     }
 
     /// <summary>

@@ -224,7 +224,14 @@ public sealed class ManagedAccountsController(
 
         try
         {
-            await managedAccounts.ApproveAsync(id, adminId, scope);
+            // The form posts the actions that stay; the Core seam's scope
+            // argument is the ids to remove (the preset minus the posted set,
+            // the NarrowGrant shape) — passing the posted set straight through
+            // would narrow away exactly the actions the approver kept.
+            var removed = HelperScope.Preset
+                .Where(actionId => scope is null || !scope.Contains(actionId, StringComparer.Ordinal))
+                .ToArray();
+            await managedAccounts.ApproveAsync(id, adminId, removed);
         }
         catch (InvalidOperationException ex)
         {
