@@ -198,3 +198,58 @@ over-cap, 24 broken links, 23 orphans), code FAIL (boundary edges) —
 the same known red set recorded at the F17 baseline, no new reds
 (tree clean, so this run is the baseline). `society-measure.py
 --check` and `ux-measure.py --check` both exit 0.
+
+## The G06 re-cold-read (2026-12-21, started from `development` `2a841d44`)
+
+A fresh-context agent walked the four held legs on a running instance
+(`dotnet run` against a local Docker Postgres, sample data seeded),
+one commit per G unit, G01–G05 fixing the five F99 defects (D1–D5).
+**Verdict: all four legs pass.** The close is claimed.
+
+1. **Journey 1, admin-approval leg — PASS.** Anna requested a managed
+   account for Ingrid Hansen; the queue rendered all four forms on the
+   real `/managed-accounts/admin/managed-accounts/...` routes (approve
+   with all eight scope boxes checked). Approving from the rendered
+   form landed the account + grant. The re-cold-read also caught a
+   pre-existing inversion: the controller passed the posted (kept) set
+   straight to `ApproveAsync`, whose scope argument is the ids to
+   *remove* — approving with every box ticked created a grant with an
+   **empty** scope (verified in the DB: `"Scope": []`). Fixed in the
+   G06 commit `1df21478` (preset minus posted set, the `NarrowGrant`
+   shape); a fresh approval then landed with scope size 8.
+2. **Journey 2, guardian → child — PASS.** Anna's Guardian index now
+   carries a second form ("Add a child without an email", name +
+   consent only, no email field) posting to `/me/children/managed`.
+   Submitting "Maja Testchild" landed the child with the synthetic
+   `managed+…@kumunita.invalid` address, the helper grant (Anna as
+   delegate, preset scope), and the `GuardianLink`; the "You're acting
+   as Maja Testchild" banner appeared on switch-on. The Detail page
+   offered the attach-email form; submitting `maja.testchild@examplium.com`
+   flashed "A verification email is on its way; the account upgrades
+   when the link is opened." and Mailpit held the "Verify your Kumunita
+   account" mail.
+3. **Journey 5, "% reviewed rises" — PASS (observable).** As Sophie
+   (Translator), `/admin/languages` showed de at `0 % reviewed · 5 of
+   2955 reviewed`. Fixing one unreviewed de string in the "Needs
+   review" list moved it to `6 of 2955 reviewed` — the fraction moves
+   where the whole-number percent cannot.
+4. **Journey 8, admin unticks `message` — PASS.** As admin, unticking
+   `message` on Maja's live grant moved scope size 8 → 7 and wrote a
+   `delegation.narrow` audit row (scope now excludes `message`). Acting
+   as Maja, a message attempt to Ben was refused (403 from the send
+   action's `UnauthorizedAccessException` catch) with three
+   `delegation.resolve` deny rows (actor Anna, effective Maja) and
+   zero messages stored; a post as Maja succeeded, rendering
+   "Maja Testchild · via Anna Kowalska". The live run also caught
+   that acting sends 404d before the scope check (the conversation was
+   keyed on the helper, the participant check on the raw actor) —
+   fixed in `3cfb39b2`: open and send now key on the resolved author.
+
+**Gates at G06:** `pwsh tools/check.ps1 -Fast` — the same known red
+set as the F99 baseline (web 4 pre-existing, docs 17 front-matter /
+ADR 0304 over-cap / 24 broken links / 23 orphans, code boundary
+edges), no new reds introduced by G01–G06. `society-measure.py
+--check` and `ux-measure.py --check` both exit 0 (the ux baseline
+was re-based `bare_status` 718 → 721 for the three belt-and-braces
+guards G03/G04 added, following the I38/I49/F16c precedent; the
+a11y count is unchanged).
