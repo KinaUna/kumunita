@@ -217,5 +217,41 @@
             <button type="submit" class="btn btn-primary"><kw-l key="guardian.add">Add a child account</kw-l></button>
             <div class="form-text mt-1"><kw-l key="guardian.child_email_hint">The child verifies their own email to sign in — the usual sign-up flow.</kw-l></div>
         </form>
+
+        @*
+            ADR 0308 D2 — the no-email child lane: a second add-a-child form
+            (name + consent only, no email field) for a child with no email
+            of their own. It posts to AddManagedChild, which delegates to
+            IManagedAccountService.CreateManagedChildAsync (managed account
+            + helper grant with the guardian as delegate + GuardianLink).
+            The email-required form above stays unchanged.
+        *@
+        <h2 class="mt-4"><kw-l key="guardian.add_no_email">Add a child without an email</kw-l></h2>
+        <p class="text-muted"><kw-l key="guardian.no_email.lede">A managed account for a child with no email of their own: no password, no sign-in of their own, never mailed. You act for them with the acting-as switch, and can attach their own email later.</kw-l></p>
+        <form method="post" action="@Url.Action("AddManagedChild", "Guardian")" id="guardian-add-managed-child">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label for="ManagedDisplayName" class="form-label"><kw-l key="guardian.display_name">Display name</kw-l></label>
+                <input id="ManagedDisplayName" name="DisplayName" class="form-control" maxlength="100" required />
+            </div>
+
+            <div class="mb-3 border rounded p-3 bg-body-tertiary">
+                <p class="mb-2"><kw-l key="guardian.consent.intro">By creating this profile, you confirm that you are the legal guardian of this child. As their guardian, you maintain full control over their account:</kw-l></p>
+                <ul class="list-unstyled mb-2">
+                    <li><kw-l key="guardian.consent.duties_invitations">You must approve or deny all group and event invitations.</kw-l></li>
+                    <li><kw-l key="guardian.consent.duties_chat">You can enable or disable chat features for this profile at any time.</kw-l></li>
+                    <li><kw-l key="guardian.consent.duties_data">This data is fully isolated to this community's own instance and will never be sold, profiled, or used for advertising.</kw-l></li>
+                </ul>
+                <div class="form-check">
+                    <input id="ManagedGuardianConsent" name="GuardianConsent" type="checkbox" value="true" class="form-check-input" required />
+                    <label class="form-check-label" for="ManagedGuardianConsent"><kw-l key="guardian.consent.checkbox">I consent to the processing of my child's data under these terms.</kw-l></label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary"><kw-l key="guardian.add_no_email">Add a child without an email</kw-l></button>
+            <div class="form-text mt-1"><kw-l key="guardian.no_email.hint">No email, no password: you act for them with the acting-as switch, and their own email can be attached later.</kw-l></div>
+        </form>
     </div>
 </div>

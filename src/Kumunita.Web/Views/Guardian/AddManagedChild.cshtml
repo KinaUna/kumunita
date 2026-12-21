@@ -1,0 +1,58 @@
+@model Kumunita.Web.Models.AddManagedChildForm
+@{
+    ViewData["Title"] = "Add a child without an email";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-12 col-lg-12">
+        <div class="mb-2"><a class="btn btn-link p-0" href="@Url.Action("Index", "Guardian")">&larr; <kw-l key="guardian.back">Back to your children</kw-l></a></div>
+
+        <h1><kw-l key="guardian.add_no_email">Add a child without an email</kw-l></h1>
+        <p class="text-muted">
+            <kw-l key="guardian.no_email.lede">A managed account for a child with no email of their own: no password, no sign-in of their own, never mailed. You act for them with the acting-as switch, and can attach their own email later.</kw-l>
+        </p>
+
+        @*
+            ADR 0308 D2 — the no-email child form re-rendered after a
+            validation or seam failure (the AddChild / AddChild.cshtml
+            precedent). This is the failure landing surface, not a
+            separate navigation page: the success path redirects to Index,
+            where the form also renders inline. The guardian is never
+            form-bound — it is minted by the controller from the signed-in
+            principal. The child's content never reaches this form (G·1).
+        *@
+        <form asp-action="AddManagedChild" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="DisplayName" class="form-label"><kw-l key="common.display_name">Display name</kw-l></label>
+                <input asp-for="DisplayName" class="form-control" maxlength="100" required />
+                <span asp-validation-for="DisplayName" class="text-danger"></span>
+            </div>
+
+            @*
+                Guardian consent — the AddChild form's GuardianConsent
+                precedent, verbatim: the [Required] field on
+                AddManagedChildForm.GuardianConsent; the controller refuses
+                creation until it is checked.
+            *@
+            <div class="mb-3 border rounded p-3 bg-body-tertiary">
+                <p class="mb-2"><kw-l key="guardian.consent.intro">By creating this profile, you confirm that you are the legal guardian of this child. As their guardian, you maintain full control over their account:</kw-l></p>
+                <ul class="list-unstyled mb-2">
+                    <li><kw-l key="guardian.consent.duties_invitations">You must approve or deny all group and event invitations.</kw-l></li>
+                    <li><kw-l key="guardian.consent.duties_chat">You can enable or disable chat features for this profile at any time.</kw-l></li>
+                    <li><kw-l key="guardian.consent.duties_data">This data is fully isolated to this community's own instance and will never be sold, profiled, or used for advertising.</kw-l></li>
+                </ul>
+                <div class="form-check">
+                    <input asp-for="GuardianConsent" value="true" class="form-check-input" required />
+                    <label asp-for="GuardianConsent" class="form-check-label"><kw-l key="guardian.consent.checkbox">I consent to the processing of my child's data under these terms.</kw-l></label>
+                    <span asp-validation-for="GuardianConsent" class="text-danger"></span>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary"><kw-l key="guardian.add_no_email">Add a child without an email</kw-l></button>
+            <div class="form-text mt-1"><kw-l key="guardian.no_email.hint">No email, no password: you act for them with the acting-as switch, and their own email can be attached later.</kw-l></div>
+        </form>
+    </div>
+</div>

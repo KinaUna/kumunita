@@ -43,7 +43,7 @@ namespace Kumunita.Web.Controllers;
 /// </summary>
 [Authorize]
 [Route("me/children")]
-public partial class GuardianController(IUserInfoService userInfo, IGroupService groupService, IGuardianService guardian, IProfileSettingsService profileSettings, IIdentityService identity, IDocumentStore store, Kumunita.Core.Events.IEventService? events = null, Kumunita.Core.Events.IEventRsvpGuardian? rsvpGuardian = null) : Controller
+public partial class GuardianController(IUserInfoService userInfo, IGroupService groupService, IGuardianService guardian, IProfileSettingsService profileSettings, IIdentityService identity, IDocumentStore store, Kumunita.Core.Events.IEventService? events = null, Kumunita.Core.Events.IEventRsvpGuardian? rsvpGuardian = null, IManagedAccountService? managedAccounts = null) : Controller
 {
     private static string? SubjectId(System.Security.Claims.ClaimsPrincipal user) =>
         KumunitaPrincipal.SubjectId(user);
@@ -62,6 +62,14 @@ public partial class GuardianController(IUserInfoService userInfo, IGroupService
     /// <c>EventRsvpGuardianService</c>. Null-safe: the lane actions 404 when it
     /// is absent (the <see cref="_events"/> idiom).</summary>
     private readonly Kumunita.Core.Events.IEventRsvpGuardian? _rsvpGuardian = rsvpGuardian;
+
+    /// <summary>The managed-account seam for the no-email child lane
+    /// (ADR 0308 D2). Nullable — the pre-lane constructor call sites that pass
+    /// no managed-account service still compile; the DI registration passes
+    /// the live <c>ManagedAccountService</c>. Null-safe: <see
+    /// cref="AddManagedChild"/> 404s when it is absent (the <see
+    /// cref="_events"/> idiom).</summary>
+    private readonly IManagedAccountService? _managedAccounts = managedAccounts;
 
     /// <summary>
     /// The guardian's <b>own</b> active child list (G·2 — the active
@@ -752,6 +760,73 @@ public partial class GuardianController(IUserInfoService userInfo, IGroupService
         }
 
         TempData["info"] = await this.FlashAsync("guardian.flash_child_created", "Child account created. Ask them to open the confirmation link in their email to set their password and sign in.");
+        return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>
+    /// <b>Add a child without an email</b> (POST <c>me/children/managed</c>) —
+    /// the child-shape guardian lane (ADR 0308 D2: "for a <b>child</b>, the
+    /// guardian lane applies unchanged — no approval needed"). A child with
+    /// no email of their own gets a <b>managed account</b> (no password,
+    /// cannot sign in, never mailed) instead of the email-required
+    /// <see cref="AddChild"/> lane. Delegates to the single Core seam
+    /// <see cref="IManagedAccountService.CreateManagedChildAsync"/> (the
+    /// account + the helper grant with the guardian as delegate + the
+    /// <see cref="GuardianLink"/>, ADR 0308 D3) — this layer contributes the
+    /// acting guardian's <see cref="KumunitaPrincipal.SubjectId"/> only, never
+    /// a form field. The consent guard mirrors <see cref="AddChild"/> (a
+    /// bare <c>[Required]</c> on a bool accepts <c>false</c>). The attach-email
+    /// upgrade lane (<c>{childId}/upgrade</c>) works against the new account
+    /// type unchanged (ADR 0308 D8). The failure shape is the lane's usual:
+    /// <see cref="ArgumentException"/> / <see cref="InvalidOperationException"/>
+    /// → the Index error surface, never a 500.
+    /// </summary>
+    [HttpPost("managed")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddManagedChild(AddManagedChildForm form)
+    {
+        if (_managedAccounts is null)
+            return NotFound();
+
+        if (!ModelState.IsValid)
+            return View("AddManagedChild", form);
+
+        var subject = SubjectId(User);
+        if (string.IsNullOrEmpty(subject))
+        {
+            ModelState.AddModelError(string.Empty, await this.FlashAsync("validation.signin_child_add", "You must sign in to add a child account."));
+            return View("AddManagedChild", form);
+        }
+
+        var displayName = (form.DisplayName ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(displayName))
+        {
+            ModelState.AddModelError(nameof(AddManagedChildForm.DisplayName), await this.FlashAsync("validation.display_name_required", "A display name is required."));
+            return View("AddManagedChild", form);
+        }
+
+        if (!form.GuardianConsent)
+        {
+            ModelState.AddModelError(nameof(AddManagedChildForm.GuardianConsent), await this.FlashAsync("validation.guardian_consent", "You must consent to the child-account terms before adding the account."));
+            return View("AddManagedChild", form);
+        }
+
+        try
+        {
+            await _managedAccounts.CreateManagedChildAsync(subject, displayName);
+        }
+        catch (ArgumentException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return View("AddManagedChild", form);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Message);
+            return View("AddManagedChild", form);
+        }
+
+        TempData["info"] = await this.FlashAsync("guardian.flash_managed_child_created", "Child account created (no email). You can act for them with the acting-as switch.");
         return RedirectToAction(nameof(Index));
     }
 

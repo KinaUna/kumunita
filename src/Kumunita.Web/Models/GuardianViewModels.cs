@@ -184,6 +184,29 @@ public sealed class AddChildForm
 }
 
 /// <summary>
+/// ADR 0308 D2 — the guardian <b>no-email child</b> form model, bound by
+/// <see cref="Kumunita.Web.Controllers.GuardianController.AddManagedChild"/>.
+/// The child-shape guardian lane: a child with no email of their own gets a
+/// <b>managed account</b> (no password, cannot sign in, never mailed) instead
+/// of the email-required <see cref="AddChildForm"/> lane. <b>No email field</b>
+/// — by construction (the Core seam takes only the guardian + the display
+/// name). <see cref="GuardianConsent"/> is the guardian's consent to the
+/// child-account terms (the <see cref="AddChildForm.GuardianConsent"/>
+/// precedent — the controller checks it explicitly, because a bare
+/// <c>[Required]</c> on a bool accepts <c>false</c>).
+/// </summary>
+public sealed class AddManagedChildForm
+{
+    [Required, MaxLength(100)]
+    [Display(Name = "Display name")]
+    public string? DisplayName { get; set; }
+
+    [Required]
+    [Display(Name = "Guardian consent")]
+    public bool GuardianConsent { get; set; }
+}
+
+/// <summary>
 /// ADR 0143: the guardian delete-child form model, bound via <c>[FromForm]</c>
 /// on <c>GuardianController.DeleteChild</c>. The <b>guardian</b> is never
 /// form-bound — it is minted by the Web layer from
