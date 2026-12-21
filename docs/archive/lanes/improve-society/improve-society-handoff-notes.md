@@ -206,44 +206,66 @@ A fresh-context agent walked the four held legs on a running instance
 one commit per G unit, G01–G05 fixing the five F99 defects (D1–D5).
 **Verdict: all four legs pass.** The close is claimed.
 
-1. **Journey 1, admin-approval leg — PASS.** Anna requested a managed
-   account for Ingrid Hansen; the queue rendered all four forms on the
-   real `/managed-accounts/admin/managed-accounts/...` routes (approve
-   with all eight scope boxes checked). Approving from the rendered
-   form landed the account + grant. The re-cold-read also caught a
-   pre-existing inversion: the controller passed the posted (kept) set
-   straight to `ApproveAsync`, whose scope argument is the ids to
-   *remove* — approving with every box ticked created a grant with an
-   **empty** scope (verified in the DB: `"Scope": []`). Fixed in the
-   G06 commit `1df21478` (preset minus posted set, the `NarrowGrant`
-   shape); a fresh approval then landed with scope size 8.
-2. **Journey 2, guardian → child — PASS.** Anna's Guardian index now
-   carries a second form ("Add a child without an email", name +
-   consent only, no email field) posting to `/me/children/managed`.
-   Submitting "Maja Testchild" landed the child with the synthetic
-   `managed+…@kumunita.invalid` address, the helper grant (Anna as
-   delegate, preset scope), and the `GuardianLink`; the "You're acting
-   as Maja Testchild" banner appeared on switch-on. The Detail page
-   offered the attach-email form; submitting `maja.testchild@examplium.com`
-   flashed "A verification email is on its way; the account upgrades
-   when the link is opened." and Mailpit held the "Verify your Kumunita
-   account" mail.
-3. **Journey 5, "% reviewed rises" — PASS (observable).** As Sophie
-   (Translator), `/admin/languages` showed de at `0 % reviewed · 5 of
-   2955 reviewed`. Fixing one unreviewed de string in the "Needs
-   review" list moved it to `6 of 2955 reviewed` — the fraction moves
-   where the whole-number percent cannot.
-4. **Journey 8, admin unticks `message` — PASS.** As admin, unticking
-   `message` on Maja's live grant moved scope size 8 → 7 and wrote a
-   `delegation.narrow` audit row (scope now excludes `message`). Acting
-   as Maja, a message attempt to Ben was refused (403 from the send
-   action's `UnauthorizedAccessException` catch) with three
-   `delegation.resolve` deny rows (actor Anna, effective Maja) and
-   zero messages stored; a post as Maja succeeded, rendering
-   "Maja Testchild · via Anna Kowalska". The live run also caught
-   that acting sends 404d before the scope check (the conversation was
-   keyed on the helper, the participant check on the raw actor) —
-   fixed in `3cfb39b2`: open and send now key on the resolved author.
+The verdict was re-run and completed on 2026-12-21 (pickup session,
+started from `development` `3cfb39b2` — the three G06 defect fixes
+already landed; the live instance was restarted so the login rate
+limiter cleared). Every leg below was re-driven end to end with fresh
+items; the two gaps the first pass left open — journey 2's verify
+completion and journey 5's ten-fix move — are closed here.
+
+1. **Journey 1, admin-approval leg — PASS.** Re-driven: Ben requested
+   a managed account for "G06 Leg1 Neighbor"; the queue rendered the
+   approve form on the real
+   `/managed-accounts/admin/managed-accounts/{id}/approve` route (all
+   eight scope boxes checked) plus narrow/revoke forms per active row.
+   Submitting the rendered form moved the request to "No pending
+   requests" and landed a grant (`e9c78c67…`) rendering with all eight
+   scope checkboxes ticked — the `1df21478` fix holds. (The first pass
+   had also caught the pre-existing inversion: the controller passed
+   the posted (kept) set straight to `ApproveAsync`, whose scope
+   argument is the ids to *remove* — approving with every box ticked
+   created a grant with an **empty** scope, fixed by `1df21478`.)
+2. **Journey 2, guardian → child — PASS (completed).** Re-driven:
+   Anna's Guardian index carries the second form ("Add a child without
+   an email", name + consent only, no email field) posting to
+   `/me/children/managed`. Submitting "G06 Pickup Child" (`2b8d407a…`)
+   landed the child with the synthetic
+   `managed+2b8d407a…@kumunita.invalid` address, a new acting-as nav
+   entry, and the "You're acting as G06 Pickup Child" banner on
+   switch-on; switch-back cleared it. The Detail page offered the
+   attach-email form; submitting `g06pickupchild@examplium.com`
+   staged the "Verify your Kumunita account" mail in Mailpit. Opening
+   the verify link while signed in only redirected home (the GET is
+   side-effect-free by design, ADR 0238); signed out, the POST
+   "Set my password & sign in" completed the upgrade: same id
+   `2b8d407a…`, `Verified: true`, `IsManaged: false`, the owned grant
+   revoked by the child themself, and the child then signed in as a
+   full resident ("G06 Pickup Child" in the nav). (The first pass had
+   stopped at the attach flash for "Maja Testchild".)
+3. **Journey 5, "% reviewed rises" — PASS (observable, ten fixes).**
+   As Sophie (Translator), `/admin/languages` showed de at
+   `0 % reviewed · 6 of 2955 reviewed` (fr `5`, da `5`). Fixing ten
+   distinct unreviewed de keys in the "Needs review" list moved it to
+   `18 of 2955 reviewed` — the count moves where the whole-number
+   percent cannot (still `0 %` throughout). (The first pass had
+   observed only a single-key move, `5 → 6`.)
+4. **Journey 8, admin unticks `message` — PASS.** Re-driven twice.
+   First as admin on the fresh leg-1 grant `e9c78c67…`: unticking
+   `message` in the rendered narrow form persisted (re-render showed
+   `message` unticked, the other seven ticked) and wrote a
+   `delegation.narrow` audit row (actor admin, target the grant);
+   acting as "G06 Leg1 Neighbor", a post then landed, rendering
+   "G06 Leg1 Neighbor · via Ben Nowak". The refusal half was driven
+   on Maja's already-narrowed grant `0c99cfed…` (stored scope
+   excludes `message`, Anna as helper, Maja messaging-opted-in):
+   acting as Maja, opening a fresh conversation with Carla and
+   posting to it returned **403** from the send action's
+   `UnauthorizedAccessException` catch, the thread stayed "No
+   messages yet", and a fresh `delegation.resolve` Deny audit row
+   landed (actor Anna, effective principal Maja, target the grant).
+   (The first pass had observed the same 403/refusal on Maja, and
+   had caught that acting sends 404d before the scope check — fixed
+   in `3cfb39b2`: open and send now key on the resolved author.)
 
 **Gates at G06:** `pwsh tools/check.ps1 -Fast` — the same known red
 set as the F99 baseline (web 4 pre-existing, docs 17 front-matter /
@@ -252,4 +274,5 @@ edges), no new reds introduced by G01–G06. `society-measure.py
 --check` and `ux-measure.py --check` both exit 0 (the ux baseline
 was re-based `bare_status` 718 → 721 for the three belt-and-braces
 guards G03/G04 added, following the I38/I49/F16c precedent; the
-a11y count is unchanged).
+a11y count is unchanged). The pickup re-run re-confirmed both
+measures exit 0 on `3cfb39b2`.
