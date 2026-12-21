@@ -211,23 +211,25 @@ public sealed class EventRsvpGuardianService : IEventRsvpGuardian
         }
 
         // Last-write-wins upsert (the (EventId, UserId) unique-index business
-        // key): load the actor's existing row; mutate Status/At, else create.
-        // One SaveChangesAsync (C3). No audit row (the pin above).
+        // key): load the **resolved author's** existing row; mutate
+        // Status/At/UserId/ActedById, else create. One SaveChangesAsync (C3).
+        // No audit row (the pin above).
+        // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
+        // through the shared seam (`rsvp` action id) **before** the lookup,
+        // which re-checks the live grant's scope per call (invariant C-4):
+        // while acting + in scope the pair is `(managed, helper)` and the
+        // upsert keys on the managed account; while acting + out of scope the
+        // seam throws `UnauthorizedAccessException` + writes the refusal audit
+        // row. Not acting keeps `(actor, null)` (the thin-token default).
+        var pair = await ResolveAuthorPairAsync(actorId, HelperScope.HelperActionId.Rsvp, ct).ConfigureAwait(false);
         var rsvp = await session.Query<EventRsvp>()
-            .Where(r => r.EventId == eventId && r.UserId == actorId)
+            .Where(r => r.EventId == eventId && r.UserId == pair.AuthorId)
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
         var now = DateTimeOffset.UtcNow;
         if (rsvp is null)
         {
-            // ADR 0308 D4 (the fix round) — the acting-as author pair is resolved
-            // through the shared seam (`rsvp` action id), which re-checks the live
-            // grant's scope per call (invariant C-4): while acting + in scope the
-            // pair is `(managed, helper)`; while acting + out of scope the seam
-            // throws `UnauthorizedAccessException` + writes the refusal audit row.
-            // Not acting keeps `(actor, null)` (the thin-token default).
-            var pair = await ResolveAuthorPairAsync(actorId, HelperScope.HelperActionId.Rsvp, ct).ConfigureAwait(false);
             rsvp = new EventRsvp
             {
                 Id = Guid.NewGuid().ToString("N"),
@@ -240,6 +242,13 @@ public sealed class EventRsvpGuardianService : IEventRsvpGuardian
         }
         else
         {
+            // The update branch re-asserts the resolved pair: an existing row
+            // keyed on the resolved author (the helper's own row is a
+            // different (EventId, UserId) key and is never touched while
+            // acting). Status/At stay last-write-wins; UserId/ActedById
+            // follow the acting-as resolution (ADR 0308 D4).
+            rsvp.UserId = pair.AuthorId;
+            rsvp.ActedById = pair.ActedById;
             rsvp.Status = status;
             rsvp.At = now;
         }
