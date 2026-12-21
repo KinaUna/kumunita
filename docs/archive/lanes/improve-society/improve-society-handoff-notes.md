@@ -10,26 +10,33 @@ related:
   - docs/STATUS.md
   - docs/archive/README.md
 lane: improve-society
-updated: 2026-12-15
+updated: 2026-12-21
 ---
 
 > **Abstract:** the IMPROVE-SOCIETY lane's scale A (inclusion) is **shipped**
-> (I01–I58 + the I59 close). The one seam it created: the ADR 0001 caretaker
-> delegation finally wired — a **managed account** acted for through an explicit,
-> audited "Acting as" switch (ADR 0308). The one thing a future reader must not
+> (I01–I58 + the I59 close), and its **fix round** (F01–F16c + F13, 2026-12-16…21)
+> closed the seams an independent verification of the scale-A close found broken
+> at the joins — no marker ⇒ no grant, the author pair stored as ADR 0308 D4
+> writes it, scope enforced at the write seam, and the "· via" label resolving a
+> real name. The one seam the lane created: the ADR 0001 caretaker delegation
+> finally wired — a **managed account** acted for through an explicit, audited
+> "Acting as" switch (ADR 0308). The one thing a future reader must not
 > re-litigate: **E11 is dismissed with rationale** (`docs/SECURITY-AUDIT.md` §3
-> F4 — the delegated `ActorContext` carrying the actor's own group/community sets
-> is the designed contract, not a defect). Scales **B–D stay open** — the plan's
-> `// TODO ❓` rows, unexamined by design.
+> F4 — restated against the fix round; the delegated `ActorContext` carrying the
+> actor's own group/community sets is the designed contract, not a defect).
+> Scales **B–D stay open** — the plan's `// TODO ❓` rows, unexamined by design.
 
 # IMPROVE-SOCIETY — the scale-A close (I59, 2026-12-15)
 
 ## What shipped (the Definition of Done, green)
 
 1. **`tools/society/society-measure.py --check` exit 0.** Before → after at the
-   close: `html_lang_static` 1 → 0, `ugc_render_no_lang` 21 → 9 (the I07
-   justified-survivor floor — `Notes/Index.cshtml` carries no stored language by
-   design; the other 8 survivors are the surfaces the I05–I07 batches left),
+   close: `html_lang_static` 1 → 0, `ugc_render_no_lang` 21 → 9 at the I59 close
+   (superseded by the fix round: the F15 gate now scans *every* view and counts
+   render sites, honestly re-based to **2** — `Directory/Detail.cshtml:98` and
+   `Announcement/Detail.cshtml:526`; the old fixed 21-file list and its
+   "justified-survivor" floor are gone, and a new `dir_not_direction` metric
+   reads 0),
    `email_bound_account_paths` 3 (the DoD bar — the managed seam is excluded by
    name, `managed_account_path` true), `kiosk_no_pause` 1 → 0,
    `guide_long_sentences_en` 89 → 0. The baseline JSON was refreshed at the
@@ -68,16 +75,17 @@ updated: 2026-12-15
 
 ## Known reds carried (not lane regressions)
 
-The `check.ps1` red set at the close is the pre-close baseline
-(`/memories/repo/improve-society-known-reds.md`): the 5 web reds
+The `check.ps1` red set at the I59 close was the pre-close baseline
+(`/memories/repo/improve-society-known-reds.md`): web reds
 (`SecurityTxtResponseTests`, the two `SecGate.DataClassCoverageTests`, the
-I03/I01 html-tag gates), the docs-gate failures (front-matter 17, ADR over
-250 lines 1, broken links 22, orphans 40, archive 50 — the improve-sec briefs
-are the pre-existing archive red), the improve-check ADR-index drift
-(0305/0306), and the code-gate's pre-existing boundary edges. The broken-link
-gate count returned to its pre-close baseline (22) after the archive move's
-internal links were re-pointed. The 4 Core.Tests key-registry reds are carried
-(the known set).
+I03/I01 html-tag gates), docs-gate failures, the improve-check ADR-index drift
+(0305/0306), and the code-gate's pre-existing boundary edges. The fix round
+closed the **I01/I03 html-tag gates** (F14); what remains at the F17 baseline
+(`fbacf26d`) is the pre-existing **web, docs and code** steps failing in
+`pwsh tools/check.ps1 -Fast` with no new reds from the fix round —
+re-verified by stash-and-rerun comparison at F17. The 4 Core.Tests
+key-registry reds noted at the close are carried as the known set where still
+present.
 
 ## Held / open (honestly)
 
@@ -92,7 +100,37 @@ internal links were re-pointed. The 4 Core.Tests key-registry reds are carried
 ## The unit ledger
 
 S00 (the gate) · S01 (the CI step) · I01–I11 (language/structure/kiosk) ·
-I15–I18 (translation review) · I20–I25 (print) · I30–I43 (managed accounts &
-helpers, ADR 0308) · I44–I47 (the byline) · I48–I50 (upgrade + privacy) ·
-I51 (the SEC cluster review) · I52 (governance guidance) · I55–I58 (the
-plain-language rewrites + the de/fr/da re-sync) · I59 (this close).
+I20–I25 (print) · I30–I43 (managed accounts & helpers, ADR 0308) · I44–I47
+(the byline) · I48–I50 (upgrade + privacy) · I51 (the SEC cluster review) ·
+I52 (governance guidance) · I55–I58 (the plain-language rewrites + the
+de/fr/da re-sync) · I59 (this close). **Correction (fix round):** I09, I10 and
+I15–I18 did *not* land in this close — they never landed; F13 landed them as
+their original cards (I09 RTL warning, I10 UI-refresh hand-off, I15–I18 the
+translation-review machinery).
+
+## The fix round (F01–F16c + F13, 2026-12-16…21)
+
+An independent verification of `development` @ `5b19ea6f` found the gate
+green but the lane's central linkage — identity → grant → acting-as →
+authorization → author pair → byline → inbox — broken at the seams. Each F
+unit fixed one seam with a test that crosses it:
+
+- **S1** (no marker ⇒ always-on first-grant read) — F01: `ResolveActiveGrantAsync`
+  returns null without a marker; the always-on read is removed (ADR 0308 D9).
+- **S2/S4** (author pair inverted; scope never enforced) — F02's single
+  `IActingAuthorship` seam, then F03–F06 routing every write lane through it:
+  `AuthorId` = managed account, `ActedById` = helper, out-of-scope throws with
+  a refusal audit row. F07 was dropped: no migration, since "Acting as" was
+  never used on a deployed `development` build.
+- **S3/M2** ("via" showed a raw subject id; missing on replies/comments/messages)
+  — F08 (`_Byline` resolves the name itself) and F09 (`_ViaHelper` on the rest).
+- **S5/M1** (weekly sheet printed Razor source; `dir` held a language code) —
+  F10 and F11.
+- **M3** (managed inbound reached no one) — F12a–F12d: never mailed, copied to
+  each active helper's inbox with `OnBehalfOfId`, readable as the managed
+  account while acting, labelled "for {name}".
+- **M4** — F13 landed I09, I10, I15–I18. **M5** — F14 fixed the I01/I03 tests.
+  **M6** — F15 made the gate scan every view. **M7** — F16a–F16c: the consent
+  record survives its requester pseudonymised; data rights run through a
+  GlobalAdmin on request, never by the helper (ADR 0308 D3/D7).
+- **L1–L2** — F17 restated the docs that still claimed the pre-fix behaviour.
