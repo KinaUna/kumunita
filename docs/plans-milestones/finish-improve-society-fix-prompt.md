@@ -11,7 +11,7 @@ related:
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society-fix
 updated: 2026-12-21
-landed:
+landed: ca9b3fbe
 ---
 
 > **Abstract:** copy-ready prompt to finish the IMPROVE-SOCIETY fix
