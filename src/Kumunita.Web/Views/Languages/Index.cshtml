@@ -48,6 +48,16 @@
 {
     <!-- ── Add a language (GlobalAdmin-only, ADR 0021) ─────────────────────── -->
     <h2 class="mt-4"><kw-l key="languages.add_heading">Add a language</kw-l></h2>
+    @* The RTL warning (ADR 0005; the direction plumbing's "until …" —
+       gated on the closed RTL set, TextDirection.For — every RTL code
+       warns, not just a hard-coded one). The copy says what the
+       eventual fix is (the logical-properties sweep). *@
+    @if (Model.Any(row => Kumunita.Core.Localization.TextDirection.For(row.Code) == Kumunita.Core.Localization.TextDirection.Rtl))
+    {
+        <p class="alert alert-warning small" role="note">
+            <kw-l key="languages.rtl_warning">Adding a right-to-left language (such as Arabic or Hebrew) is fine — but the layout is partly right-to-left only until the CSS logical-properties sweep lands. Until then, some spacing and alignment may look mirrored.</kw-l>
+        </p>
+    }
     <form method="post" action="/admin/languages" class="row g-2 align-items-end mb-4">
         @Html.AntiForgeryToken()
         <div class="col-sm-3">
