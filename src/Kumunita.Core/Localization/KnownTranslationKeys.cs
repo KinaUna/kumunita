@@ -87,11 +87,15 @@ public static class KnownTranslationKeys
 
     // The surface resource names for a language, case-insensitively (the SDK may
     // normalize embedded-resource name casing), in ordinal order for a stable AllKeys.
+    // `_`-prefixed files are bookkeeping, not translation surfaces (the
+    // per-language `_unreviewed.json` lists of unreviewed machine-translated
+    // keys) — skipped, so they never pollute the value maps.
     private static IEnumerable<string> SurfacesFor(string lang)
     {
         var prefix = Root + lang + ".";
         return typeof(KnownTranslationKeys).Assembly.GetManifestResourceNames()
-            .Where(n => n.Length > prefix.Length && n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .Where(n => n.Length > prefix.Length && n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && n[prefix.Length] != '_')
             .OrderBy(n => n, StringComparer.Ordinal);
     }
 }
