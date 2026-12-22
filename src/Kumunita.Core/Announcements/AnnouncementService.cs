@@ -260,12 +260,11 @@ public partial class AnnouncementService : IAnnouncementService
         // the role set is <b>not</b> consulted: the sole decision is the
         // recorded-author identity check. A non-author (including a GlobalAdmin)
         // is denied — the Web layer maps both "missing" and "not visible" to
-        // the same 404 (the non-leaky pin, ADR 0037). Routed through the shared
-        // seam's identity comparison (the seam compares against the **recorded**
-        // author id — ADR 0014/0016; the write-time pair shape is the seam's,
-        // not this lane's).
+        // the same 404 (the non-leaky pin, ADR 0037). The comparison stays
+        // inline (a read lane: the decision is the actor's identity, not the
+        // editor's — G07d left read lanes untouched, the plan row's scope).
         if (announcement.IsDraft)
-            return (string.IsNullOrEmpty(actorId) || !await IsAuthorAsync(announcement.AuthorId, actorId).ConfigureAwait(false))
+            return (string.IsNullOrEmpty(actorId) || !string.Equals(announcement.AuthorId, actorId, StringComparison.Ordinal))
                 ? null
                 : announcement;
 
@@ -493,7 +492,13 @@ public partial class AnnouncementService : IAnnouncementService
         if (existing is null)
             throw new KeyNotFoundException($"Announcement '{updated.Id}' was not found in the session; nothing to edit.");
 
-        await EnsureEditPermissionAsync(existing, actorId, actorRoles);
+        // G07d (GD1/GD2): the edit gate decides over the **resolved editor** —
+        // while acting in scope the helper edits what was written as the managed
+        // account; the seam writes the delegation.edit Allow row; acting out of
+        // scope the seam throws before the gate runs. The gate itself stays the
+        // pure standing policy (its author-ordinal comparison unchanged).
+        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        await EnsureEditPermissionAsync(existing, editor, actorRoles);
 
         // ADR 0018 — materialize the authored-in tag the same way CreateAsync
         // does (a null/empty value ⇒ the instance default, <c>en</c> floor) on
@@ -598,14 +603,8 @@ public partial class AnnouncementService : IAnnouncementService
         if (announcement is null)
             throw new KeyNotFoundException($"Announcement '{announcementId}' was not found in the session; nothing to publish.");
 
-        // Author-only gate (ADR 0037): only the author may publish. A non-author
-        // is a denial — the Web layer maps it to its 403 shape (the ADR 0017
-        // edit-lane precedent, minus the GlobalAdmin branch that ADR 0017
-        // allows). Routed through the shared seam's identity comparison (the
-        // seam compares against the **recorded** author id — ADR 0014/0016; the
-        // write-time pair shape is the seam's, not this lane's).
-        if (!await IsAuthorAsync(announcement.AuthorId, actorId).ConfigureAwait(false))
-            throw new UnauthorizedAccessException("Only the author of an announcement may publish it.");
+        // Author-only gate (ADR 0037): only the **resolved editor** may publish (G07d/GD1/GD2 — the acting helper publishes what was written as the managed account; the seam writes the delegation.edit Allow row). A non-editor is denied (the Web layer maps it to its 403).
+        var publishEditor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, announcement.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false); if (!string.Equals(announcement.AuthorId, publishEditor, StringComparison.Ordinal)) throw new UnauthorizedAccessException("Only the author of an announcement may publish it.");
 
         // Idempotent (the no-op-re-save pin): a second publish on an
         // already-live announcement does not stamp Modified.
@@ -1084,17 +1083,6 @@ public partial class AnnouncementService : IAnnouncementService
 
         return new Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
     }
-
-    /// <summary>
-    /// The author-only-edit identity check: a plain ordinal identity
-    /// comparison against the **recorded** author id. G07a (GD2) deleted the
-    /// seam's <c>IsAuthorAsync</c> in favor of <c>ResolveEditorAsync</c>;
-    /// G07d replaces the call sites in this service with the editor-resolved
-    /// comparison (the lane keeps its decision inline for the
-    /// decision-free-read gate).
-    /// </summary>
-    private Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
-        => Task.FromResult(string.Equals(docAuthorId, actorId, StringComparison.Ordinal));
 
     /// <summary>
     /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy

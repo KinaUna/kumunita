@@ -384,12 +384,10 @@ public partial class EventService : IEventService
         // check, no CanAsync, no AccessAudit row. A non-author (including a
         // GlobalAdmin) is denied. The Web layer maps both "missing" and "not
         // visible" to a 404 (the non-leaky pin, the AnnouncementService.GetAsync
-        // shape). Routed through the shared seam's identity comparison (the seam
-        // compares against the **recorded** author id — ADR 0014/0016; the
-        // write-time pair shape is the seam's, not this lane's).
+        // shape). Read lane — the actor's identity is the decision (G07d scope).
         if (ev.IsDraft)
         {
-            if (string.IsNullOrEmpty(actorId) || !await IsAuthorAsync(ev.AuthorId, actorId).ConfigureAwait(false))
+            if (string.IsNullOrEmpty(actorId) || !string.Equals(ev.AuthorId, actorId, StringComparison.Ordinal))
                 throw new KeyNotFoundException($"Event '{eventId}' was not found.");
             return ev;
         }
@@ -463,9 +461,8 @@ public partial class EventService : IEventService
             // ADR 0037 — draft gate (author-only, no audit row): a draft event's
             // RSVP is invisible to everyone except its author — the recorded-author
             // identity check (the GetAsync draft shape). A non-author is denied
-            // (404). Routed through the shared seam's identity comparison (the
-            // seam compares against the **recorded** author id — ADR 0014/0016).
-            if (!await IsAuthorAsync(ev.AuthorId, actorId).ConfigureAwait(false))
+            // (404). Read lane — the actor's identity is the decision (G07d scope).
+            if (!string.Equals(ev.AuthorId, actorId, StringComparison.Ordinal))
                 throw new KeyNotFoundException($"Event '{eventId}' was not found.");
         }
         else
@@ -830,29 +827,12 @@ public partial class EventService : IEventService
     {
         // SEC-READ: owner-only — the load is followed by the in-method standing gate CheckEditStanding (author ∪ GlobalAdmin, EventService.cs:810), then the write.
         if (string.IsNullOrEmpty(eventId)) throw new KeyNotFoundException("An event id is required.");
-        ArgumentNullException.ThrowIfNull(request);
         if (string.IsNullOrEmpty(actorId)) throw new UnauthorizedAccessException("An acting actor is required to edit an event.");
-        ArgumentNullException.ThrowIfNull(actorRoles);
-
-        await using var session = _store.OpenSession(new Marten.Services.SessionOptions());
+        ArgumentNullException.ThrowIfNull(request); ArgumentNullException.ThrowIfNull(actorRoles); await using var session = _store.OpenSession(new Marten.Services.SessionOptions());
         var existing = await session.LoadAsync<Event>(eventId, ct).ConfigureAwait(false);
-        if (existing is null)
-            throw new KeyNotFoundException($"Event '{eventId}' was not found in the session; nothing to edit.");
-
-        // Standing re-check (server-side, C3 single-source) against the
-        // **stored** event (loaded first, so its AuthorId is available — the
-        // AnnouncementService edit-gate shape): author (Owner branch) OR
-        // GlobalAdmin (ADR 0017 override). The actorRoles carries the principal's
-        // real role set (the Web layer's RoleSet(User), the
-        // AnnouncementService / PageService precedent).
-        CheckEditStanding(actorId, actorRoles, existing);
-
-        // ADR 0018 — resolve the authored-in tag on **both** sides before
-        // comparing (the AnnouncementService.UpdateAsync shape): a no-op
-        // re-save that leaves the picker at the instance default must compare
-        // as "unchanged" (resolving "" → the default on the stored side and the
-        // default → the default on the updated side makes them equal), so it
-        // does not falsely stamp Modified.
+        if (existing is null) throw new KeyNotFoundException($"Event '{eventId}' was not found in the session; nothing to edit.");
+        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false); CheckEditStanding(editor, actorRoles, existing); // G07d/GD1/GD2: resolved editor (or GlobalAdmin, ADR 0017)
+        // ADR 0018 — resolve the authored-in tag on **both** sides before comparing (the AnnouncementService.UpdateAsync shape): a no-op re-save that leaves the picker at the instance default must compare as "unchanged", so it does not falsely stamp Modified.
         var existingLanguageCode = await ResolveLanguageCodeAsync(existing.LanguageCode, session, ct).ConfigureAwait(false);
         var updatedLanguageCode = await ResolveLanguageCodeAsync(request.LanguageCode, session, ct).ConfigureAwait(false);
 
@@ -1031,14 +1011,8 @@ public partial class EventService : IEventService
         if (existing is null)
             throw new KeyNotFoundException($"Event '{eventId}' was not found in the session; nothing to publish.");
 
-        // ADR 0037 — author-only (GlobalAdmin explicitly denied). The
-        // recorded-author identity check; the Web layer maps the exception to a
-        // 403. Routed through the shared seam's identity comparison (the seam
-        // compares against the **recorded** author id — ADR 0014/0016; the
-        // write-time pair shape is the seam's, not this lane's).
-        // SEC-READ: owner-only — the load is followed by the in-method author gate (ADR 0037 author-only publish, GlobalAdmin explicitly denied; EventService.cs:999-1000).
-        if (!await IsAuthorAsync(existing.AuthorId, actorId).ConfigureAwait(false))
-            throw new UnauthorizedAccessException("Only the author may publish this event.");
+        // SEC-READ: owner-only — the load is followed by the in-method author gate (ADR 0037 author-only publish, GlobalAdmin explicitly denied; EventService.cs:999-1000). The resolved editor is the author (G07d/GD1/GD2).
+        var publishEditor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false); if (!string.Equals(existing.AuthorId, publishEditor, StringComparison.Ordinal)) throw new UnauthorizedAccessException("Only the author may publish this event.");
 
         // Idempotent (the no-op-re-save pin): a second publish does not stamp
         // Modified when the event is already live.
@@ -1086,11 +1060,7 @@ public partial class EventService : IEventService
         if (existing is null)
             throw new KeyNotFoundException($"Event '{eventId}' was not found in the session; nothing to delete.");
 
-        // Standing re-check (server-side, C3 single-source): author (Owner
-        // branch) OR GlobalAdmin (ADR 0017 override). The actorRoles carries the
-        // principal's real role set (the Web layer's RoleSet(User), the
-        // AnnouncementService / PageService precedent).
-        CheckEditStanding(actorId, actorRoles, existing);
+        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false); CheckEditStanding(editor, actorRoles, existing); // G07d/GD1/GD2: resolved editor (or GlobalAdmin, ADR 0017)
 
         if (!existing.IsDeleted)
         {
@@ -1150,10 +1120,13 @@ public partial class EventService : IEventService
         // signature carries no actorRoles — the PublishAsync author-check
         // precedent). A non-author gets a 404 (the "absent" no-leak shape — NOT a
         // 403, C-M18·4); the same observable as a missing id, so a stranger cannot
-        // tell that the row exists. Routed through the shared seam's identity
-        // comparison (the seam compares against the **recorded** author id —
-        // ADR 0014/0016).
-        if (!await IsAuthorAsync(existing.AuthorId, actorId).ConfigureAwait(false))
+        // tell that the row exists. G07d (GD1/GD2): the author comparison is the
+        // **resolved editor** — while acting in scope the helper skips the
+        // managed account's occurrence; the seam writes the delegation.edit Allow
+        // row. The comparison stays inline (the decision-free-read gate's
+        // contract).
+        var skipEditor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        if (!string.Equals(existing.AuthorId, skipEditor, StringComparison.Ordinal))
             throw new KeyNotFoundException($"Event '{eventId}' was not found.");
 
         // Head-row guard (design doc §6, D5 / C-M18·8): the head (RecurrenceRule
@@ -1198,10 +1171,12 @@ public partial class EventService : IEventService
 
         // Standing + head-row guard — the same 404 "absent" no-leak shape as
         // SkipOccurrenceAsync (C-M18·4 / D5; the head is edited via the existing
-        // edit lane, D5 / C-M18·8). Routed through the shared seam's identity
-        // comparison (the seam compares against the **recorded** author id —
-        // ADR 0014/0016).
-        if (!await IsAuthorAsync(existing.AuthorId, actorId).ConfigureAwait(false))
+        // edit lane, D5 / C-M18·8). G07d (GD1/GD2): the author comparison is the
+        // **resolved editor** (the SkipOccurrenceAsync shape); the seam writes
+        // the delegation.edit Allow row while acting in scope. The comparison
+        // stays inline (the decision-free-read gate's contract).
+        var undeleteEditor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        if (!string.Equals(existing.AuthorId, undeleteEditor, StringComparison.Ordinal))
             throw new KeyNotFoundException($"Event '{eventId}' was not found.");
 
         if (existing.RecurrenceRule is not null)
@@ -1399,17 +1374,6 @@ public partial class EventService : IEventService
 
         return new Kumunita.Core.Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
     }
-
-    /// <summary>
-    /// The author-only-edit identity check: a plain ordinal identity
-    /// comparison against the **recorded** author id. G07a (GD2) deleted the
-    /// seam's <c>IsAuthorAsync</c> in favor of <c>ResolveEditorAsync</c>;
-    /// G07d replaces the call sites in this service with the editor-resolved
-    /// comparison (the lane keeps its decision inline for the
-    /// decision-free-read gate).
-    /// </summary>
-    private Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
-        => Task.FromResult(string.Equals(docAuthorId, actorId, StringComparison.Ordinal));
 
     /// <summary>
     /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy

@@ -53,8 +53,9 @@
   "methods": [
     {
       "id": "src/Kumunita.Core/Announcements/AnnouncementService.cs::Kumunita.Core.Announcements.AnnouncementService.PublishAsync(string,string,IDocumentSession)",
-      "max": 83,
-      "cc_max": 16
+      "max": 84,
+      "cc_max": 17,
+      "adr": "G07d — the resolved-editor check adds one branch to the publish lane"
     },
     {
       "id": "src/Kumunita.Core/Authorization/AuthorizationService.cs::Kumunita.Core.Authorization.AuthorizationService.Decide(IAuditableResource,string,string,IReadOnlySet<string>,IReadOnlySet<string>,bool,bool,IReadOnlySet<string>)",
@@ -103,8 +104,9 @@
     },
     {
       "id": "src/Kumunita.Core/Events/EventService.cs::Kumunita.Core.Events.EventService.UpdateAsync(string,string,IReadOnlySet<string>,UpdateEventRequest,CancellationToken)",
-      "max": 97,
-      "cc_max": 32
+      "max": 98,
+      "cc_max": 33,
+      "adr": "G07d — the resolved-editor check adds one branch to the edit lane"
     },
     {
       "id": "src/Kumunita.Core/GroupMessaging/GroupMessagingService.cs::Kumunita.Core.GroupMessaging.GroupMessagingService.SendAsync(string,string,string)",
