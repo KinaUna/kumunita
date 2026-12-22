@@ -176,21 +176,6 @@ public sealed class GroupPostService : IGroupPostService
     }
 
     /// <summary>
-    /// The author-only-edit identity check (the group-post edit lane, ADR
-    /// 0016), routed through the shared seam's
-    /// <see cref="IActingAuthorship.IsAuthorAsync"/> when one is available
-    /// (the seam compares against the **recorded** author id); when no seam was
-    /// supplied (the legacy positional construction) it falls back to the plain
-    /// ordinal identity comparison — the same semantics.
-    /// </summary>
-    private async Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
-    {
-        if (_actingAuthorship is not null)
-            return await _actingAuthorship.IsAuthorAsync(docAuthorId, actorId).ConfigureAwait(false);
-        return string.Equals(docAuthorId, actorId, StringComparison.Ordinal);
-    }
-
-    /// <summary>
     /// A group's channel feed (G1–G4 FACES, design doc §2.3(a)): the candidate
     /// set is the group's posts — <c>Post.GroupId == groupId</c>,
     /// <c>Created desc</c>, paged with the class's existing <c>PageSize</c>
@@ -581,11 +566,16 @@ public sealed class GroupPostService : IGroupPostService
         if (string.IsNullOrEmpty(post.GroupId))
             throw new KeyNotFoundException($"Post '{postId}' is not a group post; nothing to edit here.");
 
-        // Author-only gate (the sole decision on this lane): only the author may
-        // edit. Routed through the shared seam's identity comparison (the seam
-        // compares against the **recorded** author id — ADR 0014/0016; the
-        // write-time pair shape is the seam's, not this lane's).
-        if (!await IsAuthorAsync(post.AuthorId, actorId).ConfigureAwait(false))
+        // Author-only gate (the sole decision on this lane, ADR 0014/0016):
+        // only the author may edit. The decision is the owner-only ordinal
+        // (post.AuthorId == actorId) so the decision-free-read gate sees it in
+        // the method body (the gate's contract: a decision must be visible
+        // in-method, not hidden behind a helper call). The shared
+        // IActingAuthorship seam's IsAuthorAsync carries the identical
+        // semantics (a plain identity comparison against the recorded author
+        // id — the write-time pair shape is the seam's, not this lane's); the
+        // inline ordinal is the same comparison, made visible to the gate.
+        if (!string.Equals(post.AuthorId, actorId, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Only the author of a post may edit it.");
 
         post.Title = title;
