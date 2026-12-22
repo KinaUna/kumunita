@@ -283,7 +283,131 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         Assert.Null(groupPost.ActedById);
     }
 
+    // ── 8 — G07b: post and reply edit/delete resolve the editor (GD1) ─────
+
+    [Fact(DisplayName = "Update/DeletePostAsync: acting in scope edits and deletes the managed account's post with Allow rows")]
+    public async Task PostEditAndDelete_ActingInScope_ResolvesManagedEditorAndAudits()
+    {
+        var store = await BootStoreAsync();
+        var (userInfo, _, _) = Services(store, actingAsOwnerId: Managed);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = ActingPostService(store, userInfo);
+        await PlantPostAsync(store, "g07b-post", Managed, "old body");
+
+        await RunInSession(store, s => svc.UpdatePostAsync(
+            "g07b-post", Helper, "edited title", "edited body",
+            Audience(GrantKind.User, Managed), null, s));
+        await RunInSession(store, s => svc.DeletePostAsync("g07b-post", Helper, s));
+
+        var post = await LoadPostAsync(store, "g07b-post");
+        Assert.Equal("edited title", post.Title);
+        Assert.Equal("edited body", post.Body);
+        Assert.NotNull(post.DeletedAt);
+        await AssertEditAuditRows(store, "g07b-post", count: 2);
+    }
+
+    [Fact(DisplayName = "Update/DeleteReplyAsync: acting in scope edits and deletes the managed account's reply with Allow rows")]
+    public async Task ReplyEditAndDelete_ActingInScope_ResolvesManagedEditorAndAudits()
+    {
+        var store = await BootStoreAsync();
+        var (userInfo, _, _) = Services(store, actingAsOwnerId: Managed);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = ActingPostService(store, userInfo);
+        await Plant(store, new PostReply
+        {
+            Id = "g07b-reply", PostId = "g07b-reply-parent", AuthorId = Managed,
+            Body = "old reply", Created = DateTimeOffset.UtcNow,
+        });
+
+        await RunInSession(store, s => svc.UpdateReplyAsync(
+            "g07b-reply", Helper, "edited reply", s));
+        await RunInSession(store, s => svc.DeleteReplyAsync("g07b-reply", Helper, s));
+
+        var reply = await LoadReplyAsync(store, "g07b-reply");
+        Assert.Equal("edited reply", reply.Body);
+        Assert.NotNull(reply.DeletedAt);
+        await AssertEditAuditRows(store, "g07b-reply", count: 2);
+    }
+
+    [Fact(DisplayName = "UpdatePostAsync: a narrowed grant without `post` refuses with exactly one Deny row")]
+    public async Task PostEdit_UntickedPostAction_ThrowsWithSingleDenyRow()
+    {
+        var store = await BootStoreAsync();
+        var (userInfo, _, _) = Services(store, actingAsOwnerId: Managed);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = ActingPostService(store, userInfo);
+        await PlantPostAsync(store, "g07b-refused-post", Managed, "unchanged");
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => RunInSession(store,
+            s => svc.UpdatePostAsync("g07b-refused-post", Helper, "new title", "new body",
+                Audience(GrantKind.User, Managed), null, s)));
+
+        Assert.Equal("unchanged", (await LoadPostAsync(store, "g07b-refused-post")).Body);
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit" || a.Action == "delegation.resolve")
+            .ToListAsync();
+        var row = Assert.Single(rows);
+        Assert.Equal("delegation.resolve", row.Action);
+        Assert.Equal(AccessOutcome.Deny, row.Outcome);
+        Assert.Equal(AccessVia.Delegation, row.Via);
+        Assert.Equal(Helper, row.ActorId);
+        Assert.Equal(Managed, row.EffectivePrincipalId);
+    }
+
+    [Fact(DisplayName = "UpdatePostAsync: not acting, the helper edits their own post without a delegation.edit row")]
+    public async Task PostEdit_NotActing_AllowsOwnPostWithoutDelegationAudit()
+    {
+        var store = await BootStoreAsync();
+        var (userInfo, _, _) = Services(store, actingAsOwnerId: null);
+        var svc = ActingPostService(store, userInfo, actingAsOwnerId: null);
+        await PlantPostAsync(store, "g07b-own-post", Helper, "old body");
+
+        await RunInSession(store, s => svc.UpdatePostAsync(
+            "g07b-own-post", Helper, "new title", "new body",
+            Audience(GrantKind.User, Helper), null, s));
+
+        Assert.Equal("new body", (await LoadPostAsync(store, "g07b-own-post")).Body);
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit")
+            .ToListAsync();
+        Assert.Empty(rows);
+    }
+
     // ── shared helpers ──────────────────────────────────────────────────────
+
+    private static PostService ActingPostService(
+        IDocumentStore store, UserInfoService userInfo, string? actingAsOwnerId = Managed)
+        => new(userInfo, new AuthorizationService(store, userInfo), store,
+            actingAs: new MutableActingAsContext(actingAsOwnerId),
+            actingAuthorship: NewSeam(store, actingAsOwnerId));
+
+    private static async Task PlantPostAsync(IDocumentStore store, string id, string authorId, string body)
+        => await Plant(store, new Post
+        {
+            Id = id, ComponentId = "g07b-component", AuthorId = authorId,
+            Title = "old title", Body = body, Created = DateTimeOffset.UtcNow,
+            Audience = Audience(GrantKind.User, authorId),
+        });
+
+    private static async Task AssertEditAuditRows(IDocumentStore store, string targetId, int count)
+    {
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit" && a.TargetId == targetId)
+            .ToListAsync();
+        Assert.Equal(count, rows.Count);
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(AccessOutcome.Allow, row.Outcome);
+            Assert.Equal(AccessVia.Delegation, row.Via);
+            Assert.Equal(Helper, row.ActorId);
+            Assert.Equal(Managed, row.EffectivePrincipalId);
+            Assert.Equal(targetId, row.TargetId);
+        });
+    }
 
     private async Task<IDocumentStore> BootStoreAsync()
     {

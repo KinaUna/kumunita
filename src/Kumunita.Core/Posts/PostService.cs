@@ -697,18 +697,6 @@ public partial class PostService
     }
 
     /// <summary>
-    /// The author-only-edit identity check (the post-edit / reply-edit lanes,
-    /// ADR 0014/0016): a plain ordinal identity comparison against the
-    /// **recorded** author id. G07a (GD2) deleted the seam's
-    /// <c>IsAuthorAsync</c> in favor of <c>ResolveEditorAsync</c>; G07b
-    /// replaces the call sites in this service with the editor-resolved
-    /// comparison (the lane keeps its decision inline for the
-    /// decision-free-read gate).
-    /// </summary>
-    private Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
-        => Task.FromResult(string.Equals(docAuthorId, actorId, StringComparison.Ordinal));
-
-    /// <summary>
     /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
     /// positional construction only — the DI registration always supplies the
     /// shared seam): the managed account the marker names, <c>null</c> when
@@ -730,14 +718,11 @@ public partial class PostService
     /// <summary>
     /// Edits a post in the **caller's** in-flight session (invariant C3 — the
     /// same-transaction lane, mirroring <see cref="CreatePostAsync"/>'s write
-    /// shape). **Author-only**: the acting actor must be the post's author
-    /// (<see cref="Post.AuthorId"/> == <paramref name="actorId"/>); any other
-    /// actor is a hard <see cref="UnauthorizedAccessException"/> (the Web layer
-    /// maps that to a 403). This is the whole decision — there is no
-    /// moderator / admin edit branch on a post (a post's content belongs to
-    /// its author; a moderator's lever over a post is the
-    /// <see cref="HidePostAsync"/> / <see cref="RemovePostAsync"/> lane, not a
-    /// re-write of its text).
+    /// shape). **Author-only through the GD2 editor seam**: the resolved
+    /// editor must match <see cref="Post.AuthorId"/>; any other principal is
+    /// a hard <see cref="UnauthorizedAccessException"/> (the Web layer maps
+    /// that to a 403). No moderator / admin edit branch; the moderator lever
+    /// is <see cref="HidePostAsync"/> / <see cref="RemovePostAsync"/>.
     /// <para>
     /// Applies the edit fields (<paramref name="title"/> /
     /// <paramref name="body"/> / <paramref name="audience"/> /
@@ -781,7 +766,7 @@ public partial class PostService
     /// </para>
     /// </summary>
     /// <exception cref="KeyNotFoundException">The post id is not found.</exception>
-    /// <exception cref="UnauthorizedAccessException">The actor is not the post's author.</exception>
+    /// <exception cref="UnauthorizedAccessException">The resolved editor is not the post's author, or the acting grant is out of scope.</exception>
     public async Task<Post> UpdatePostAsync(
         string postId,
         string actorId,
@@ -812,7 +797,8 @@ public partial class PostService
         // silently preserving them.
         IReadOnlyList<string>? tagSlugs = null)
     {
-        // SEC-READ: owner-only — author-only edit lane (ADR 0014; the load is followed by post.AuthorId == actorId, non-author throws)
+        // SEC-READ: owner-only — the load is followed by the resolved editor
+        // matching post.AuthorId (ADR 0014/GD2); a non-author throws
         if (string.IsNullOrEmpty(postId)) throw new ArgumentException("A post id is required.", nameof(postId));
         if (string.IsNullOrEmpty(actorId)) throw new ArgumentException("An acting author is required.", nameof(actorId));
         ArgumentNullException.ThrowIfNull(audience);
@@ -822,11 +808,10 @@ public partial class PostService
         if (post is null)
             throw new KeyNotFoundException($"Post '{postId}' was not found in the session; nothing to edit.");
 
-        // Author-only gate (the sole decision on this lane): only the author may
-        // edit. Routed through the shared seam's identity comparison (the seam
-        // compares against the **recorded** author id — ADR 0014/0016; the
-        // write-time pair shape is the seam's, not this lane's).
-        if (!await IsAuthorAsync(post.AuthorId, actorId).ConfigureAwait(false))
+        // GD1/GD2: resolve the editor; keep the comparison inline (legacy
+        // constructions without the seam retain actor-only behavior).
+        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, post.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        if (!string.Equals(post.AuthorId, editor, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Only the author of a post may edit it.");
 
         post.Title = title;
@@ -1087,15 +1072,14 @@ public partial class PostService
     /// </para>
     /// <para>
     /// Like <see cref="CreateReplyAsync"/>, this method does **not** re-check
-    /// authorization against the parent post and writes **no**
-    /// <c>Authorization.AccessAudit</c> row of its own (C-M3·1 — the parent's
-    /// <c>Read</c> decision governs visibility; the caller's Web layer has
-    /// already scoped the reply's authorship to the requesting actor before
-    /// reaching this seam). One <c>SaveChangesAsync</c> (invariant C3).
+    /// authorization against the parent post (C-M3·1 — the parent's <c>Read</c>
+    /// decision governs visibility). The GD2 editor seam writes its own
+    /// <c>delegation.edit</c> Allow row when acting in scope; one
+    /// <c>SaveChangesAsync</c> persists the reply edit (invariant C3).
     /// </para>
     /// </summary>
     /// <exception cref="KeyNotFoundException">The reply id is not found.</exception>
-    /// <exception cref="UnauthorizedAccessException">The actor is not the reply's author.</exception>
+    /// <exception cref="UnauthorizedAccessException">The resolved editor is not the reply's author, or the acting grant is out of scope.</exception>
     public async Task<PostReply> UpdateReplyAsync(
         string replyId,
         string actorId,
@@ -1103,7 +1087,8 @@ public partial class PostService
         IDocumentSession session,
         IReadOnlyList<string>? attachmentIds = null)
     {
-        // SEC-READ: owner-only — author-only reply-edit lane (ADR 0016; the load is followed by reply.AuthorId == actorId, non-author throws)
+        // SEC-READ: owner-only — the load is followed by the resolved editor
+        // matching reply.AuthorId (ADR 0016/GD2); a non-author throws
         if (string.IsNullOrEmpty(replyId)) throw new ArgumentException("A reply id is required.", nameof(replyId));
         if (string.IsNullOrEmpty(actorId)) throw new ArgumentException("An acting author is required.", nameof(actorId));
         ArgumentNullException.ThrowIfNull(session);
@@ -1112,11 +1097,10 @@ public partial class PostService
         if (reply is null)
             throw new KeyNotFoundException($"Reply '{replyId}' was not found in the session; nothing to edit.");
 
-        // Author-only gate (the sole decision on this lane): only the author may
-        // edit. Routed through the shared seam's identity comparison (the seam
-        // compares against the **recorded** author id — ADR 0014/0016; the
-        // write-time pair shape is the seam's, not this lane's).
-        if (!await IsAuthorAsync(reply.AuthorId, actorId).ConfigureAwait(false))
+        // GD1/GD2: resolve the editor; keep the comparison inline (legacy
+        // constructions without the seam retain actor-only behavior).
+        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, HelperScope.HelperActionId.Reply, reply.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        if (!string.Equals(reply.AuthorId, editor, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Only the author of a reply may edit it.");
 
         reply.Body = body ?? string.Empty;
@@ -1135,13 +1119,11 @@ public partial class PostService
     // ─── ADR 0024 — author soft-delete lanes (post + reply) ─────────────────
 
     /// <summary>
-    /// Soft-delete a post — **author-only** (ADR 0024). A direct sibling of the
-    /// ADR 0014 / ADR 0016 edit lanes: only the post's own
-    /// <see cref="Post.AuthorId"/> may delete; there is **no** moderator,
-    /// GlobalAdmin, or break-glass branch (the author's "take it down" is a
-    /// distinct concern from the M3b <b>moderator</b> hide/remove surface,
-    /// <see cref="HidePostAsync"/> / <see cref="RemovePostAsync"/> — it does not
-    /// touch <see cref="Post.Status"/> at all).
+    /// Soft-delete a post — **author-only through the GD2 editor seam**
+    /// (ADR 0024). Only the resolved editor may delete; there is **no**
+    /// moderator, GlobalAdmin, or break-glass branch (the author's "take it
+    /// down" is distinct from the M3b hide/remove surface,
+    /// <see cref="HidePostAsync"/> / <see cref="RemovePostAsync"/>).
     /// <para>
     /// Lane-neutral (like <see cref="UpdateReplyAsync"/>): it works for a
     /// component post (empty <see cref="Post.GroupId"/>) and a group-lane post
@@ -1160,16 +1142,16 @@ public partial class PostService
     /// (<see cref="GetPostAsync"/>, <see cref="GetGroupPostAsync"/>) still return
     /// the post so the author can see a placeholder, and its replies (their own
     /// documents) remain visible. One <c>SaveChangesAsync</c> (invariant C3).
-    /// No <see cref="Kumunita.Core.Authorization.AccessAudit"/> row: the author is
-    /// acting on their own content (the ADR 0014 / 0016 edit-lane precedent —
-    /// content changes by the author are not audited).
+    /// The GD2 editor seam writes its own <c>delegation.edit</c> Allow row when
+    /// acting in scope.
     /// </para>
     /// </summary>
     /// <exception cref="KeyNotFoundException">The post id is not found.</exception>
-    /// <exception cref="UnauthorizedAccessException">The actor is not the post's author.</exception>
+    /// <exception cref="UnauthorizedAccessException">The resolved editor is not the post's author, or the acting grant is out of scope.</exception>
     public async Task<Post> DeletePostAsync(string postId, string actorId, IDocumentSession session)
     {
-        // SEC-READ: owner-only — author-only soft-delete lane (ADR 0024; the load is followed by post.AuthorId == actorId, non-author throws)
+        // SEC-READ: owner-only — the load is followed by the resolved editor
+        // matching post.AuthorId (ADR 0024/GD2); a non-author throws
         if (string.IsNullOrEmpty(postId)) throw new ArgumentException("A post id is required.", nameof(postId));
         if (string.IsNullOrEmpty(actorId)) throw new ArgumentException("An acting author is required.", nameof(actorId));
         ArgumentNullException.ThrowIfNull(session);
@@ -1178,12 +1160,10 @@ public partial class PostService
         if (post is null)
             throw new KeyNotFoundException($"Post '{postId}' was not found in the session; nothing to delete.");
 
-        // Author-only gate (the sole decision on this lane): only the author may
-        // delete. Routed through the shared seam's identity comparison (the seam
-        // compares against the **recorded** author id — ADR 0014/0016). A
-        // non-author is a denial — the Web layer maps it to its lane's 403/404
-        // shape (the ADR 0014/0016 edit-lane precedent).
-        if (!await IsAuthorAsync(post.AuthorId, actorId).ConfigureAwait(false))
+        // GD1/GD2: resolve the editor; keep the comparison inline (legacy
+        // constructions without the seam retain actor-only behavior).
+        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, post.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        if (!string.Equals(post.AuthorId, editor, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Only the author of a post may delete it.");
 
         // Idempotent: a second delete just moves the timestamp forward.
@@ -1196,25 +1176,24 @@ public partial class PostService
     }
 
     /// <summary>
-    /// Soft-delete a reply — **author-only** (ADR 0024). A sibling of the ADR 0016
-    /// reply-edit lane: only the reply's own <see cref="PostReply.AuthorId"/> may
-    /// delete. Lane-neutral (a reply's visibility is always the parent post's
-    /// single <c>Read</c> decision, C-M3·1, whether the parent is a component or
-    /// group post) — no per-lane split.
+    /// Soft-delete a reply — **author-only through the GD2 editor seam**
+    /// (ADR 0024). Only the resolved editor may delete. Lane-neutral: a
+    /// reply's visibility is the parent post's single <c>Read</c> decision
+    /// (C-M3·1), whether the parent is a component or group post.
     /// <para>
-    /// The record is **kept**: <see cref="PostReply.DeletedAt"/> is stamped (and
-    /// <see cref="PostReply.Modified"/> moves forward); the detail view renders a
-    /// placeholder in place of the body, and the reply still counts toward the
-    /// parent's reply count. One <c>SaveChangesAsync</c> (invariant C3). No
-    /// <see cref="Kumunita.Core.Authorization.AccessAudit"/> row (the author
-    /// acting on their own content — the ADR 0016 edit-lane precedent).
+    /// The record is **kept**: <see cref="PostReply.DeletedAt"/> is stamped
+    /// (and <see cref="PostReply.Modified"/> moves forward); the detail view
+    /// renders a placeholder, and the reply still counts toward the parent's
+    /// reply count. One <c>SaveChangesAsync</c> (invariant C3). The GD2 editor
+    /// seam writes its own <c>delegation.edit</c> Allow row when acting in scope.
     /// </para>
     /// </summary>
     /// <exception cref="KeyNotFoundException">The reply id is not found.</exception>
-    /// <exception cref="UnauthorizedAccessException">The actor is not the reply's author.</exception>
+    /// <exception cref="UnauthorizedAccessException">The resolved editor is not the reply's author, or the acting grant is out of scope.</exception>
     public async Task<PostReply> DeleteReplyAsync(string replyId, string actorId, IDocumentSession session)
     {
-        // SEC-READ: owner-only — author-only reply-soft-delete lane (ADR 0024; the load is followed by reply.AuthorId == actorId, non-author throws)
+        // SEC-READ: owner-only — the load is followed by the resolved editor
+        // matching reply.AuthorId (ADR 0024/GD2); a non-author throws
         if (string.IsNullOrEmpty(replyId)) throw new ArgumentException("A reply id is required.", nameof(replyId));
         if (string.IsNullOrEmpty(actorId)) throw new ArgumentException("An acting author is required.", nameof(actorId));
         ArgumentNullException.ThrowIfNull(session);
@@ -1223,9 +1202,10 @@ public partial class PostService
         if (reply is null)
             throw new KeyNotFoundException($"Reply '{replyId}' was not found in the session; nothing to delete.");
 
-        // Routed through the shared seam's identity comparison (the seam compares
-        // against the **recorded** author id — ADR 0014/0016).
-        if (!await IsAuthorAsync(reply.AuthorId, actorId).ConfigureAwait(false))
+        // GD1/GD2: resolve the editor; keep the comparison inline (legacy
+        // constructions without the seam retain actor-only behavior).
+        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, HelperScope.HelperActionId.Reply, reply.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        if (!string.Equals(reply.AuthorId, editor, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Only the author of a reply may delete it.");
 
         reply.DeletedAt = DateTimeOffset.UtcNow;
@@ -1281,12 +1261,9 @@ public partial class PostService
         if (post is null)
             throw new KeyNotFoundException($"Post '{postId}' was not found in the session; nothing to publish.");
 
-        // Author-only gate (ADR 0037): only the author may publish. Routed
-        // through the shared seam's identity comparison (the seam compares against
-        // the **recorded** author id — ADR 0014/0016). A non-author is a denial
-        // — the Web layer maps it to its lane's 403 (community) / 404 (group)
-        // shape, the ADR 0014/0016 edit-lane precedent.
-        if (!await IsAuthorAsync(post.AuthorId, actorId).ConfigureAwait(false))
+        // ADR 0037 publish is outside G07b; keep its author-only comparison
+        // inline after deleting the private wrapper.
+        if (!string.Equals(post.AuthorId, actorId, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Only the author of a post may publish it.");
 
         // Idempotent (the ADR 0024 / announcement no-op-re-save pin): a second
