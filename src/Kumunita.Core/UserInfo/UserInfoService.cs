@@ -277,6 +277,32 @@ public sealed class UserInfoService(IDocumentStore store, IServiceProvider? serv
         await session.SaveChangesAsync().ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task AppendEditAuditAsync(
+        string helperId, string managedAccountId, string targetId)
+    {
+        // The delegated edit's record (audit-by-default, ADR 0308 GD1/GD2):
+        // one delegation.edit row, Outcome Allow, Via Delegation — the acting
+        // identity stays traceable (actor = the helper, effective principal =
+        // the managed account, target = the item id). Written in its own
+        // commit (the seam owns no transaction; the caller's edit lane is a
+        // separate session — the same posture as the refusal row above).
+        await using var session = store.OpenSession(new SessionOptions());
+        session.Store(new Authorization.AccessAudit
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            At = DateTimeOffset.UtcNow,
+            ActorId = helperId,
+            EffectivePrincipalId = managedAccountId,
+            Action = "delegation.edit",
+            TargetKind = "delegation_grant",
+            TargetId = targetId,
+            Via = Authorization.AccessVia.Delegation,
+            Outcome = Authorization.AccessOutcome.Allow
+        });
+        await session.SaveChangesAsync().ConfigureAwait(false);
+    }
+
     // ── Group lifecycle (plan step 4 — one session + one SaveChangesAsync) ──
 
     /// <inheritdoc />

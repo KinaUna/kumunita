@@ -10,12 +10,13 @@ audiences: [developer, agent, community-admin]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society.md
   - docs/plans-milestones/plan-improve-society-fix.md
+  - docs/plans-milestones/plan-improve-society-g.md
   - docs/adr/0001-core-stack-and-identity-model.md
   - docs/adr/0028-guardian-controls-account-scope-supervision.md
   - docs/adr/0141-guardian-community-approval-lane.md
 supersedes: []
 superseded_by: []
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # ADR [0308](0308-managed-accounts-and-helpers.md) — Managed accounts and helpers
@@ -196,3 +197,38 @@ written, they do not revise them.
   baseline); `ReviewedPercent`'s integer semantics are unchanged. Chosen
   over a one-decimal display because the fraction is the observable the
   translator journey actually needs.
+
+### Round-3 consequences (2026-12-22, recorded at G07a)
+
+Round 2's verification found the scale-A close intact, plus a seam gap:
+**nobody could edit or delete what was posted as the managed person** (R1).
+The decisions below state what the code now does; they extend D3/D4/D9,
+they do not revise them.
+
+- **GD1 — a helper may edit and delete what was written as the managed
+  person (decided by Per, 2026-12-22).** Within the grant's scope, the
+  action that created an item covers changing it: `post` covers posts,
+  events, announcements, projects, boards and to-dos; `reply` covers
+  replies; `comment` covers comments; `rsvp` covers RSVPs. Every acting
+  edit or delete writes an audit row with both ids. **Unticking the action
+  removes the right to change items with it** — a grant narrowed to, e.g.,
+  `read` alone refuses the next acting edit of a post (invariant C-4: the
+  live grant is re-resolved per call, so the removal takes effect on the
+  very next call, no cache). `HelperScope.Never`'s `delete` (account data)
+  is unrelated and unchanged.
+- **GD2 — the editor resolves through the shared seam
+  (proposed, follows GD1 + the decision-free-read gate's contract).** The
+  seam gains `IActingAuthorship.ResolveEditorAsync(actorId, actionId,
+  targetId)`: not acting it returns the actor (no audit row — nothing
+  delegated happened); acting and in scope it returns the **managed
+  account** and writes one **Allow** row (`delegation.edit`, actor = the
+  helper, effective principal = the managed account, target = the item id);
+  acting and out of scope it throws, leaving the
+  `delegation.resolve` Deny row `CanActForAsync` already wrote as the only
+  row (no double-log). The seam's old `IsAuthorAsync` is **deleted**, not
+  redefined — it could not carry the action scoping GD1 needs; the
+  per-service private wrappers keep their plain-identity fallback until
+  G07b–G07e migrate each lane to resolve the editor (the lane keeps its
+  author-only comparison **inline** — `string.Equals(doc.AuthorId, editor,
+  Ordinal)` — so the decision-free-read gate still sees the decision in the
+  method body).

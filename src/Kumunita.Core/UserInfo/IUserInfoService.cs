@@ -124,6 +124,22 @@ public interface IUserInfoService
     Task<bool> CanActForAsync(string helperId, string managedAccountId, string actionId);
 
     /// <summary>
+    /// Append the Allow audit row for a delegated edit (G07a, GD2): one
+    /// <c>delegation.edit</c> row, Outcome Allow, Via Delegation, actor = the
+    /// helper, effective principal = the managed account, target = the item id.
+    /// Written in its own commit (the seam owns no transaction; the caller's
+    /// edit lane is a separate session — the same posture as the refusal row
+    /// <see cref="CanActForAsync"/> writes).
+    /// </summary>
+    /// <param name="helperId">The acting helper's subject id (the audit row's
+    /// <c>ActorId</c>).</param>
+    /// <param name="managedAccountId">The managed account the helper acts for
+    /// (the audit row's <c>EffectivePrincipalId</c>).</param>
+    /// <param name="targetId">The item id being edited (the audit row's
+    /// <c>TargetId</c>).</param>
+    Task AppendEditAuditAsync(string helperId, string managedAccountId, string targetId);
+
+    /// <summary>
     /// Create a group (owner = the creator; membership starts as owner-only).
     /// <paramref name="isPrivate"/> (ADR 0010) sets <see cref="Group.IsPrivate"/>
     /// at creation — <c>false</c> (the default: a group is public unless the

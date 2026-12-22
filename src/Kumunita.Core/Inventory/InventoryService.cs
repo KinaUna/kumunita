@@ -566,18 +566,15 @@ public sealed class InventoryService : IInventoryService
     }
 
     /// <summary>
-    /// The author-only-edit identity check, routed through the shared seam's
-    /// <see cref="IActingAuthorship.IsAuthorAsync"/> when one is available (the
-    /// seam compares against the **recorded** author id); when no seam was
-    /// supplied (the legacy positional construction) it falls back to the plain
-    /// ordinal identity comparison — the same semantics.
+    /// The author-only-edit identity check: a plain ordinal identity
+    /// comparison against the **recorded** author id. G07a (GD2) deleted the
+    /// seam's <c>IsAuthorAsync</c> in favor of <c>ResolveEditorAsync</c>;
+    /// the inventory family's edit lanes are out of scope for round 3 (no
+    /// editor seam on a borrow return / item edit — GD1's action mapping does
+    /// not cover inventory items).
     /// </summary>
-    private async Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
-    {
-        if (_actingAuthorship is not null)
-            return await _actingAuthorship.IsAuthorAsync(docAuthorId, actorId).ConfigureAwait(false);
-        return string.Equals(docAuthorId, actorId, StringComparison.Ordinal);
-    }
+    private Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
+        => Task.FromResult(string.Equals(docAuthorId, actorId, StringComparison.Ordinal));
 
     /// <summary>
     /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy

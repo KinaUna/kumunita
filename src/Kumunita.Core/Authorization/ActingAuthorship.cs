@@ -52,15 +52,44 @@ public sealed class ActingAuthorship(
     }
 
     /// <inheritdoc />
-    public Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
+    public async Task<string> ResolveEditorAsync(
+        string actorId, string actionId, string targetId, CancellationToken ct = default)
     {
-        // The author-only-edit check compares against the **recorded author
-        // id** as stored (ADR 0014/0016): the write lanes (F03–F06) decide
-        // which value ends up in AuthorId while acting (the managed account,
-        // ADR 0308 D4), so the edit check is a plain identity comparison of
-        // the actor against the stored author — never against the marker.
-        var same = !string.IsNullOrWhiteSpace(docAuthorId)
-            && string.Equals(docAuthorId, actorId, StringComparison.Ordinal);
-        return Task.FromResult(same);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actorId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetId);
+
+        var marker = actingAs?.ActingAsOwnerId;
+
+        // Not acting (no marker, or the marker names the actor itself): the
+        // editor is the actor themself — nothing delegated happened, so no
+        // audit row (GD2).
+        if (string.IsNullOrWhiteSpace(marker)
+            || string.Equals(marker, actorId, StringComparison.Ordinal))
+        {
+            return actorId;
+        }
+
+        // Acting: the live grant's scope is re-resolved per call (invariant
+        // C-4), the same posture as ResolveAsync. CanActForAsync writes the
+        // refusal's audit row on a false (delegation.resolve, Deny) — this
+        // seam turns the false into the refusal exception and does not
+        // re-log (the refusal row is the only row, GD2).
+        var inScope = await userInfo.CanActForAsync(actorId, marker, actionId)
+            .ConfigureAwait(false);
+        if (!inScope)
+        {
+            throw new UnauthorizedAccessException(
+                $"The acting-as grant does not carry the action '{actionId}' for managed account '{marker}'.");
+        }
+
+        // In scope: the editor is the managed account (GD1 — a helper acting
+        // as the managed person edits and deletes what was written as that
+        // person), and the delegated change is recorded (audit-by-default,
+        // GD2): one delegation.edit Allow row, actor = the helper, effective
+        // principal = the managed account, target = the item id.
+        await userInfo.AppendEditAuditAsync(actorId, marker, targetId)
+            .ConfigureAwait(false);
+        return marker;
     }
 }

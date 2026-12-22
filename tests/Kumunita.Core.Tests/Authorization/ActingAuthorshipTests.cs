@@ -31,7 +31,10 @@ namespace Kumunita.Core.Tests;
 /// recorded as having acted);</item>
 /// <item>resolve path 3 — acting, out of scope ⇒
 /// <see cref="UnauthorizedAccessException"/> + the refusal audit row;</item>
-/// <item>the author-only-edit check (<c>IsAuthorAsync</c>).</item>
+/// <item>the editor seam (<c>ResolveEditorAsync</c>, G07a GD1/GD2) — not
+/// acting returns the actor; acting in scope returns the managed account +
+/// an Allow <c>delegation.edit</c> row; acting out of scope throws with
+/// exactly one Deny row.</item>
 /// </list>
 /// Same harness shape as <c>ActedByIdWriteLaneTests</c>: a fresh scratch
 /// Postgres DB per test, Marten store bootstrapped with the features + doc
@@ -143,16 +146,85 @@ public class ActingAuthorshipTests(PostgresFixture fixture)
         Assert.Equal(AccessVia.Delegation, rows[0].Via);
     }
 
-    // ── 4 — the author-only-edit check ─────────────────────────────────────
+    // ── 4 — the editor seam (G07a, GD1/GD2) ───────────────────────────────
 
-    [Fact(DisplayName = "IsAuthorAsync: true for the author, false for a stranger")]
-    public async Task IsAuthorAsync_AuthorTrueStrangerFalse()
+    [Fact(DisplayName = "ResolveEditorAsync: not acting returns the actor unchanged (no audit row — nothing delegated happened)")]
+    public async Task ResolveEditorAsync_NotActing_ReturnsActor()
     {
         var store = await BootStoreAsync();
         var seam = NewSeam(store, actingAsOwnerId: null);
 
-        Assert.True(await seam.IsAuthorAsync(Managed, Managed));
-        Assert.False(await seam.IsAuthorAsync(Managed, Helper));
+        var editor = await seam.ResolveEditorAsync(
+            Helper, HelperScope.HelperActionId.Post, "post-1");
+
+        Assert.Equal(Helper, editor);
+
+        // No audit row: no delegation happened (GD2).
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit")
+            .ToListAsync();
+        Assert.Empty(rows);
+    }
+
+    [Fact(DisplayName = "ResolveEditorAsync: acting in scope returns the managed account + one Allow delegation.edit audit row (GD1/GD2)")]
+    public async Task ResolveEditorAsync_ActingInScope_ReturnsManagedAndAudits()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // The helper grant: owner = the managed account, delegate = the
+        // helper, scope = the fixed preset (post is in scope, ADR 0308 D3).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var seam = NewSeam(store, actingAsOwnerId: Managed);
+
+        var editor = await seam.ResolveEditorAsync(
+            Helper, HelperScope.HelperActionId.Post, "post-42");
+
+        // GD1: the editor is the managed account (the helper edits as the
+        // managed person), not the helper themself.
+        Assert.Equal(Managed, editor);
+
+        // GD2: the Allow audit row — actor = the helper, effective principal
+        // = the managed account, target = the item id, Via Delegation.
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit")
+            .ToListAsync();
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Allow, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
+        Assert.Equal("post-42", rows[0].TargetId);
+    }
+
+    [Fact(DisplayName = "ResolveEditorAsync: acting out of scope throws, with exactly one Deny row (CanActForAsync's refusal — no double log)")]
+    public async Task ResolveEditorAsync_ActingOutOfScope_ThrowsWithSingleDenyRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A narrowed grant: the helper may read but not post — unticking the
+        // `post` action removes the right to change posts (GD1).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var seam = NewSeam(store, actingAsOwnerId: Managed);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => seam.ResolveEditorAsync(
+                Helper, HelperScope.HelperActionId.Post, "post-42"));
+
+        // CanActForAsync's refusal row is the **only** row — the seam does
+        // not re-log on the deny path (GD2's "do not double-log").
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve"
+                   || a.Action == "delegation.edit")
+            .ToListAsync();
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
     // ── shared helpers ──────────────────────────────────────────────────────

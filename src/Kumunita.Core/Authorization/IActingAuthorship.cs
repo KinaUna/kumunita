@@ -43,18 +43,31 @@ public interface IActingAuthorship
     Task<AuthorPair> ResolveAsync(string actorId, string actionId, CancellationToken ct = default);
 
     /// <summary>
-    /// The author-only-edit check (the post-edit / reply-edit lanes, ADR
-    /// 0014/0016): whether <paramref name="actorId"/> is the author of a
-    /// document whose recorded author is <paramref name="docAuthorId"/>. The
-    /// comparison is against the **recorded author id** as stored — a plain
-    /// identity comparison; the resolved acting-as pair (the write lanes that
-    /// consume this seam) decides which value ends up in <c>AuthorId</c> at
-    /// write time, so the edit check only
-    /// ever needs to know "does this actor match the stored author?" (the
-    /// helper edits as the managed account's author through the same stored
-    /// <c>AuthorId</c>, never through the marker).
+    /// Resolve the editor for an edit/delete decision (G07a, GD1/GD2): the
+    /// principal who may edit or delete the item. The lane keeps its
+    /// author-only comparison inline (<c>string.Equals(doc.AuthorId, editor,
+    /// Ordinal)</c>), so the decision-free-read gate still sees the decision in
+    /// the method body.
+    /// <list type="bullet">
+    /// <item><b>not acting</b>: returns <paramref name="actorId"/> unchanged —
+    /// no audit row (nothing delegated happened).</item>
+    /// <item><b>acting and in scope</b>: returns the **managed account** and
+    /// writes an **Allow** audit row (<c>delegation.edit</c>, actor = helper,
+    /// effective principal = managed account, target = the item id).</item>
+    /// <item><b>acting and out of scope</b>: throws
+    /// <see cref="UnauthorizedAccessException"/>. The refusal row
+    /// <see cref="UserInfo.IUserInfoService.CanActForAsync"/> already wrote
+    /// (<c>delegation.resolve</c>, Deny) is the only row — this seam does not
+    /// double-log.</item>
+    /// </list>
     /// </summary>
-    /// <param name="docAuthorId">The document's recorded author id.</param>
-    /// <param name="actorId">The signed-in principal asking to edit.</param>
-    Task<bool> IsAuthorAsync(string docAuthorId, string actorId);
+    /// <param name="actorId">The signed-in principal performing the edit.</param>
+    /// <param name="actionId">The closed helper action id covering the item
+    /// (e.g. <c>post</c> for posts, <c>reply</c> for replies,
+    /// <c>comment</c> for comments) — the action that created the item covers
+    /// changing it (GD1).</param>
+    /// <param name="targetId">The item id being edited (for the audit row's
+    /// <c>TargetId</c>).</param>
+    /// <param name="ct">Cancellation.</param>
+    Task<string> ResolveEditorAsync(string actorId, string actionId, string targetId, CancellationToken ct = default);
 }
