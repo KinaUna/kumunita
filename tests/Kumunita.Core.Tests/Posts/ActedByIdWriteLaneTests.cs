@@ -32,7 +32,11 @@ namespace Kumunita.Core.Tests.Posts;
 /// community-post create lane (<c>PostService.CreatePostAsync</c>), the reply
 /// lane (<c>PostService.CreateReplyAsync</c>, lane-neutral — community +
 /// group replies share it), and the group-post create lane
-/// (<c>GroupPostService.CreateGroupPostAsync</c>).
+/// (<c>GroupPostService.CreateGroupPostAsync</c>). Round 3 (G07b/G07c)
+/// extends the same harness to the edit/delete editor-resolution lanes
+/// (GD1/GD2): the shared post + reply edit/delete (G07b) and the
+/// group-post edit lane (<c>GroupPostService.UpdateGroupPostAsync</c>,
+/// G07c).
 /// </para>
 /// </summary>
 public class ActedByIdWriteLaneTests(PostgresFixture fixture)
@@ -376,6 +380,83 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         Assert.Empty(rows);
     }
 
+    // ── 9 — G07c: group-post edit/delete resolve the editor (GD1/GD2) ─────
+
+    [Fact(DisplayName = "UpdateGroupPost + DeletePost (group lane): acting in scope edits the managed account's group post with Allow rows")]
+    public async Task GroupPostEdit_Delete_ActingInScope_ResolvesManagedEditorAndAudits()
+    {
+        var store = await BootStoreAsync();
+        var (userInfo, _, _) = Services(store, actingAsOwnerId: Managed);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var seam = NewSeam(store, Managed);
+        var marker = new MutableActingAsContext(Managed);
+        var groupPosts = new GroupPostService(store, new AuthorizationService(store, userInfo),
+            actingAs: marker, actingAuthorship: seam);
+        var posts = ActingPostService(store, userInfo);
+        await PlantGroupPostAsync(store, "g07c-post", Managed, "old body");
+
+        await RunInSession(store, s => groupPosts.UpdateGroupPostAsync(
+            "g07c-post", Helper, "edited title", "edited body", null, s));
+        await RunInSession(store, s => posts.DeletePostAsync("g07c-post", Helper, s));
+
+        var post = await LoadPostAsync(store, "g07c-post");
+        Assert.Equal("edited title", post.Title);
+        Assert.Equal("edited body", post.Body);
+        Assert.NotNull(post.DeletedAt);
+        // One Allow delegation.edit row per change: the group-post edit lane
+        // and the shared delete lane each resolve the editor once (GD2).
+        await AssertEditAuditRows(store, "g07c-post", count: 2);
+    }
+
+    [Fact(DisplayName = "UpdateGroupPost: a narrowed grant without `post` refuses with exactly one Deny row")]
+    public async Task GroupPostEdit_UntickedPostAction_ThrowsWithSingleDenyRow()
+    {
+        var store = await BootStoreAsync();
+        var (userInfo, _, _) = Services(store, actingAsOwnerId: Managed);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var groupPosts = new GroupPostService(store, new AuthorizationService(store, userInfo),
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await PlantGroupPostAsync(store, "g07c-refused-post", Managed, "unchanged");
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => RunInSession(store,
+            s => groupPosts.UpdateGroupPostAsync("g07c-refused-post", Helper, "new title", "new body", null, s)));
+
+        Assert.Equal("unchanged", (await LoadPostAsync(store, "g07c-refused-post")).Body);
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit" || a.Action == "delegation.resolve")
+            .ToListAsync();
+        var row = Assert.Single(rows);
+        Assert.Equal("delegation.resolve", row.Action);
+        Assert.Equal(AccessOutcome.Deny, row.Outcome);
+        Assert.Equal(AccessVia.Delegation, row.Via);
+        Assert.Equal(Helper, row.ActorId);
+        Assert.Equal(Managed, row.EffectivePrincipalId);
+    }
+
+    [Fact(DisplayName = "UpdateGroupPost: not acting, the helper edits their own group post without a delegation.edit row")]
+    public async Task GroupPostEdit_NotActing_AllowsOwnPostWithoutDelegationAudit()
+    {
+        var store = await BootStoreAsync();
+        var (_, _, _) = Services(store, actingAsOwnerId: null);
+        var groupPosts = new GroupPostService(store, new AuthorizationService(store,
+            new UserInfoService(store)), actingAs: new MutableActingAsContext(null),
+            actingAuthorship: NewSeam(store, null));
+        await PlantGroupPostAsync(store, "g07c-own-post", Helper, "old body");
+
+        await RunInSession(store, s => groupPosts.UpdateGroupPostAsync(
+            "g07c-own-post", Helper, "new title", "new body", null, s));
+
+        Assert.Equal("new body", (await LoadPostAsync(store, "g07c-own-post")).Body);
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit")
+            .ToListAsync();
+        Assert.Empty(rows);
+    }
+
     // ── shared helpers ──────────────────────────────────────────────────────
 
     private static PostService ActingPostService(
@@ -383,6 +464,14 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         => new(userInfo, new AuthorizationService(store, userInfo), store,
             actingAs: new MutableActingAsContext(actingAsOwnerId),
             actingAuthorship: NewSeam(store, actingAsOwnerId));
+
+    private static async Task PlantGroupPostAsync(IDocumentStore store, string id, string authorId, string body)
+        => await Plant(store, new Post
+        {
+            Id = id, ComponentId = string.Empty, GroupId = "g07c-group",
+            AuthorId = authorId, Title = "old title", Body = body,
+            Created = DateTimeOffset.UtcNow, Audience = new Audience(),
+        });
 
     private static async Task PlantPostAsync(IDocumentStore store, string id, string authorId, string body)
         => await Plant(store, new Post
