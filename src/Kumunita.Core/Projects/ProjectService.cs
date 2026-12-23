@@ -257,7 +257,9 @@ public sealed class ProjectService : ProjectsStore, IProjectService, ITodoServic
         // Standing re-check (server-side, C3 single-source) over the **goal**
         // (C-PL·2): creator ∪ GlobalAdmin — the assignee branch does not
         // apply to a goal (the CheckBoardStanding shape).
-        CheckGoalStanding(actorId, actorRoles, goal);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, goal.Id).ConfigureAwait(false);
+        CheckGoalStanding(editor, actorRoles, goal);
 
         // A "real change" is either field differing from the stored row (the
         // UpdateBoardAsync `changed` shape — a no-op re-save leaves the stamp
@@ -463,7 +465,11 @@ public sealed class ProjectService : ProjectsStore, IProjectService, ITodoServic
         // Standing re-check (server-side, C3 single-source) over the
         // **project** (C-PL·2): creator ∪ GlobalAdmin — the assignee branch
         // does not apply to a project (the CheckGoalStanding shape).
-        CheckProjectStanding(actorId, actorRoles, project);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**
+        // (the acting helper edits what was written as the managed account;
+        // the seam writes the delegation.edit Allow row).
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, project.Id).ConfigureAwait(false);
+        CheckProjectStanding(editor, actorRoles, project);
 
         // The GoalId guard on re-association (design doc §9.3): a non-null
         // GoalId must point at a goal that exists (404 otherwise), is not
@@ -546,7 +552,9 @@ public sealed class ProjectService : ProjectsStore, IProjectService, ITodoServic
         // Standing re-check (server-side, C3 single-source) over the **goal**
         // (C-PL·2): creator ∪ GlobalAdmin — the assignee branch does not
         // apply to a goal (the CheckBoardStanding shape).
-        CheckGoalStanding(actorId, actorRoles, goal);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, goal.Id).ConfigureAwait(false);
+        CheckGoalStanding(editor, actorRoles, goal);
 
         // **No cascade (D6 / C-PL·6):** the goal's Project rows are kept
         // intact — their GoalId is not cleared (the dangling-association
@@ -577,7 +585,9 @@ public sealed class ProjectService : ProjectsStore, IProjectService, ITodoServic
         // Standing re-check (server-side, C3 single-source) over the
         // **project** (C-PL·2): creator ∪ GlobalAdmin — the assignee branch
         // does not apply to a project (the CheckBoardStanding shape).
-        CheckProjectStanding(actorId, actorRoles, project);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, project.Id).ConfigureAwait(false);
+        CheckProjectStanding(editor, actorRoles, project);
 
         // **No cascade (D6 / C-PL·6):** the project's TodoItem / KanbanBoard
         // rows are kept intact — their ProjectId is not cleared (the

@@ -255,7 +255,9 @@ public partial class TodoService
 
         // Standing re-check (server-side, C3 single-source): creator ∪
         // assignee ∪ GlobalAdmin (C-M5·6).
-        CheckTodoStanding(actorId, actorRoles, todo);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, todo.Id).ConfigureAwait(false);
+        CheckTodoStanding(editor, actorRoles, todo);
 
         // **The cascade (C-M5·7):** the to-do's descendant subtree — the
         // TodoItem rows transitively reachable via ParentId (BFS in one pass,

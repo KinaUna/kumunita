@@ -437,7 +437,9 @@ public partial class BoardService : ProjectsStore, IBoardService
 
         // Standing re-check (server-side, C3 single-source) over the **board**
         // (C-M5·6): creator ∪ GlobalAdmin.
-        CheckBoardStanding(actorId, actorRoles, board);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, board.Id).ConfigureAwait(false);
+        CheckBoardStanding(editor, actorRoles, board);
 
         // A "real change" is either field differing from the stored row (the
         // UpdateLaneAsync `changed` shape — a no-op re-save leaves the stamp
@@ -504,7 +506,9 @@ public partial class BoardService : ProjectsStore, IBoardService
         // Standing re-check (server-side, C3 single-source) against the
         // **stored** board: creator ∪ GlobalAdmin (the ADR 0070 board-edit
         // precedent) — the assignee branch does not apply to a board.
-        CheckBoardStanding(actorId, actorRoles, board);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, board.Id).ConfigureAwait(false);
+        CheckBoardStanding(editor, actorRoles, board);
 
         // The project guard (design doc §9.3): a non-null projectId must
         // point at a project that exists (404 otherwise), is not
@@ -552,7 +556,9 @@ public partial class BoardService : ProjectsStore, IBoardService
         // Standing re-check (server-side, C3 single-source) against the
         // **stored** board: creator ∪ GlobalAdmin (the ADR 0070 board-edit
         // precedent) — the assignee branch does not apply to a board (C-M5·6).
-        CheckBoardStanding(actorId, actorRoles, board);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, board.Id).ConfigureAwait(false);
+        CheckBoardStanding(editor, actorRoles, board);
 
         // The event guard (ADR 0115 D3, drift entry 1): a non-null eventId
         // must point at an event that exists (404 otherwise), is not
@@ -604,7 +610,9 @@ public partial class BoardService : ProjectsStore, IBoardService
 
         // Standing re-check (server-side, C3 single-source): creator ∪
         // GlobalAdmin (C-M5·6 — the assignee branch does not apply to a board).
-        CheckBoardStanding(actorId, actorRoles, board);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, board.Id).ConfigureAwait(false);
+        CheckBoardStanding(editor, actorRoles, board);
 
         // **The cascade:** the board's KanbanLane rows + BoardItemPlacement
         // rows are the board's own rows (they have no IsDeleted flag of their

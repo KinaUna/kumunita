@@ -232,8 +232,9 @@
     },
     {
       "id": "src/Kumunita.Core/Projects/ProjectService.cs::Kumunita.Core.Projects.ProjectService.UpdateProjectAsync(string,string,IReadOnlySet<string>,UpdateProjectRequest,CancellationToken)",
-      "max": 55,
-      "cc_max": 17
+      "max": 56,
+      "cc_max": 17,
+      "adr": "G07e — the resolved-editor check adds one line to the edit lane (GD1/GD2)"
     },
     {
       "id": "src/Kumunita.Core/Projects/TodoCommentService.cs::Kumunita.Core.Projects.TodoCommentService.CreateTodoCommentAsync(string,string,IReadOnlySet<string>,string,string?,string?,CancellationToken)",

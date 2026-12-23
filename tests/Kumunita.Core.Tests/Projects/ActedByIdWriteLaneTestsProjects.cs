@@ -518,7 +518,202 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         Assert.Null(comment.ActedById);
     }
 
+    // ── 7 — G07e: projects-family edit/delete resolve the editor (GD1) ────
+    //
+    // The plan row: an acting helper with a live `post` grant edits / deletes
+    // the managed account's project, board and to-do; a grant narrowed to
+    // `read` refuses the acting edit with exactly one `delegation.resolve`
+    // Deny row; a to-do comment delete resolves the editor under a `comment`
+    // grant (the lane exists — TodoCommentService.DeleteTodoCommentAsync).
+
+    [Fact(DisplayName = "UpdateProjectAsync: acting in scope edits the managed account's project with Allow delegation rows")]
+    public async Task UpdateProject_ActingInScope_ResolvesManagedEditorAndAudits()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // The acting write seam needs a live grant carrying `post` (GD1: `post`
+        // covers projects) — otherwise the seam refuses.
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new Project { Id = "g07e-proj", AuthorId = Managed, Title = "old title", Description = "old body", Created = DateTimeOffset.UtcNow });
+
+        await svc.UpdateProjectAsync("g07e-proj", Helper, NoRoles, new UpdateProjectRequest
+        {
+            Title = "new title", Description = "new body",
+        }, TestContext.Current.CancellationToken);
+
+        var project = await LoadAsync<Project>(store, "g07e-proj");
+        Assert.Equal("new title", project.Title);
+        Assert.Equal("new body", project.Description);
+        await AssertEditAuditRows(store, "g07e-proj", count: 1);
+    }
+
+    [Fact(DisplayName = "UpdateProjectAsync: a narrowed grant without `post` refuses with exactly one Deny row")]
+    public async Task UpdateProject_UntickedPostAction_ThrowsWithSingleDenyRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A narrowed grant: the helper may read but not post — the unticked
+        // action must refuse at the write seam (invariant C-4).
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new Project { Id = "g07e-refused-proj", AuthorId = Managed, Title = "unchanged", Description = "unchanged", Created = DateTimeOffset.UtcNow });
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            svc.UpdateProjectAsync("g07e-refused-proj", Helper, NoRoles, new UpdateProjectRequest
+            {
+                Title = "new title", Description = "new body",
+            }, TestContext.Current.CancellationToken));
+
+        Assert.Equal("unchanged", (await LoadAsync<Project>(store, "g07e-refused-proj")).Description);
+        await AssertSingleDenyRow(store);
+    }
+
+    [Fact(DisplayName = "Update/DeleteBoardAsync: acting in scope edits and deletes the managed account's board with Allow delegation rows")]
+    public async Task UpdateAndDeleteBoard_ActingInScope_ResolvesManagedEditorAndAudits()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new BoardService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new KanbanBoard { Id = "g07e-board", AuthorId = Managed, Title = "old title", Description = "old body", Created = DateTimeOffset.UtcNow });
+
+        await svc.UpdateBoardAsync("g07e-board", Helper, NoRoles, new UpdateBoardRequest
+        {
+            Title = "new title", Description = "new body",
+        }, TestContext.Current.CancellationToken);
+        await svc.DeleteBoardAsync("g07e-board", Helper, NoRoles, TestContext.Current.CancellationToken);
+
+        var board = await LoadAsync<KanbanBoard>(store, "g07e-board");
+        Assert.Equal("new title", board.Title);
+        Assert.True(board.IsDeleted);
+        await AssertEditAuditRows(store, "g07e-board", count: 2);
+    }
+
+    [Fact(DisplayName = "Update/DeleteTodoAsync: acting in scope edits and deletes the managed account's to-do with Allow delegation rows")]
+    public async Task UpdateAndDeleteTodo_ActingInScope_ResolvesManagedEditorAndAudits()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new TodoItem { Id = "g07e-todo", AuthorId = Managed, Title = "old title", Body = "old body", Created = DateTimeOffset.UtcNow });
+
+        await svc.UpdateTodoAsync("g07e-todo", Helper, NoRoles, new UpdateTodoRequest
+        {
+            Title = "new title", Body = "new body",
+        }, TestContext.Current.CancellationToken);
+        await svc.DeleteTodoAsync("g07e-todo", Helper, NoRoles, TestContext.Current.CancellationToken);
+
+        var todo = await LoadAsync<TodoItem>(store, "g07e-todo");
+        Assert.Equal("new title", todo.Title);
+        Assert.True(todo.IsDeleted);
+        await AssertEditAuditRows(store, "g07e-todo", count: 2);
+    }
+
+    [Fact(DisplayName = "DeleteTodoCommentAsync: acting in scope with a `comment` grant soft-deletes the managed account's comment with an Allow row")]
+    public async Task DeleteTodoComment_ActingInScope_SoftDeletesWithDelegationAudit()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // A `comment` grant (GD1: `comment` covers comments) — the comment
+        // delete lane resolves the editor through it.
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(Managed),
+            actingAuthorship: NewSeam(store, Managed));
+        await Plant(store, new TodoItem { Id = "g07e-comment-todo", AuthorId = Managed, Title = "todo", Created = DateTimeOffset.UtcNow });
+        await Plant(store, new TodoComment { Id = "g07e-comment", TodoId = "g07e-comment-todo", AuthorId = Managed, Body = "to delete", Created = DateTimeOffset.UtcNow });
+
+        var comment = await svc.DeleteTodoCommentAsync(
+            "g07e-comment-todo", "g07e-comment", Helper, NoRoles, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(comment.DeletedAt);
+        await AssertEditAuditRows(store, "g07e-comment", count: 1);
+    }
+
+    [Fact(DisplayName = "UpdateTodoAsync: not acting, the helper edits their own to-do without a delegation.edit row")]
+    public async Task UpdateTodo_NotActing_EditsOwnWithoutDelegationAudit()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        // No acting-as marker: the editor is the actor themself, nothing
+        // delegated happened — no audit row (GD2).
+        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo,
+            actingAs: new MutableActingAsContext(null),
+            actingAuthorship: NewSeam(store, null));
+        await Plant(store, new TodoItem { Id = "g07e-own-todo", AuthorId = Helper, Title = "old title", Body = "old body", Created = DateTimeOffset.UtcNow });
+
+        await svc.UpdateTodoAsync("g07e-own-todo", Helper, NoRoles, new UpdateTodoRequest
+        {
+            Title = "new title", Body = "new body",
+        }, TestContext.Current.CancellationToken);
+
+        var todo = await LoadAsync<TodoItem>(store, "g07e-own-todo");
+        Assert.Equal("new body", todo.Body);
+        await AssertNoEditAuditRows(store);
+    }
+
     // ── shared helpers ──────────────────────────────────────────────────────
+
+    /// <summary>The G07e edit-audit pin (GD2): the <c>delegation.edit</c>
+    /// rows the seam wrote while resolving the editor — Outcome Allow, Via
+    /// Delegation, actor = the helper, effective principal = the managed
+    /// account, target = the item id.</summary>
+    private static async Task AssertEditAuditRows(IDocumentStore store, string targetId, int count)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit" && a.TargetId == targetId)
+            .ToListAsync(ct);
+        Assert.Equal(count, rows.Count);
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(AccessOutcome.Allow, row.Outcome);
+            Assert.Equal(AccessVia.Delegation, row.Via);
+            Assert.Equal(Helper, row.ActorId);
+            Assert.Equal(Managed, row.EffectivePrincipalId);
+            Assert.Equal(targetId, row.TargetId);
+        });
+    }
+
+    /// <summary>The G07e refusal pin: exactly one <c>delegation.resolve</c>
+    /// Deny row and no <c>delegation.edit</c> row — the refusal is the seam's
+    /// alone (no double-log, GD2).</summary>
+    private static async Task AssertSingleDenyRow(IDocumentStore store)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit" || a.Action == "delegation.resolve")
+            .ToListAsync(ct);
+        var row = Assert.Single(rows);
+        Assert.Equal("delegation.resolve", row.Action);
+        Assert.Equal(AccessOutcome.Deny, row.Outcome);
+        Assert.Equal(AccessVia.Delegation, row.Via);
+        Assert.Equal(Helper, row.ActorId);
+        Assert.Equal(Managed, row.EffectivePrincipalId);
+    }
+
+    private static async Task AssertNoEditAuditRows(IDocumentStore store)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit")
+            .ToListAsync(ct);
+        Assert.Empty(rows);
+    }
 
     private async Task<IDocumentStore> BootStoreAsync()
     {

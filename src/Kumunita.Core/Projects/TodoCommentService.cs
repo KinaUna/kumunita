@@ -165,10 +165,16 @@ public sealed class TodoCommentService : ProjectsStore, ITodoCommentService
         if (!string.Equals(comment.TodoId, todoId, StringComparison.Ordinal))
             throw new KeyNotFoundException($"Comment '{commentId}' is not on to-do '{todoId}'; nothing to delete.");
 
-        // Standing (ADR 0016 / ADR 0024 shape): author-only. A non-author is
-        // refused before any write (the ADR 0016 reply-delete precedent — no
-        // moderator / GlobalAdmin branch on a comment's own delete).
-        if (!string.Equals(comment.AuthorId, actorId, StringComparison.Ordinal))
+        // Standing (ADR 0016 / ADR 0024 shape): author-only — the **resolved
+        // editor** (G07e/GD1/GD2: the acting helper deletes what was written as
+        // the managed account, within the grant's scope; the seam writes the
+        // delegation.edit Allow row). A non-editor is refused before any write
+        // (the ADR 0016 reply-delete precedent — no moderator / GlobalAdmin
+        // branch on a comment's own delete). The comparison stays inline (the
+        // decision-free-read gate's contract: a decision must be visible
+        // in-method, not hidden behind a helper call).
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Comment, comment.Id).ConfigureAwait(false);
+        if (!string.Equals(comment.AuthorId, editor, StringComparison.Ordinal))
             throw new UnauthorizedAccessException($"Actor is not the author of comment '{commentId}'.");
 
         comment.DeletedAt = DateTimeOffset.UtcNow;       // ADR 0024 — the soft-delete stamp.

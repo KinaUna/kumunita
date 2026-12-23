@@ -574,7 +574,9 @@ public partial class TodoService : ProjectsStore, ITodoService
         // available — the EventService.CheckEditStanding shape): creator ∪
         // assignee ∪ GlobalAdmin (C-M5·6). The actorRoles carries the
         // principal's real role set (the Web layer's RoleSet(User)).
-        CheckTodoStanding(actorId, actorRoles, todo);
+        // G07e/GD1/GD2: the standing gate decides over the **resolved editor**.
+        var editor = await ResolveEditorAsync(actorId, HelperScope.HelperActionId.Post, todo.Id).ConfigureAwait(false);
+        CheckTodoStanding(editor, actorRoles, todo);
 
         // **The hierarchy / reparenting (C-M5·7)** — resolved **before** any
         // write (the guard runs before the store, so a refused reparent writes

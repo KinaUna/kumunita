@@ -103,16 +103,22 @@ public abstract class ProjectsStore
     }
 
     /// <summary>
-    /// The author-only-edit identity check (the author-only lanes of the
-    /// Projects family, ADR 0014/0016): a plain ordinal identity comparison
-    /// against the **recorded** author id. G07a (GD2) deleted the seam's
-    /// <c>IsAuthorAsync</c> in favor of <c>ResolveEditorAsync</c>; G07e
-    /// replaces the call sites in this family with the editor-resolved
-    /// comparison (the lane keeps its decision inline for the
-    /// decision-free-read gate).
+    /// The editor for an author-only edit/delete decision (G07e, GD1/GD2),
+    /// resolved through the shared <see cref="IActingAuthorship"/> seam when
+    /// one is available: not acting ⇒ the actor themself (no audit row);
+    /// acting + in scope ⇒ the **managed account** (the seam writes the one
+    /// <c>delegation.edit</c> Allow row); acting + out of scope ⇒ the seam
+    /// throws (<see cref="UnauthorizedAccessException"/> + the refusal row).
+    /// The lane keeps the author comparison **inline**
+    /// (<c>string.Equals(doc.AuthorId, editor, Ordinal)</c>) so the
+    /// decision-free-read gate still sees the decision in the method body.
+    /// Replaces the deleted plain-identity <c>IsAuthorAsync</c> wrapper (G07a
+    /// deleted the seam's copy; G07e deletes the base's).
     /// </summary>
-    protected Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
-        => Task.FromResult(string.Equals(docAuthorId, actorId, StringComparison.Ordinal));
+    protected Task<string> ResolveEditorAsync(string actorId, string actionId, string targetId)
+        => _actingAuthorship is not null
+            ? _actingAuthorship.ResolveEditorAsync(actorId, actionId, targetId)
+            : Task.FromResult(actorId);
 
     /// <summary>
     /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
