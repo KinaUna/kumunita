@@ -2,6 +2,7 @@ using Kumunita.Core.Identity;
 using Kumunita.Core.Localization;
 using Kumunita.Core.Moderation;
 using Kumunita.Core.Posts;
+using Kumunita.Core.UserInfo; // G07f — HelperActionId (the closed action vocabulary)
 using Kumunita.Core.Query;
 using Kumunita.Core.Tags;
 using Kumunita.Core.UserInfo;
@@ -97,10 +98,37 @@ public sealed class PostsController(
     // supplies the seam in the app. (PostService is sealed — this controller is
     // exercised by the integration/FACES lanes, not NSubstitute, per
     // TranslationDisplayTests.)
-    ITranslationProvider? translationProvider = null) : Controller
+    ITranslationProvider? translationProvider = null,
+    // G07f (IMPROVE-SOCIETY round 3) — the **one** shared Web helper that
+    // answers "who is the editor while acting?" (the ADR 0308 D9 marker):
+    // while acting as a managed account, the post's Edit/Delete render flags
+    // compare against the managed account, never the raw actor (GD1). The
+    // detail lane resolves it here; the helper lives in
+    // <see cref="EditorSubject"/> — never a per-controller copy.
+    EditorSubject? editorSubject = null) : Controller
 {
     private static string? SubjectId(System.Security.Claims.ClaimsPrincipal user) =>
         KumunitaPrincipal.SubjectId(user);
+
+    // G07f (IMPROVE-SOCIETY round 3) — the batch-1 editor posture: the
+    // standing input the Edit/Delete render flags compare against. While the
+    // acting-as marker (ADR 0308 D9) names a managed account, the editor is
+    // that managed account (GD1 — acting as Ingrid shows Edit/Delete on
+    // **Ingrid's** items, not the helper's own); otherwise the actor. The
+    // resolution goes through the **one** shared EditorSubject helper
+    // (Kumunita.Web.Security) — never a per-controller copy. The grant-bearing
+    // shape (ForAsync) also enforces the live grant (invariant C-4) and
+    // writes the Allow audit row (GD2); the marker-only shape (For) is the
+    // no-grant-read posture used by the synchronous lanes. When the helper
+    // is absent (the pre-seam test-construction shape) the posture degrades
+    // to the actor — the pre-G07f behaviour, never a widened lane.
+    private async Task<string> ResolveEditorForRenderAsync(
+        string actor, string actionId, string targetId)
+    {
+        if (string.IsNullOrEmpty(actor) || editorSubject is null)
+            return actor;
+        return await editorSubject.ForAsync(User, actionId, targetId);
+    }
 
     // ── Feed (GET /community/{componentId}) ──────────────────────────────
 
@@ -591,6 +619,17 @@ public sealed class PostsController(
         var canTranslate = PostTranslationPolicy.CanAddTranslation(
             result.Post.GroupId.Length > 0, result.Post.ComponentId, result.Post.AuthorId, actor, actorRoles);
 
+        // G07f — the editor the post's Edit/Delete render flags compare
+        // against (GD1): while acting as a managed account (the ADR 0308 D9
+        // marker) the standing input is the **managed account** — Ingrid's
+        // post shows Edit/Delete to a helper acting as Ingrid, and the
+        // helper's own post doesn't (and the reverse when not acting). The
+        // read/visibility lane above stays actor-scoped (the plan row: do not
+        // widen); only the write-posture flag moves. Out-of-scope acting
+        // refuses at the seam (<see cref="UnauthorizedAccessException"/>) —
+        // mapped to the same 403 posture as the write lanes.
+        var editor = await ResolveEditorForRenderAsync(actor, HelperScope.HelperActionId.Post, result.Post.Id);
+
         // ADR 0044 (TG lane) — the post's tags, resolved to display names in
         // the viewer's language (the ADR 0005 preference order —
         // ListForActorAsync already does the TagTranslation lookup). A "a
@@ -644,7 +683,10 @@ public sealed class PostsController(
                 reply.Body,
                 reply.Created,
                 reply.Modified,
-                reply.AuthorId == actor,
+                // G07f (GD1) — the reply's Edit/Delete posture compares
+                // against the resolved **editor** (while acting as Ingrid,
+                // Ingrid's replies show Edit/Delete), not the raw actor.
+                string.Equals(reply.AuthorId, editor, StringComparison.Ordinal),
                 translationsByReply.TryGetValue(reply.Id, out var trs) ? trs : [],
                 canTranslateReply,
                 reply.DeletedAt, reply.LanguageCode,
@@ -683,7 +725,10 @@ public sealed class PostsController(
             AuthorSubjectId = result.Post.AuthorId,
             AuthorActedById = result.Post.ActedById,
             Replies = replyItems,
-            IsAuthor = result.Post.AuthorId == actor,
+            // G07f (GD1) — the post's Edit/Delete posture compares against
+            // the resolved editor (while acting as Ingrid, Ingrid's post
+            // shows Edit/Delete; the helper's own doesn't).
+            IsAuthor = string.Equals(result.Post.AuthorId, editor, StringComparison.Ordinal),
             PostTranslations = postTranslations,
             Languages = languages,
             CanTranslate = canTranslate,

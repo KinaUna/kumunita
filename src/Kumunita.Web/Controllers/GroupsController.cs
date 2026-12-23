@@ -2,7 +2,7 @@ using Kumunita.Core.Events;
 using Kumunita.Core.Localization;
 using Kumunita.Core.Posts;
 using Kumunita.Core.Query;
-using Kumunita.Core.UserInfo;
+using Kumunita.Core.UserInfo; // G07f — HelperActionId (the closed action vocabulary)
 using Kumunita.Web.Localization;
 using Kumunita.Web.Models;
 using Kumunita.Web.Security;
@@ -83,7 +83,14 @@ public sealed class GroupsController(
     // <see cref="GuardianController"/> idiom). Appended **last** so the
     // existing positional call sites keep their shape. DI always supplies the
     // live <c>GroupPostService</c> in the app.
-    IGroupPostService? groupPosts = null) : Controller
+    IGroupPostService? groupPosts = null,
+    // G07f (IMPROVE-SOCIETY round 3) — the **one** shared Web helper that
+    // answers "who is the editor while acting?" (the ADR 0308 D9 marker):
+    // while acting as a managed account, the group post's Edit/Delete render
+    // flags compare against the managed account, never the raw actor (GD1).
+    // The group-post detail lane resolves it here; the helper lives in
+    // <see cref="EditorSubject"/> — never a per-controller copy.
+    EditorSubject? editorSubject = null) : Controller
 {
     private readonly EffectiveTimezoneResolver? _timezone = timezone;
 
@@ -95,6 +102,22 @@ public sealed class GroupsController(
 
     private static string? SubjectId(System.Security.Claims.ClaimsPrincipal user) =>
         KumunitaPrincipal.SubjectId(user);
+
+    // G07f (IMPROVE-SOCIETY round 3) — the batch-1 editor posture: the
+    // standing input the Edit/Delete render flags compare against. While the
+    // acting-as marker (ADR 0308 D9) names a managed account, the editor is
+    // that managed account (GD1); otherwise the actor. Resolution goes through
+    // the **one** shared EditorSubject helper (Kumunita.Web.Security) — never
+    // a per-controller copy. When the helper is absent (the pre-seam test
+    // construction shape) the posture degrades to the actor — the pre-G07f
+    // behaviour, never a widened lane.
+    private async Task<string> ResolveEditorForRenderAsync(
+        string actor, string actionId, string targetId)
+    {
+        if (string.IsNullOrEmpty(actor) || editorSubject is null)
+            return actor;
+        return await editorSubject.ForAsync(User, actionId, targetId);
+    }
 
     // U05, IMPROVE lane — the composer trio is defined once in
     // <see cref="ComposerSeedOptions"/>; the per-controller copy that used
@@ -1591,6 +1614,17 @@ public sealed class GroupsController(
         var canTranslate = PostTranslationPolicy.CanAddTranslation(
             isGroupLane: true, result.Post.ComponentId, result.Post.AuthorId, actor, actorRoles);
 
+        // G07f (IMPROVE-SOCIETY round 3, GD1) — the editor the group post's
+        // Edit/Delete render flags compare against. While acting as a managed
+        // account (the ADR 0308 D9 marker) the standing input is the managed
+        // account — Ingrid's group post shows Edit/Delete to a helper acting
+        // as Ingrid, the helper's own doesn't (and the reverse when not
+        // acting). Resolution goes through the **one** shared
+        // <see cref="EditorSubject"/> helper — never a per-controller copy.
+        // The read/membership lane above stays actor-scoped (the plan row:
+        // do not widen); only the write-posture flag moves.
+        var editor = await ResolveEditorForRenderAsync(actor, HelperScope.HelperActionId.Post, result.Post.Id);
+
         var replyIds = result.Replies.Select(r => r.Id).ToList();
         var allReplyTranslations = await posts.GetReplyTranslationsAsync(replyIds);
         var translationsByReply = allReplyTranslations
@@ -1612,7 +1646,10 @@ public sealed class GroupsController(
                 reply.Body,
                 reply.Created,
                 reply.Modified,
-                reply.AuthorId == actor,
+                // G07f (GD1) — the reply's Edit/Delete posture compares
+                // against the resolved **editor** (while acting as Ingrid,
+                // Ingrid's replies show Edit/Delete), not the raw actor.
+                string.Equals(reply.AuthorId, editor, StringComparison.Ordinal),
                 translationsByReply.TryGetValue(reply.Id, out var trs) ? trs : [],
                 canTranslateReply,
                 reply.DeletedAt, reply.LanguageCode,
@@ -1649,7 +1686,10 @@ public sealed class GroupsController(
             AuthorSubjectId = result.Post.AuthorId,
             AuthorActedById = result.Post.ActedById,
             Replies = replyItems,
-            IsAuthor = result.Post.AuthorId == actor,
+            // G07f (GD1) — the group post's Edit/Delete posture compares
+            // against the resolved editor (while acting as Ingrid, Ingrid's
+            // post shows Edit/Delete; the helper's own doesn't).
+            IsAuthor = string.Equals(result.Post.AuthorId, editor, StringComparison.Ordinal),
             PostTranslations = postTranslations,
             Languages = languages,
             CanTranslate = canTranslate,

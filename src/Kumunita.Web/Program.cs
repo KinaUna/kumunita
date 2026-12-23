@@ -392,6 +392,11 @@ builder.Services.AddKumunitaCore();
 // ActingAsMiddleware + ActingAsController resolve. Core stays HTTP-free
 // (ADR 0006) — the cookie + the middleware are Web concerns.
 builder.Services.AddScoped<IActingAsContext, ActingAsContext>();
+// G07f (IMPROVE-SOCIETY round 3) — the one shared batch-1 editor helper
+// (the ADR 0308 D9 marker posture); the batch-1 controllers (posts, group
+// posts, replies) feed their Edit/Delete render flags from it. Scoped: it
+// reads the per-request marker through IActingAsContext.
+builder.Services.AddScoped<EditorSubject>();
 // C03 (IMPROVE-CODE lane) — the INotificationEmitter emission contract (the
 // cross-module seam for the ~10 Core modules + the Web side-effects). A
 // separate Core-root extension (DependencyInjection.cs) so the registration
