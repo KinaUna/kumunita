@@ -129,6 +129,14 @@ public abstract class ProjectsBaseController : Controller
     protected readonly IBoardService boards;
     protected readonly ITodoService todos;
 
+    // G07g (IMPROVE-SOCIETY round 3) — the **one** shared Web helper that
+    // answers "who is the editor while acting?" (the ADR 0308 D9 marker):
+    // while acting as a managed account, the projects-family Edit/Delete render
+    // flags (project, board, goal, to-do comment) compare against the managed
+    // account, never the raw actor (GD1). Fed by the batch-2 controllers; the
+    // helper lives in <see cref="EditorSubject"/> — never a per-controller copy.
+    private readonly EditorSubject? editorSubject;
+
     protected ProjectsBaseController(
         IProjectService projects,
         IUserInfoService userInfo, IGroupService groupService, IProfileSettingsService profileSettings,
@@ -139,12 +147,13 @@ public abstract class ProjectsBaseController : Controller
         ITranslationProvider? translationProvider = null,
         EffectiveTimezoneResolver? timezone = null,
         IEventService? events = null,
-        ITagService? tags = null)
+        ITagService? tags = null,
+        EditorSubject? editorSubject = null)
     {
         this.projects = projects;
         this.userInfo = userInfo;
-this.groupService = groupService ?? throw new ArgumentNullException(nameof(groupService));
-this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof(profileSettings));
+        this.groupService = groupService ?? throw new ArgumentNullException(nameof(groupService));
+        this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof(profileSettings));
         this.localization = localization;
         this.store = store;
         this.translationProvider = translationProvider;
@@ -153,6 +162,23 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
         this.tags = tags;
         this.boards = boards;
         this.todos = todos;
+        this.editorSubject = editorSubject;
+    }
+
+    // G07g — the projects-family editor posture (the G07f batch-1 shape,
+    // reused): the standing input the Edit/Delete render flags compare against.
+    // While the acting-as marker (ADR 0308 D9) names a managed account, the
+    // editor is that managed account (GD1); otherwise the actor. The resolution
+    // goes through the **one** shared EditorSubject helper — never a
+    // per-controller copy. When the helper is absent (the pre-seam test-
+    // construction shape) the posture degrades to the actor — the pre-G07g
+    // behaviour, never a widened lane.
+    protected async Task<string> ResolveEditorForRenderAsync(
+        string actor, string actionId, string targetId)
+    {
+        if (string.IsNullOrEmpty(actor) || editorSubject is null)
+            return actor;
+        return await editorSubject.ForAsync(User, actionId, targetId);
     }
 
     // ADR 0019 — the actor's effective time zone (resident override →

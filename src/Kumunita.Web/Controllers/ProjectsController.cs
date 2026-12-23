@@ -40,7 +40,14 @@ public sealed class ProjectsController : ProjectsBaseController
         ITranslationProvider? translationProvider = null,
         EffectiveTimezoneResolver? timezone = null,
         IEventService? events = null,
-        ITagService? tags = null) : base(projects, userInfo, groupService, profileSettings, localization, store, boards, todos, translationProvider, timezone, events, tags)
+        ITagService? tags = null,
+        // G07g (IMPROVE-SOCIETY round 3) — the **one** shared Web helper that
+        // answers "who is the editor while acting?" (the ADR 0308 D9 marker):
+        // while acting as a managed account, the project's Edit/Delete render
+        // flag compares against the managed account, never the raw actor (GD1).
+        // The detail lane resolves it through <see cref="EditorSubject"/> —
+        // never a per-controller copy.
+        EditorSubject? editorSubject = null) : base(projects, userInfo, groupService, profileSettings, localization, store, boards, todos, translationProvider, timezone, events, tags, editorSubject)
     {
     }
 
@@ -341,6 +348,15 @@ public sealed class ProjectsController : ProjectsBaseController
         string? componentDisplayName =
             project.ComponentId is not null && componentNames.TryGetValue(project.ComponentId, out var cn) ? cn : null;
 
+        // G07g (GD1) — the editor the project's Edit/Delete render flag
+        // compares against: while acting as a managed account (the ADR 0308 D9
+        // marker) the standing input is the **managed account** — Ingrid's
+        // project shows Edit/Delete to a helper acting as Ingrid, and the
+        // helper's own doesn't (and the reverse when not acting). The
+        // read/visibility lane stays actor-scoped (the plan row: do not widen);
+        // only the write-posture flag moves.
+        var editor = await ResolveEditorForRenderAsync(actorId, HelperScope.HelperActionId.Post, project.Id);
+
         string? DescriptionHtml(string? markdown) =>
             string.IsNullOrWhiteSpace(markdown) ? null : MarkdownRenderer.RenderHtml(markdown);
 
@@ -392,8 +408,11 @@ public sealed class ProjectsController : ProjectsBaseController
             // C-PL·2 — the standing preview (creator ∪ GlobalAdmin — the
             // ADR 0070 board-edit precedent): display-only, the service's
             // UpdateProjectAsync server-side re-check is the enforcement.
+            // G07g (GD1) — the author comparison runs against the resolved
+            // **editor** (while acting as Ingrid, Ingrid's project shows
+            // Edit/Delete; the helper's own doesn't).
             CanEdit: !string.IsNullOrEmpty(actorId)
-                     && (string.Equals(project.AuthorId, actorId, StringComparison.Ordinal)
+                     && (string.Equals(project.AuthorId, editor, StringComparison.Ordinal)
                          || RoleSet(User).Contains(Kumunita.Core.Identity.Roles.GlobalAdmin)),
             Created: project.Created,
             Modified: project.Modified,

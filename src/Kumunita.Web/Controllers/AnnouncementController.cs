@@ -79,8 +79,31 @@ public partial class AnnouncementController(
     // list rows. **Optional** so the 10 existing test-construction sites (which
     // exercise the as-authored fallback — their original intent) keep compiling
     // untouched; DI always supplies the seam in the app.
-    ITranslationProvider? translationProvider = null) : Controller
+    ITranslationProvider? translationProvider = null,
+    // G07g (IMPROVE-SOCIETY round 3) — the **one** shared Web helper that
+    // answers "who is the editor while acting?" (the ADR 0308 D9 marker):
+    // while acting as a managed account, the announcement's Edit/Delete render
+    // flags compare against the managed account, never the raw actor (GD1).
+    // The detail lane resolves it here; the helper lives in
+    // <see cref="EditorSubject"/> — never a per-controller copy.
+    EditorSubject? editorSubject = null) : Controller
 {
+    // G07g — the batch-2 editor posture: the standing input the Edit/Delete
+    // render flags compare against (the G07f batch-1 shape, reused). While the
+    // acting-as marker (ADR 0308 D9) names a managed account, the editor is
+    // that managed account (GD1); otherwise the actor. The resolution goes
+    // through the **one** shared EditorSubject helper — never a per-controller
+    // copy. When the helper is absent (the pre-seam test-construction shape)
+    // the posture degrades to the actor — the pre-G07g behaviour, never a
+    // widened lane.
+    private async Task<string> ResolveEditorForRenderAsync(
+        string actor, string actionId, string targetId)
+    {
+        if (string.IsNullOrEmpty(actor) || editorSubject is null)
+            return actor;
+        return await editorSubject.ForAsync(User, actionId, targetId);
+    }
+
     private static string? SubjectId(System.Security.Claims.ClaimsPrincipal user) =>
         KumunitaPrincipal.SubjectId(user);
 
@@ -345,7 +368,16 @@ public partial class AnnouncementController(
         // carried to the detail page). A shape convenience only: the real gate
         // is the service, so a non-authorized viewer never sees the button and
         // never has to hit the 403.
-        bool canEdit = CanEditAnnouncement(a, RoleSet(User), SubjectId(User));
+        // G07g (GD1) — the author-only branch compares against the resolved
+        // **editor**: while acting as a managed account (the ADR 0308 D9
+        // marker), the standing input is the managed account, so Ingrid's
+        // announcement shows Edit/Delete to a helper acting as Ingrid and the
+        // helper's own doesn't (and the reverse when not acting). The
+        // read/visibility lane stays actor-scoped (the plan row: do not
+        // widen); only the write-posture flag moves.
+        var actor = SubjectId(User) ?? string.Empty;
+        var editor = await ResolveEditorForRenderAsync(actor, HelperScope.HelperActionId.Post, a.Id);
+        bool canEdit = CanEditAnnouncement(a, RoleSet(User), editor);
 
         // ADR 0029 — the announcement's user-added translations (a "a read,
         // not a decision" surface; the announcement's flat scope gate already
@@ -358,7 +390,6 @@ public partial class AnnouncementController(
         var languages = enabledLanguages
             .Select(l => new LanguageOption(l.Code, l.NativeName, translationCodes.Contains(l.Code)))
             .ToList();
-        var actor = SubjectId(User) ?? string.Empty;
         var canTranslate = AnnouncementTranslationPolicy.CanTranslateAnnouncement(
             a.Scope, a.CommunityId, actor, RoleSet(User));
 
@@ -375,6 +406,12 @@ public partial class AnnouncementController(
         bool canComment = actor.Length > 0 && commentsEnabled;
 
         IReadOnlyList<AnnouncementCommentRow> comments = [];
+        // G07g (GD1) — the announcement-comment row's delete affordance
+        // compares against the resolved **editor** (GD1: the `comment` action
+        // covers comments): while acting as Ingrid, Ingrid's comments show
+        // Delete and the helper's own doesn't (and the reverse when not
+        // acting). The read/visibility lane stays actor-scoped.
+        var commentEditor = await ResolveEditorForRenderAsync(actor, HelperScope.HelperActionId.Comment, a.Id);
         if (canComment)
         {
             var raw = await announcements.GetAnnouncementCommentsAsync(a.Id, actor, RoleSet(User));
@@ -390,7 +427,10 @@ public partial class AnnouncementController(
             comments = raw
                 .Select(c => new AnnouncementCommentRow(
                     c.Id, c.AuthorId, commentAuthorNames[c.AuthorId], c.Body,
-                    c.LanguageCode, c.Created, c.DeletedAt, c.AuthorId == actor))
+                    c.LanguageCode, c.Created, c.DeletedAt,
+                    // G07g (GD1) — the row's Edit/Delete posture compares
+                    // against the resolved **editor**, not the raw actor.
+                    string.Equals(c.AuthorId, commentEditor, StringComparison.Ordinal)))
                 .ToList();
         }
 
@@ -405,7 +445,10 @@ public partial class AnnouncementController(
             // ADR 0037 — the author-only draft surface: GetAsync returns a
             // draft to the author only, so IsAuthor ⇔ IsDraft here; both feed
             // the detail page's draft badge + Publish button (author-only).
-            IsAuthor: actor == a.AuthorId,
+            // G07g (GD1) — the flag compares against the resolved **editor**
+            // (while acting as Ingrid, Ingrid's draft surface shows the
+            // author-only affordances; the helper's own doesn't).
+            IsAuthor: string.Equals(a.AuthorId, editor, StringComparison.Ordinal),
             IsDraft:  a.IsDraft,
             // ADR 0101 — the resident-comment surface (signed-in + toggle-on).
             CanComment:       canComment,

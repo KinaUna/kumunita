@@ -127,6 +127,14 @@ public sealed class EventController : Controller
     // (a missing seam is a 404 — the <see cref="GuardianController"/> idiom).
     private readonly IEventRsvpGuardian? rsvpGuardian;
 
+    // G07g (IMPROVE-SOCIETY round 3) — the **one** shared Web helper that
+    // answers "who is the editor while acting?" (the ADR 0308 D9 marker):
+    // while acting as a managed account, the event's Edit/Delete render flags
+    // compare against the managed account, never the raw actor (GD1). The
+    // detail lane resolves it here; the helper lives in
+    // <see cref="EditorSubject"/> — never a per-controller copy.
+    private readonly EditorSubject? editorSubject;
+
     public EventController(
         IEventService events,
         IUserInfoService userInfo, IProfileSettingsService profileSettings, IGroupService groupService,
@@ -138,7 +146,8 @@ public sealed class EventController : Controller
         ITodoService? todos = null,
         IBoardService? boards = null,
         EffectiveDateFormatResolver? dateFormat = null,
-        IEventRsvpGuardian? rsvpGuardian = null)
+        IEventRsvpGuardian? rsvpGuardian = null,
+        EditorSubject? editorSubject = null)
     {
         this.events = events;
         // C3-00 (ADR 0290 named seam) — the guardian event-attendance RSVP
@@ -158,6 +167,26 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
         this.todos = todos;
         this.boards = boards;
         this.dateFormat = dateFormat;
+        this.editorSubject = editorSubject;
+    }
+
+    // G07g (IMPROVE-SOCIETY round 3) — the batch-2 editor posture: the
+    // standing input the Edit/Delete render flags compare against. While the
+    // acting-as marker (ADR 0308 D9) names a managed account, the editor is
+    // that managed account (GD1 — acting as Ingrid shows Edit/Delete on
+    // **Ingrid's** items, not the helper's own); otherwise the actor. The
+    // resolution goes through the **one** shared EditorSubject helper
+    // (Kumunita.Web.Security) — never a per-controller copy. The grant-bearing
+    // shape (ForAsync) also enforces the live grant (invariant C-4) and
+    // writes the Allow audit row (GD2); when the helper is absent (the
+    // pre-seam test-construction shape) the posture degrades to the actor —
+    // the pre-G07g behaviour, never a widened lane.
+    private async Task<string> ResolveEditorForRenderAsync(
+        string actor, string actionId, string targetId)
+    {
+        if (string.IsNullOrEmpty(actor) || editorSubject is null)
+            return actor;
+        return await editorSubject.ForAsync(User, actionId, targetId);
     }
     private static string? SubjectId(ClaimsPrincipal user) =>
         KumunitaPrincipal.SubjectId(user);
@@ -939,10 +968,19 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
 
         var isAuthor = !string.IsNullOrEmpty(actorId) && string.Equals(ev.AuthorId, actorId, StringComparison.Ordinal);
 
+        // G07g (GD1) — the editor the event's Edit/Delete render flags compare
+        // against: while acting as a managed account (the ADR 0308 D9 marker)
+        // the standing input is the **managed account** — Ingrid's event shows
+        // Edit/Delete to a helper acting as Ingrid, and the helper's own
+        // doesn't (and the reverse when not acting). The read/visibility lane
+        // stays actor-scoped (the plan row: do not widen); only the
+        // write-posture flags move.
+        var editor = await ResolveEditorForRenderAsync(actorId, HelperScope.HelperActionId.Post, ev.Id);
+
         // §3.4 standing affordances (the buttons' rule, in step with the service).
         var canEdit = false;
         var canDelete = false;
-        try { EventStandingPolicy.CheckEdit(actorId, roles, ev); canEdit = true; }
+        try { EventStandingPolicy.CheckEdit(editor, roles, ev); canEdit = true; }
         catch (KeyNotFoundException) { canEdit = false; }
         catch (UnauthorizedAccessException) { canEdit = false; }
         // The §3.4 standing matrix's edit + delete rows are identical (author ∪

@@ -42,7 +42,14 @@ public sealed class TodosController : ProjectsBaseController
         ITranslationProvider? translationProvider = null,
         EffectiveTimezoneResolver? timezone = null,
         IEventService? events = null,
-        ITagService? tags = null) : base(projects, userInfo, groupService, profileSettings, localization, store, boards, todos, translationProvider, timezone, events, tags)
+        ITagService? tags = null,
+        // G07g (IMPROVE-SOCIETY round 3) — the **one** shared Web helper that
+        // answers "who is the editor while acting?" (the ADR 0308 D9 marker):
+        // while acting as a managed account, the to-do comment's Edit/Delete
+        // render flag compares against the managed account, never the raw actor
+        // (GD1). The detail lane resolves it through
+        // <see cref="EditorSubject"/> — never a per-controller copy.
+        EditorSubject? editorSubject = null) : base(projects, userInfo, groupService, profileSettings, localization, store, boards, todos, translationProvider, timezone, events, tags, editorSubject)
     {
     }
 
@@ -382,7 +389,13 @@ public sealed class TodosController : ProjectsBaseController
         // **read** lookup (a display convenience, never an access decision —
         // the M4/M5 idiom). IsAuthor is the row-level delete affordance
         // (author-only, ADR 0016 — the authoritative gate is the service's
-        // DeleteTodoCommentAsync lane).
+        // DeleteTodoCommentAsync lane). G07g (GD1) — the row compares against
+        // the resolved **editor**: while acting as Ingrid (the ADR 0308 D9
+        // marker), Ingrid's comments show Delete and the helper's own doesn't
+        // (and the reverse when not acting). The comment action id is
+        // <c>comment</c> (GD1 — the action that created the item covers
+        // changing it).
+        var editor = await ResolveEditorForRenderAsync(actorId, HelperScope.HelperActionId.Comment, result.Todo.Id);
         var commentRows = new List<CommentRow>(result.Comments.Count);
         foreach (var c in result.Comments)
         {
@@ -395,7 +408,10 @@ public sealed class TodosController : ProjectsBaseController
                 Body: c.Body,
                 LanguageCode: c.LanguageCode,
                 Created: c.Created,
-                DeletedAt: c.DeletedAt, IsAuthor: string.Equals(c.AuthorId, actorId, StringComparison.Ordinal),
+                DeletedAt: c.DeletedAt,
+                // G07g (GD1) — the row's Edit/Delete posture compares against
+                // the resolved **editor**, not the raw actor.
+                IsAuthor: string.Equals(c.AuthorId, editor, StringComparison.Ordinal),
                 ActedById: c.ActedById)); // ADR 0308 D4 — the acting-as pair ("· via {helper}" label)
         }
 
