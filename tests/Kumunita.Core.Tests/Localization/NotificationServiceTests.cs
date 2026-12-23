@@ -962,7 +962,7 @@ public class NotificationServiceTests(PostgresFixture fixture)
             linkPath: null,
             acceptPath: acceptPath,
             declinePath: declinePath,
-            TestContext.Current.CancellationToken);
+            ct: TestContext.Current.CancellationToken);
         await session.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         Assert.NotNull(row);

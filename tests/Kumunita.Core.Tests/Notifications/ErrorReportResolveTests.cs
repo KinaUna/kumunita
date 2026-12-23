@@ -513,6 +513,7 @@ public class ErrorReportResolveTests(PostgresFixture fixture)
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
+            Arg.Any<string?>(),
             Arg.Any<CancellationToken>());
     }
 
@@ -547,6 +548,7 @@ public class ErrorReportResolveTests(PostgresFixture fixture)
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
+            Arg.Any<string?>(),
             Arg.Any<CancellationToken>());
 
         // A second resolve no-ops → NO second emission (idempotency).
@@ -560,6 +562,7 @@ public class ErrorReportResolveTests(PostgresFixture fixture)
             Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Any<string>(),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
@@ -591,6 +594,7 @@ public class ErrorReportResolveTests(PostgresFixture fixture)
             Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Any<string>(),
+            Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),
             Arg.Any<string?>(),

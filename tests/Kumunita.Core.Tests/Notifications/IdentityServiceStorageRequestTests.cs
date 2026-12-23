@@ -252,7 +252,7 @@ public sealed class IdentityServiceStorageRequestTests(PostgresFixture fixture)
 
         public Task<Notification?> EmitAsync(
             IDocumentSession session, string recipientId, string kind, string idempotencyKey, string? body,
-            string? targetId, string? linkPath, string? acceptPath, string? declinePath, CancellationToken ct = default)
+            string? targetId, string? linkPath, string? acceptPath, string? declinePath, string? onBehalfOfId, CancellationToken ct = default)
             => throw new InvalidOperationException("notify lane unavailable");
     }
 

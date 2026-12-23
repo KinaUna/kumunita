@@ -98,6 +98,14 @@ public static class EventReminderService
     /// <c>notification:event.reminder:{eventId}:{date}</c> key. When <c>null</c> (the test
     /// harness + the pre-M6 call sites), only the M4 email is staged — the 7 direct call
     /// sites in <c>EventReminderServiceTests</c> keep compiling + passing unchanged.</param>
+    /// <param name="userInfo">Optional (G08 — GD3, ADR 0308) — the managed-account helper
+    /// read the GD3 redirect rides. When non-null, a recipient whose <see cref="Profile.IsManaged"/>
+    /// is true is <b>never mailed</b> (no `.invalid` staging — the ADR 0308 D1 mail guard):
+    /// one reminder per <b>active helper</b> (<see cref="IUserInfoService.GetActiveHelpersAsync"/>)
+    /// is staged instead, keyed <c>remind:{eventId}:{userId}:for:{helperId}</c> (the per-helper
+    /// no-double-send anchor). Not-acting is unchanged: an unmanaged account's reminder is
+    /// staged exactly as before (the thin-token default, ADR 0308 D9). When <c>null</c> (the
+    /// pre-G08 call sites + the test harnesses), the managed guard is inert.</param>
     /// <param name="ct">Cancellation.</param>
     public static async Task SendRemindersAsync(
         IDocumentStore store,
@@ -107,7 +115,8 @@ public static class EventReminderService
         ILocalizationService localization,
         ITranslationProvider? translationProvider = null,
         CancellationToken ct = default,
-        Notifications.INotificationEmitter? notifications = null)
+        Notifications.INotificationEmitter? notifications = null,
+        IUserInfoService? userInfo = null)
     {
         if (store is null) throw new ArgumentNullException(nameof(store));
         if (options is null) throw new ArgumentNullException(nameof(options));
@@ -159,23 +168,13 @@ public static class EventReminderService
                 return users;
             });
 
-            // (c) Existing OutboxEmail keys for this tick — the no-double-send guard
-            //     (§3.6: "the key's existing-row check is the no-double-send guard across
-            //     ticks"). A key already present from an earlier run is not re-staged.
-            var candidateKeys = recipientsByEvent
-                .SelectMany(kvp => kvp.Value.Select(uid => $"remind:{kvp.Key}:{uid}"))
-                .ToList();
-            await using var q3 = store.QuerySession();
-            var existingKeys = candidateKeys.Count == 0
-                ? new HashSet<string>(StringComparer.Ordinal)
-                : (await q3.Query<OutboxEmail>()
-                        .Where(m => candidateKeys.Contains(m.IdempotencyKey))
-                        .Select(m => m.IdempotencyKey)
-                        .ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
-
             // Resolve each recipient's Profile — the delivery address AND the
             // recipient's effective time zone + date-time format override
             // (Profile.TimeZone / Profile.DateFormat; ADR 0019 / 0020).
+            // G08 (GD3, ADR 0308): the managed recipients' helper ids are
+            // resolved FIRST (they are not recipients themselves), so the
+            // helper profiles join the same dictionary read — the staging loop
+            // looks a helper up by id exactly like a recipient.
             var allUsers = recipientsByEvent.Values.SelectMany(v => v).Distinct().ToList();
             await using var q4 = store.QuerySession();
             var profiles = allUsers.Count == 0
@@ -184,6 +183,69 @@ public static class EventReminderService
                         .Where(p => allUsers.Contains(p.SubjectId))
                         .ToListAsync(ct))
                     .ToDictionary(p => p.SubjectId, StringComparer.Ordinal);
+
+            // G08 (GD3, ADR 0308) — the managed-account helper redirect: for each
+            // recipient whose Profile.IsManaged is true, the active-helper set the
+            // reminder is redirected to (empty when userInfo is null — the
+            // pre-G08 inert path, or the recipient is unmanaged). Resolved BEFORE
+            // the no-double-send key set so the managed recipient's own key is
+            // never part of the guard (it is never staged — the ADR 0308 D1 mail
+            // guard: a managed account is never mailed, the `.invalid` staging is
+            // gone).
+            var helpersByRecipient = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            if (userInfo is not null)
+            {
+                foreach (var userId in allUsers)
+                {
+                    if (profiles.TryGetValue(userId, out var p) && p.IsManaged)
+                        helpersByRecipient[userId] = await userInfo.GetActiveHelpersAsync(userId);
+                }
+            }
+
+            // The helper profiles join the staging lookup (the redirect target's
+            // own timezone/format/language drive its reminder — the helper is a
+            // real user, never overridden). One extra query session when the
+            // redirect is active; an empty helper set costs nothing.
+            if (helpersByRecipient.Count > 0)
+            {
+                var helperIds = helpersByRecipient.Values.SelectMany(v => v)
+                    .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+                await using var q5 = store.QuerySession();
+                var helperProfiles = helperIds.Count == 0
+                    ? new Dictionary<string, Profile>(StringComparer.Ordinal)
+                    : (await q5.Query<Profile>()
+                            .Where(p => helperIds.Contains(p.SubjectId))
+                            .ToListAsync(ct))
+                        .ToDictionary(p => p.SubjectId, StringComparer.Ordinal);
+                foreach (var kvp in helperProfiles)
+                    profiles[kvp.Key] = kvp.Value;
+            }
+
+            // (c) Existing OutboxEmail keys for this tick — the no-double-send guard
+            //     (§3.6: "the key's existing-row check is the no-double-send guard across
+            //     ticks"). A key already present from an earlier run is not re-staged.
+            //     G08 (GD3, ADR 0308): a managed recipient's key carries the
+            //     `:for:{helperId}` suffix per active helper, so each helper's
+            //     staging is independently idempotent — the managed recipient's own
+            //     key is never staged, so it is not part of the guard set either.
+            var candidateKeys = recipientsByEvent
+                .SelectMany(kvp => kvp.Value.SelectMany(uid =>
+                {
+                    // Managed recipients (a `helpersByRecipient` entry, even an
+                    // empty one) never carry their own key — the guard set
+                    // holds only the per-helper `:for:` keys.
+                    if (!helpersByRecipient.TryGetValue(uid, out var helpers))
+                        return new[] { $"remind:{kvp.Key}:{uid}" };
+                    return helpers.Select(helperId => $"remind:{kvp.Key}:{uid}:for:{helperId}");
+                }))
+                .ToList();
+            await using var q3 = store.QuerySession();
+            var existingKeys = candidateKeys.Count == 0
+                ? new HashSet<string>(StringComparer.Ordinal)
+                : (await q3.Query<OutboxEmail>()
+                        .Where(m => candidateKeys.Contains(m.IdempotencyKey))
+                        .Select(m => m.IdempotencyKey)
+                        .ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
 
             // (d) Stage one OutboxEmail per (event, recipient) — the frozen trio (untouched).
             //     A recipient without a known email is skipped (no address to deliver to).
@@ -197,61 +259,94 @@ public static class EventReminderService
             {
                 foreach (var userId in recipientsByEvent[ev.Id])
                 {
-                    var key = $"remind:{ev.Id}:{userId}";
-                    if (existingKeys.Contains(key))
-                        continue;                                  // already sent this tick
-                    if (!profiles.TryGetValue(userId, out var profile) || string.IsNullOrWhiteSpace(profile?.Email))
-                        continue;                                  // no delivery address
-                    // The "when" (ADR 0019 / 0020 — the recipient's effective time zone +
-                    // date-time format) is resolved once and shared by the email body and
-                    // the M6 inbox row's idempotency key (the §6.3
-                    // `notification:event.reminder:{eventId}:{date}` shape, the stable
-                    // source id being the event + the reminder's date).
-                    var when = FormatEventInstant(
-                        ev.Start,
-                        profile.TimeZone, defaultZoneId,
-                        profile.DateFormat, defaultFormat);
-                    // ADR 0061: the subject/body are resolved in the recipient's
-                    // EmailLanguage (→ platform default → en floor) when a provider is wired in;
-                    // otherwise the frozen English fallback is used verbatim (the test-harness path).
-                    var (subject, body) = translationProvider is null
-                        ? (($"Reminder: {ev.Title}"),
-                           BuildReminderBody(ev, profile, defaultZoneId, defaultFormat))
-                        : await BuildLocalizedReminder(ev, profile, defaultZoneId, defaultFormat, translationProvider);
-                    await mailer.StageAsync(
-                        session,
-                        idempotencyKey: key,
-                        recipient: profile!.Email!,
-                        subject: subject,
-                        body: body,
-                        ct: ct);
-                    staged++;
-
-                    // M6 (ADR 0076, plan U04) — the F4 inbox-row complement. The M4 email
-                    // above is the *nudge*; the inbox row is the *durable record* (C-M6·5).
-                    // The idempotency key is the §6.3 `notification:event.reminder:{eventId}
-                    // :{date}` shape (D4, F10) — distinct from the M4 email key
-                    // `remind:{eventId}:{userId}`, so the two coexist and each dedups
-                    // independently. `EmitAsync` runs on the same session and does **not**
-                    // commit — the `SaveChangesAsync` below is the single commit (C3). The
-                    // inbox row is stored **unconditionally** (C-M6·7); the conditional
-                    // email is already staged by the M4 path above (the email is the M4
-                    // nudge, not the M6 inbox — the C-M6·5 split). A recipient without a
-                    // profile / email is skipped (no delivery address — the M4 precedent).
-                    // `linkPath` is the event detail page (the same `/events/{id}` the
-                    // event.rsvp + guardian.event.rsvp emitters pass — the inbox renders
-                    // it as a clickable link, so the reminder row — not just its title —
-                    // jumps straight to the event).
-                    if (notifications is not null)
+                    // G08 (GD3, ADR 0308) — the managed-account redirect: a managed
+                    // recipient (Profile.IsManaged = true) is NEVER mailed (the ADR
+                    // 0308 D1 mail guard — no `.invalid` staging); the reminder is
+                    // redirected to each active helper instead, keyed
+                    // `:for:{helperId}`. Unmanaged recipients are unchanged (the
+                    // thin-token default, ADR 0308 D9).
+                    var isManagedRecipient = helpersByRecipient.ContainsKey(userId);
+                    if (!isManagedRecipient)
                     {
-                        await notifications.EmitAsync(
-                            session,
-                            recipientId: userId,
-                            kind: NotificationKinds.EventReminder,
-                            idempotencyKey: $"notification:event.reminder:{ev.Id}:{when}",
-                            body: ev.Title,
-                            linkPath: $"/events/{ev.Id}",
-                            ct: ct).ConfigureAwait(false);
+                        var ownKey = $"remind:{ev.Id}:{userId}";
+                        if (existingKeys.Contains(ownKey))
+                            continue;                              // already sent this tick
+                        if (!profiles.TryGetValue(userId, out var profile) || string.IsNullOrWhiteSpace(profile?.Email))
+                            continue;                                // no delivery address
+                        await StageReminderEmailAsync(
+                            ev, profile, ownKey, defaultZoneId, defaultFormat, translationProvider, mailer, session, ct);
+                        staged++;
+
+                        // M6 (ADR 0076, plan U04) — the F4 inbox-row complement. The M4 email
+                        // above is the *nudge*; the inbox row is the *durable record* (C-M6·5).
+                        // The idempotency key is the §6.3 `notification:event.reminder:{eventId}
+                        // :{date}` shape (D4, F10) — distinct from the M4 email key
+                        // `remind:{eventId}:{userId}`, so the two coexist and each dedups
+                        // independently. `EmitAsync` runs on the same session and does **not**
+                        // commit — the `SaveChangesAsync` below is the single commit (C3). The
+                        // inbox row is stored **unconditionally** (C-M6·7); the conditional
+                        // email is already staged by the M4 path above (the email is the M4
+                        // nudge, not the M6 inbox — the C-M6·5 split). A recipient without a
+                        // profile / email is skipped (no delivery address — the M4 precedent).
+                        // `linkPath` is the event detail page (the same `/events/{id}` the
+                        // event.rsvp + guardian.event.rsvp emitters pass — the inbox renders
+                        // it as a clickable link, so the reminder row — not just its title —
+                        // jumps straight to the event).
+                        if (notifications is not null)
+                        {
+                            await notifications.EmitAsync(
+                                session,
+                                recipientId: userId,
+                                kind: NotificationKinds.EventReminder,
+                                idempotencyKey: $"notification:event.reminder:{ev.Id}:{FormatEventInstant(ev.Start, profile.TimeZone, defaultZoneId, profile.DateFormat, defaultFormat)}",
+                                body: ev.Title,
+                                linkPath: $"/events/{ev.Id}",
+                                ct: ct).ConfigureAwait(false);
+                        }
+                        continue;
+                    }
+
+                    // The managed recipient's own key is never staged (GD3); the
+                    // staging set is one reminder per active helper, each keyed
+                    // `:for:{helperId}` (independently idempotent per helper).
+                    foreach (var helperId in helpersByRecipient[userId])
+                    {
+                        var helperKey = $"remind:{ev.Id}:{userId}:for:{helperId}";
+                        if (existingKeys.Contains(helperKey))
+                            continue;                              // already sent this tick
+                        if (!profiles.TryGetValue(helperId, out var helperProfile)
+                            || string.IsNullOrWhiteSpace(helperProfile?.Email))
+                            continue;                                // no delivery address
+                        await StageReminderEmailAsync(
+                            ev, helperProfile, helperKey, defaultZoneId, defaultFormat, translationProvider, mailer, session, ct);
+                        staged++;
+
+                        // The M6 inbox-row complement for the helper's own inbox —
+                        // the FD6 copy shape (NotificationService's
+                        // CopyForActiveHelpersAsync): one row per helper,
+                        // OnBehalfOfId = the managed account, so the inbox renders
+                        // it "for {name}" (the notifications.for label) and offers
+                        // the switch-to-{name} action. The caller passes
+                        // `onBehalfOfId` explicitly because the emitter's own copy
+                        // lane only fires when the *recipient* is managed — here
+                        // the recipient is the helper. The emitter's own dedup /
+                        // email-kind gate / quiet-hours deferral apply to the
+                        // copy (the helper is a real user — never overridden);
+                        // the `event.reminder` kind's email is M4's (the hand-off
+                        // above already staged it), so the emitter stores the
+                        // row only.
+                        if (notifications is not null)
+                        {
+                            await notifications.EmitAsync(
+                                session,
+                                recipientId: helperId,
+                                kind: NotificationKinds.EventReminder,
+                                idempotencyKey: $"notification:event.reminder:{ev.Id}:{helperKey}",
+                                body: ev.Title,
+                                linkPath: $"/events/{ev.Id}",
+                                onBehalfOfId: userId,
+                                ct: ct).ConfigureAwait(false);
+                        }
                     }
                 }
             }
@@ -259,6 +354,51 @@ public static class EventReminderService
             if (staged > 0)
                 await session.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// Stages one reminder email through the <b>frozen</b>
+    /// <see cref="IMailerStage"/> seam (the C3 envelope, untouched). The
+    /// "when" (ADR 0019 / 0020 — the recipient's effective time zone +
+    /// date-time format) is resolved once and shared by the email body and the
+    /// M6 inbox row's idempotency key; the ADR 0061 subject/body resolve in the
+    /// recipient's <see cref="Profile.EmailLanguage"/> when a provider is wired
+    /// in, otherwise the frozen English fallback is used verbatim.
+    /// </summary>
+    private static async Task StageReminderEmailAsync(
+        Event ev,
+        Profile profile,
+        string key,
+        string defaultZoneId,
+        string defaultFormat,
+        ITranslationProvider? translationProvider,
+        IMailerStage mailer,
+        IDocumentSession session,
+        CancellationToken ct)
+    {
+        // The "when" (ADR 0019 / 0020 — the recipient's effective time zone +
+        // date-time format) is resolved once and shared by the email body and
+        // the M6 inbox row's idempotency key (the §6.3
+        // `notification:event.reminder:{eventId}:{date}` shape, the stable
+        // source id being the event + the reminder's date).
+        var when = FormatEventInstant(
+            ev.Start,
+            profile.TimeZone, defaultZoneId,
+            profile.DateFormat, defaultFormat);
+        // ADR 0061: the subject/body are resolved in the recipient's
+        // EmailLanguage (→ platform default → en floor) when a provider is wired in;
+        // otherwise the frozen English fallback is used verbatim (the test-harness path).
+        var (subject, body) = translationProvider is null
+            ? (($"Reminder: {ev.Title}"),
+               BuildReminderBody(ev, profile, defaultZoneId, defaultFormat))
+            : await BuildLocalizedReminder(ev, profile, defaultZoneId, defaultFormat, translationProvider);
+        await mailer.StageAsync(
+            session,
+            idempotencyKey: key,
+            recipient: profile!.Email!,
+            subject: subject,
+            body: body,
+            ct: ct);
     }
 
     /// <summary>The reminder email body. The "when" is rendered in

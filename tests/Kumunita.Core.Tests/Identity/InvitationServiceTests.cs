@@ -1357,6 +1357,7 @@ internal sealed class EmitterFake(bool throwing = false)
         string? linkPath = null,
         string? acceptPath = null,
         string? declinePath = null,
+        string? onBehalfOfId = null,
         CancellationToken ct = default)
     {
         Record(recipientId, kind, idempotencyKey, body, linkPath);

@@ -2,6 +2,7 @@ using Kumunita.Core.Events;
 using Kumunita.Core.Identity;
 using Kumunita.Core.Localization;
 using Kumunita.Core.Notifications;
+using Kumunita.Core.UserInfo;
 using Marten;
 using Microsoft.Extensions.Options;
 
@@ -62,7 +63,13 @@ public static class EventReminderHandler
         // event.reminder *inbox row* complements M4's existing email (the
         // design doc §6.4 per-recipient precedent). Wolverine resolves this
         // from the host's DI container.
-        INotificationEmitter notifications)
+        INotificationEmitter notifications,
+        // G08 (GD3, ADR 0308) — the managed-account helper read. Forwarded so
+        // a managed recipient's reminder redirects to its active helpers
+        // instead of staging to the `.invalid` address (without it the
+        // service's guard is inert). Wolverine resolves this from the host's
+        // DI container, as with the seams above.
+        IUserInfoService userInfo)
     {
         // `now` is passed explicitly to the service so the window boundary is
         // deterministic under Wolverine's test-time control; using UtcNow here
@@ -81,7 +88,8 @@ public static class EventReminderHandler
             mailer,
             localization,
             translationProvider,
-            notifications: notifications);
+            notifications: notifications,
+            userInfo: userInfo);
 
         // Self-reschedule: return a fresh EventReminderTick so the recurring
         // schedule carries forward (the TimeoutMessage's 1-day delay is baked into

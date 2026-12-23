@@ -40,7 +40,14 @@ public interface INotificationEmitter
     /// <paramref name="linkPath"/>, <paramref name="acceptPath"/> /
     /// <paramref name="declinePath"/> absolute-link shape) — the full
     /// emission contract (see
-    /// <see cref="NotificationService.EmitAsync(IDocumentSession, string, string, string, string, string, string, string, string, CancellationToken)"/>).
+    /// <see cref="NotificationService.EmitAsync(IDocumentSession, string, string, string, string, string, string, string, string, string, CancellationToken)"/>).
+    /// <para>G08 (GD3, ADR 0308): <paramref name="onBehalfOfId"/> names the
+    /// managed account a helper's copy is "for" when the caller — not the
+    /// emitter's managed-recipient copy lane — has already redirected the
+    /// emission to the helper (the event-reminder redirect). Stored as
+    /// <see cref="Notification.OnBehalfOfId"/> so the inbox renders the
+    /// "for {name}" label (the FD6 copy shape). <c>null</c> (every other
+    /// caller) stores nothing — behaviour is unchanged.</para>
     /// </summary>
     Task<Notification?> EmitAsync(
         IDocumentSession session,
@@ -52,5 +59,6 @@ public interface INotificationEmitter
         string? linkPath = null,
         string? acceptPath = null,
         string? declinePath = null,
+        string? onBehalfOfId = null,
         CancellationToken ct = default);
 }

@@ -76,7 +76,7 @@ public sealed class O04MailAlarmInboxTests(PostgresFixture fixture)
             emitter.EmitAsync(Arg.Any<IDocumentSession>(), Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
                 Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
-                Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<Notification?>(null));
 
             var result = await RunHandler(store, emitter, identity);
@@ -96,6 +96,7 @@ public sealed class O04MailAlarmInboxTests(PostgresFixture fixture)
                 "/admin/status",         // linkPath
                 Arg.Any<string?>(),      // acceptPath (null)
                 Arg.Any<string?>(),      // declinePath (null)
+                Arg.Any<string?>(),      // onBehalfOfId (null)
                 Arg.Any<CancellationToken>());
         }
         finally { await store.DisposeAsync(); }
@@ -136,7 +137,7 @@ public sealed class O04MailAlarmInboxTests(PostgresFixture fixture)
                 Arg.Any<IDocumentSession>(), Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
                 Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
-                Arg.Any<string?>(), Arg.Any<CancellationToken>()))
+                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>()))
                 .Do(_ => throw new InvalidOperationException("boom"));
 
             // Must NOT throw — the best-effort contract (the A14 / ADR 0077 D5
@@ -184,7 +185,7 @@ public sealed class O04MailAlarmInboxTests(PostgresFixture fixture)
             emitter.EmitAsync(Arg.Any<IDocumentSession>(), Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(),
                 Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string?>(),
-                Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
                 .Returns(callInfo =>
                 {
                     capturedBody = callInfo.ArgAt<string?>(4);   // index 4 = body

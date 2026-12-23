@@ -266,8 +266,12 @@ public class EventReminderServiceTests(PostgresFixture fixture)
     }
 
     /// <summary>A <b>frozen</b> <see cref="IMailerStage"/> stand-in that records the
-    /// staged (idempotency key, recipient) pairs. <c>IMailerStage</c> itself is
-    /// untouched — this is a test double for its one method.</summary>
+    /// staged (idempotency key, recipient) pairs AND persists a real
+    /// <see cref="OutboxEmail"/> row on the caller's session (the
+    /// <c>OutboxEmailStager</c> shape, minus the Wolverine publish) — so the
+    /// no-double-send guard's existing-row check sees a re-run's first tick
+    /// exactly as in production. <c>IMailerStage</c> itself is untouched —
+    /// this is a test double for its one method.</summary>
     private static (IMailerStage mailer, List<(string Key, string Recipient, string Body)> staged) RecordingMailer()
     {
         var staged = new List<(string Key, string Recipient, string Body)>();
@@ -281,14 +285,25 @@ public class EventReminderServiceTests(PostgresFixture fixture)
                 Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
-                staged.Add(((string)callInfo[1], (string)callInfo[2], (string)callInfo[4]));
+                var session = (IDocumentSession)callInfo[0];
+                var key = (string)callInfo[1];
+                session.Store(new OutboxEmail
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    IdempotencyKey = key,
+                    Recipient = (string)callInfo[2],
+                    Subject = (string)callInfo[3],
+                    Body = (string)callInfo[4],
+                    QueuedAt = DateTimeOffset.UtcNow,
+                });
+                staged.Add((key, (string)callInfo[2], (string)callInfo[4]));
                 return Task.CompletedTask;
             });
         return (mailer, staged);
     }
 
     private static async Task PlantProfile(IDocumentStore store, string subjectId, string email,
-        string? timeZone = null, string? dateFormat = null)
+        string? timeZone = null, string? dateFormat = null, bool isManaged = false)
     {
         var ct = TestContext.Current.CancellationToken;
         await using var w = store.OpenSession(new Marten.Services.SessionOptions());
@@ -300,6 +315,7 @@ public class EventReminderServiceTests(PostgresFixture fixture)
             Email = email,
             TimeZone = timeZone,
             DateFormat = dateFormat,
+            IsManaged = isManaged,
         });
         await w.SaveChangesAsync(ct);
     }
@@ -418,5 +434,157 @@ public class EventReminderServiceTests(PostgresFixture fixture)
         Assert.Equal(recipient, row.RecipientId);
         Assert.Equal(NotificationKinds.EventReminder, row.Kind);
         Assert.Equal($"/events/{eventId}", row.LinkPath);
+    }
+
+    // ── G08 (GD3, ADR 0308) — a managed recipient's reminders reach its helpers ──
+    //
+    // Ingrid (managed) RSVPed Going: the managed recipient itself is never
+    // mailed (no `.invalid` staging — the ADR 0308 D1 mail guard), and one
+    // reminder per active helper is staged instead, keyed
+    // `remind:{eventId}:{userId}:for:{helperId}`. The helper's own inbox
+    // carries the copy (OnBehalfOfId = the managed account) and is labelled
+    // "for {name}" (the FD6 copy shape — NotificationService's copy loop).
+    // Re-running the staging stages nothing new (the `:for:{helperId}` key).
+
+    private async Task<(IDocumentStore store, UserInfoService userInfo)> BootManagedStoreAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var conn = await fixture.NewDatabaseAsync(ct);
+        var store = DocumentStore.For(opts =>
+        {
+            opts.Connection(conn);
+            opts.DatabaseSchemaName = "mt";
+            opts.Storage.Add<KumunitaFeature>();
+            opts.Storage.Add<AuthorizationFeature>();
+            CoreDocTypes.Configure(opts);
+            PostDocTypes.Configure(opts);
+            EventDocTypes.Configure(opts);
+            NotificationDocTypes.Configure(opts);   // the Notification table
+        });
+        await store.Storage.Database.ApplyAllConfiguredChangesToDatabaseAsync(null, null, ct);
+        return (store, new UserInfoService(store));
+    }
+
+    [Fact]
+    public async Task G08_ManagedRsvpReminder_StagedToHelpers_NeverToManaged()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (store, userInfo) = await BootManagedStoreAsync();
+        var now = DateTimeOffset.UtcNow;
+        var (mailer, staged) = RecordingMailer();
+
+        const string managed = "u-ingrid";
+        const string helperA = "u-g08-helper-a";
+        const string helperB = "u-g08-helper-b";
+        // The managed recipient carries the `.invalid` placeholder address the
+        // ADR 0308 D1 mail guard refuses to mail.
+        await PlantProfile(store, managed, "ingrid@invalid", isManaged: true);
+        await PlantProfile(store, helperA, "helper-a@kumunita");
+        await PlantProfile(store, helperB, "helper-b@kumunita");
+        await userInfo.CreateGrantAsync(managed, helperA, actorId: managed);
+        await userInfo.CreateGrantAsync(managed, helperB, actorId: managed);
+
+        await PlantEvent(store, "g08-ev", managed, now.AddHours(10));
+        await PlantRsvp(store, "g08-ev", managed, RsvpStatus.Going);
+
+        var translator = RecordingTranslator();
+        var svc = new NotificationService(store, userInfo, translator, mailer);
+
+        await EventReminderService.SendRemindersAsync(
+            store, new EventReminderOptions(), now, mailer, Localization(),
+            notifications: svc, userInfo: userInfo, ct: ct);
+
+        // NOTHING is staged for the managed recipient itself — the `.invalid`
+        // address is never mailed (GD3: "the managed recipient itself is never
+        // mailed"; ADR 0308 D1).
+        Assert.DoesNotContain(staged, s => s.Key == $"remind:g08-ev:{managed}");
+        Assert.DoesNotContain(staged, s => s.Recipient == "ingrid@invalid");
+
+        // One staged reminder per active helper, keyed
+        // `remind:{eventId}:{managedId}:for:{helperId}` — the FD6 shape: the
+        // base key names the managed recipient, the `:for:{helperId}` suffix is
+        // the per-helper no-double-send anchor.
+        Assert.Contains(staged, s => s.Key == $"remind:g08-ev:{managed}:for:{helperA}");
+        Assert.Contains(staged, s => s.Key == $"remind:g08-ev:{managed}:for:{helperB}");
+        Assert.Equal(2, staged.Count);
+
+        // Each helper's copy is labelled "for {name}" (the FD6 copy shape —
+        // the inbox row carries OnBehalfOfId = the managed account, and the
+        // body resolves the localized notifications.for label).
+        await using (var q = store.QuerySession())
+        {
+            var copies = await q.Query<Notification>()
+                .Where(n => n.Kind == NotificationKinds.EventReminder && n.OnBehalfOfId == managed)
+                .ToListAsync(ct);
+            Assert.Equal(2, copies.Count);
+            Assert.Contains(copies, c => c.RecipientId == helperA && c.LinkPath == "/events/g08-ev");
+            Assert.Contains(copies, c => c.RecipientId == helperB);
+        }
+    }
+
+    [Fact]
+    public async Task G08_Rerun_StagesNothingNew_PerHelperKey()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (store, userInfo) = await BootManagedStoreAsync();
+        var now = DateTimeOffset.UtcNow;
+        var (mailer, staged) = RecordingMailer();
+
+        const string managed = "u-ingrid-rerun";
+        const string helper = "u-g08-rerun-helper";
+        await PlantProfile(store, managed, "ingrid-r@invalid", isManaged: true);
+        await PlantProfile(store, helper, "rerun@kumunita");
+        await userInfo.CreateGrantAsync(managed, helper, actorId: managed);
+
+        await PlantEvent(store, "g08-r-ev", managed, now.AddHours(6));
+        await PlantRsvp(store, "g08-r-ev", managed, RsvpStatus.Going);
+
+        var translator = RecordingTranslator();
+        var svc = new NotificationService(store, userInfo, translator, mailer);
+
+        await EventReminderService.SendRemindersAsync(
+            store, new EventReminderOptions(), now, mailer, Localization(),
+            notifications: svc, userInfo: userInfo, ct: ct);
+
+        var firstCount = staged.Count;
+        Assert.Equal(1, firstCount);   // the one helper's copy
+
+        // Re-run the staging tick → nothing new is staged (the
+        // `:for:{helperId}` no-double-send key: the existing OutboxEmail row
+        // makes this helper's staging a no-op).
+        await EventReminderService.SendRemindersAsync(
+            store, new EventReminderOptions(), now, mailer, Localization(),
+            notifications: svc, userInfo: userInfo, ct: ct);
+
+        Assert.Equal(firstCount, staged.Count);
+    }
+
+    [Fact]
+    public async Task G08_UnmanagedRecipient_UnchangedPosture()
+    {
+        // Not acting → unchanged posture: an unmanaged account's reminder is
+        // staged exactly as before (the thin-token default, ADR 0308 D9 — the
+        // existing M4 pin T22 covers the key shape; this pin keeps the
+        // G08 posture: no `:for:` suffix, no copy, nothing new).
+        var store = await BootStoreAsync();
+        var now = DateTimeOffset.UtcNow;
+        var (mailer, staged) = RecordingMailer();
+
+        const string author = "u-g08-plain-author";
+        const string goer = "u-g08-plain-goer";
+        await PlantProfile(store, author, "g08a@kumunita");
+        await PlantProfile(store, goer, "g08g@kumunita");
+
+        await PlantEvent(store, "g08-p-ev", author, now.AddHours(5));
+        await PlantRsvp(store, "g08-p-ev", goer, RsvpStatus.Going);
+
+        await EventReminderService.SendRemindersAsync(
+            store, new EventReminderOptions(), now, mailer, Localization(),
+            ct: TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, staged.Count);
+        Assert.Contains(staged, s => s.Key == $"remind:g08-p-ev:{author}");
+        Assert.Contains(staged, s => s.Key == $"remind:g08-p-ev:{goer}");
+        Assert.DoesNotContain(staged, s => s.Key.Contains(":for:"));
     }
 }

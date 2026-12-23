@@ -134,7 +134,7 @@ public sealed class NotificationService : INotificationEmitter
         string idempotencyKey,
         string? body,
         CancellationToken ct = default)
-        => await EmitAsync(session, recipientId, kind, idempotencyKey, body, targetId: null, linkPath: null, acceptPath: null, declinePath: null, ct).ConfigureAwait(false);
+        => await EmitAsync(session, recipientId, kind, idempotencyKey, body, targetId: null, linkPath: null, acceptPath: null, declinePath: null, onBehalfOfId: null, ct).ConfigureAwait(false);
 
     /// <summary>
     /// ADR 0084 — the writer with the per-target subscription gate. Same
@@ -184,6 +184,7 @@ public sealed class NotificationService : INotificationEmitter
         string? linkPath = null,
         string? acceptPath = null,
         string? declinePath = null,
+        string? onBehalfOfId = null,
         CancellationToken ct = default)
     {
         ValidateEmitArguments(session, recipientId, kind, idempotencyKey);
@@ -260,6 +261,14 @@ public sealed class NotificationService : INotificationEmitter
             // email below appends the instance BaseUrl to make them absolute.
             AcceptPath = string.IsNullOrWhiteSpace(acceptPath) ? null : acceptPath,
             DeclinePath = string.IsNullOrWhiteSpace(declinePath) ? null : declinePath,
+            // G08 (GD3, ADR 0308): a caller that already redirected a managed
+            // recipient's emission to a helper passes the managed account here
+            // (the FD6 copy shape — the inbox renders it "for {name}"). Null
+            // for every ordinary emission; the managed-recipient copy lane
+            // below sets the same field on its own helper copies.
+            // Stored verbatim: callers pass null (ordinary emissions) or a
+            // real managed-account id (the G08 redirect) — never a blank.
+            OnBehalfOfId = onBehalfOfId,
             Created = DateTimeOffset.UtcNow,
         };
         session.Store(notification);
