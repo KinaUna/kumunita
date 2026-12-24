@@ -12,23 +12,24 @@
    label reuses it). null/blank ActedById is the common path (the author
    is themself — the thin-token default, ADR 0308 D9), so the partial
    renders nothing and the served markup is byte-identical to the
-   pre-label shape. The raw subject id is the fallback when no profile
-   row exists — never blank, never a crash. *@
+   pre-label shape. The new contract (G09a / GD4, the F08 card): no
+   profile row means no label — the partial never falls back to the raw
+   subject id. *@
 @{
     var _viaHelper = ViaHelperLabel.IsViaHelper(Model.ActedById, Model.SubjectId);
-    var _viaHelperName = Model.ActedById;
+    var _viaHelperName = string.Empty;
     if (_viaHelper && UserInfo is not null)
     {
-        // ADR 0308 D4 — the helper's display name: one GetProfileAsync
-        // read of the helper's own profile row; the raw subject id stays
-        // the fallback when no profile row exists (the DisplayName
-        // fallback idiom — never blank, never a crash).
+        // ADR 0308 D4 / GD4 — the helper's display name: one
+        // GetProfileAsync read of the helper's own profile row. No
+        // profile row (or a blank DisplayName) means no label — the
+        // raw subject id is never rendered (GD4: no profile, no label).
         var _helperProfile = await UserInfo.GetProfileAsync(Model.ActedById);
         if (!string.IsNullOrWhiteSpace(_helperProfile?.DisplayName))
             _viaHelperName = _helperProfile.DisplayName;
     }
 }
-@if (_viaHelper)
+@if (_viaHelper && !string.IsNullOrWhiteSpace(_viaHelperName))
 {
     <span class="via-helper text-muted"> · via @_viaHelperName</span>
 }

@@ -47,6 +47,25 @@ public sealed class ViaHelperLabelPartialTests
         Assert.Contains("via-helper", src);
     }
 
+    [Fact(DisplayName = "G09a: the _ViaHelper partial carries no raw-id fallback — no profile means no label")]
+    public void Partial_NoRawIdFallback()
+    {
+        // GD4 — the "via" label never falls back to an id: the name must be
+        // set only from a resolved DisplayName; the unconditional
+        // `var _viaHelperName = Model.ActedById;` initialiser and any
+        // else-branch rendering the raw id are gone (the F08 card).
+        var src = Read("src/Kumunita.Web/Views/Shared/_ViaHelper.cshtml");
+
+        Assert.DoesNotContain("var _viaHelperName = Model.ActedById;", src);
+        // The name is resolved only from a profile read, and only a resolved
+        // display name is ever rendered.
+        Assert.Contains("GetProfileAsync", src);
+        Assert.Contains("DisplayName", src);
+        // The label span renders the resolved name — never Model.ActedById.
+        Assert.Contains("via-helper", src);
+        Assert.DoesNotContain("via @_viaHelperId", src);
+    }
+
     [Fact(DisplayName = "grant-helper-nine: the _Byline partial reuses the shared label, carrying no own resolution copy")]
     public void Byline_ReusesTheSharedPartial()
     {

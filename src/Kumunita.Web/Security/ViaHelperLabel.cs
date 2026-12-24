@@ -3,8 +3,10 @@ namespace Kumunita.Web.Security;
 /// <summary>
 /// IMPROVE-SOCIETY I47 (ADR 0308 D4) — the "· via {helper}" render-contract
 /// helper: decides **whether** the managed-account helper acted for the
-/// author (the <c>ActedById</c> ≠ author check) and shapes the label's
-/// fallback when the helper's profile row cannot be resolved.
+/// author (the <c>ActedById</c> ≠ author check). The label's shape when the
+/// helper's profile row cannot be resolved is decided by the
+/// <c>_ViaHelper</c> partial: no profile means no label (G09a / GD4) — the
+/// raw subject id is never rendered.
 /// <para>
 /// Presentation only — not an identity or authorization input (the same
 /// "a read, not a decision" pin as <see cref="AvatarHue"/>). The helper's
