@@ -5,6 +5,12 @@
 #       pwsh tools/check.ps1 -Only tsc  # a single step
 #       pwsh tools/check.ps1 -Only docs,devx
 #
+# The known-red ledger (R5): tools/known-reds.json lists every known failing
+# test id with its first-red commit and owner lane; a failing test id NOT in the
+# ledger is printed as "new". The ledger only annotates output — it never changes
+# the exit code (that is a later unit's decision). The first-red commits were
+# proved against the 19b31b0f baseline worktree on 2026-12-24 (R5).
+#
 # The loop is a *runner*, not a gate (D3 / ADR 0307): it runs the seven steps
 # in order, times each, and prints a summary table (step | seconds |
 # PASS|FAIL|SKIPPED | why). It exits 1 if any step FAILs, 0 otherwise. A
@@ -161,6 +167,81 @@ foreach ($s in $validSteps) {
 }
 function Get-Result([string]$name) { return @($results | Where-Object { $_.name -eq $name })[0] }
 
+# --- the known-red ledger (R5) ------------------------------------------------------
+# `tools/known-reds.json` lists every known failing test id with its first-red
+# commit and owner lane. A failing test id NOT in the ledger is printed as "new".
+# The ledger only ANNOTATES output — it does not change the exit semantics above
+# (a failing step still FAILs; that decision belongs to a later unit). A missing
+# or unparseable ledger is itself reported (the E6 shape: never a silent skip).
+$ledgerPath = Join-Path $repo 'tools/known-reds.json'
+$ledgerReds = @{}
+$ledgerShapes = @{}
+$ledgerError = ''
+if (-not (Test-Path $ledgerPath)) {
+  $ledgerError = 'tools/known-reds.json is missing — every red below is unannotated'
+} else {
+  try {
+    $ledger = Get-Content $ledgerPath -Raw | ConvertFrom-Json
+    foreach ($e in @($ledger.reds)) { $ledgerReds[$e.id] = $e }
+    $stepShapes = @($ledger.PSObject.Properties['stepShapes'] | ForEach-Object { $_.Value })
+    if ($stepShapes) {
+      foreach ($prop in $stepShapes.PSObject.Properties) {
+        if ($prop.Name -eq 'comment') { continue }
+        $ledgerShapes[$prop.Name] = @($prop.Value)
+      }
+    }
+  } catch {
+    $ledgerError = "tools/known-reds.json failed to parse: $($_.Exception.Message)"
+  }
+}
+function Write-NewRedLine([string]$label, [string]$detail = '') {
+  Write-Host "  [new]  $label$(if ($detail) { " — $detail" })" -ForegroundColor Yellow
+}
+function Show-KnownRedAnnotation {
+  if ($ledgerError) { Write-Host "  [ledger] $ledgerError" -ForegroundColor Yellow; return }
+  Write-Host "  known-red ledger: $($ledgerReds.Count) entr$(if ($ledgerReds.Count -eq 1) {'y'} else {'ies'}) (tools/known-reds.json)" -ForegroundColor DarkGray
+}
+# Print every failing test id in a failing step's captured output, annotated as
+# "known" (in the ledger, with its first-red commit) or "new". xunit v3 prints
+# `    <fully-qualified> [FAIL]` for a failing test, and `    <display name> [FAIL]`
+# for a test whose DisplayName is custom — both shapes are matched.
+function Show-RedAnnotation([PSCustomObject]$r) {
+  $clean = [regex]::Replace($r.log, "\x1b\[[0-9;]*m", '')
+  $lines = @($clean -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '\[FAIL\]$' })
+  if ($lines.Count -eq 0) { return }
+  $seen = @{}
+  foreach ($line in $lines) {
+    $label = $line -replace ' \[FAIL\]$', ''
+    if ($seen.ContainsKey($label)) { continue }
+    $seen[$label] = $true
+    if ($ledgerError) { Write-NewRedLine $label; continue }
+    $entry = $null
+    foreach ($key in $ledgerReds.Keys) { if ($label.Contains($key) -or $key.Contains($label)) { $entry = $ledgerReds[$key]; break } }
+    if (-not $entry) {
+      # xunit prints the custom DisplayName for tests that set one; the ledger's
+      # id is the method name. Map display names via the ledger's `display` field.
+      foreach ($key in $ledgerReds.Keys) { if ($ledgerReds[$key].PSObject.Properties['display'] -and $label -like "*$($ledgerReds[$key].display)*") { $entry = $ledgerReds[$key]; break } }
+    }
+    if ($entry) {
+      Write-Host "  [known]  $label — first red $($entry.firstRed), owner: $($entry.ownerLane)" -ForegroundColor DarkGray
+    } else {
+      Write-NewRedLine $label
+    }
+  }
+}
+# For the gate-script steps (docs/code/devx), the "why" line is the step's last
+# line; check it against the ledger's stepShapes so an unrecognised failure shape
+# is printed as "new" too.
+function Show-ShapeAnnotation([PSCustomObject]$r) {
+  if ($ledgerError -or -not $ledgerShapes.ContainsKey($r.name)) { return }
+  $shapes = $ledgerShapes[$r.name]
+  $matched = $false
+  foreach ($shape in $shapes) {
+    if ($r.why -like "*$($shape.shape)*") { $matched = $true; break }
+  }
+  if (-not $matched) { Write-NewRedLine "$($r.name) step shape: $($r.why)" }
+}
+
 # --- step execution ----------------------------------------------------------------
 function Invoke-Step([PSCustomObject]$r) {
   foreach ($t in $r.tools) {
@@ -247,10 +328,13 @@ foreach ($r in $results) {
 
 # --- show the full log for each failing step ----------------------------------------
 $failed = @($results | Where-Object { $_.status -eq 'FAIL' })
+if ($failed.Count -gt 0) { Show-KnownRedAnnotation }
 foreach ($r in $failed) {
   Write-Host ""
   Write-Host "---- $($r.name) — full output ----" -ForegroundColor Red
   if ($r.log -and $r.log.Trim().Length -gt 0) { Write-Host $r.log.Trim() }
+  Show-RedAnnotation $r
+  Show-ShapeAnnotation $r
 }
 
 # --- exit -----------------------------------------------------------------------------

@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "comment": "The known-red ledger (R5). One entry per known failing test id, with the commit where it FIRST went red (proved, not assumed — pickaxe `git log --all --reverse -S '<id>' -- tests/`, then verified against a baseline worktree run at 19b31b0f on 2026-12-24). tools/check.ps1 prints any failing test id NOT listed here as 'new'. The ledger annotates output; it does not change the exit code (that is a later unit's decision).",
+  "reds": [
+    {
+      "id": "Kumunita.Web.Tests.SecGate.DataClassCoverageTests.EveryResidentExportType_IsInUserScopeInventory",
+      "step": "web",
+      "firstRed": "20d04311",
+      "ownerLane": "improve-sec (IS24)"
+    },
+    {
+      "id": "Kumunita.Web.Tests.SecGate.DataClassCoverageTests.EveryDeleteOrPseudonymizeType_IsHandledByAnEraser",
+      "step": "web",
+      "firstRed": "20d04311",
+      "ownerLane": "improve-sec (IS24)"
+    },
+    {
+      "id": "Kumunita.Web.Tests.SecurityTxtResponseTests.SecurityTxt_ReturnsValidFields",
+      "step": "web",
+      "firstRed": "31b1d2d6",
+      "ownerLane": "improve-society fix round (F13.U2 / OPS-05)"
+    },
+    {
+      "id": "Kumunita.Web.Tests.SentryBreadcrumbPiiTests.InformationLog_IsNotABreadcrumb",
+      "step": "web",
+      "firstRed": "d0af3b71",
+      "ownerLane": "improve-sec (IS05)",
+      "note": "Intermittent under full-parallel load (the harness does not await Sentry's async BeforeSend capture); red at the 19b31b0f baseline run, green in the 294daa14 run — a pre-existing flake, not a lane regression."
+    },
+    {
+      "id": "Kumunita.Core.Tests.EmbeddedResourceParityTests.EveryEnKeyExistsInLanguage_OrIsListedIntentionallyMissing",
+      "step": "core",
+      "firstRed": "196a3419",
+      "ownerLane": "improve-code (C02); the fr parameterisation red dates from the improve-society translation lanes"
+    },
+    {
+      "id": "Kumunita.Core.Tests.EmbeddedResourceParityTests.NoKeyIsDefinedInMoreThanOneSurfaceFile",
+      "step": "core",
+      "firstRed": "196a3419",
+      "ownerLane": "improve-code (C02); the de/fr/da parameterisation reds date from the improve-society translation lanes"
+    },
+    {
+      "id": "Kumunita.Core.Tests.KnownTranslationKeys_ParityTests.FrValues_Keys_Match_AllKeys_Exactly_NoEmptyValues",
+      "step": "core",
+      "display": "FrValues keys exactly match AllKeys",
+      "firstRed": "2506b836",
+      "ownerLane": "localization (LS U03)"
+    },
+    {
+      "id": "Kumunita.Core.Tests.Localization.UnreviewedKeysLoaderTests.Generated_Lists_Cover_The_En_Universe",
+      "step": "core",
+      "display": "Generated lists hold exactly the en universe",
+      "firstRed": "213b034d",
+      "ownerLane": "improve-society (I15)"
+    },
+    {
+      "id": "Kumunita.Core.Tests.LS_U04_SeederTests.U04_Completeness_100Percent_ForDeFrDa",
+      "step": "core",
+      "display": "U04 the completeness view is 100% present",
+      "firstRed": "6b08c1fe",
+      "ownerLane": "localization (LS U04)"
+    }
+  ],
+  "stepShapes": {
+    "comment": "The non-test gate shapes that FAIL on every check.ps1 -Fast run today, each first-red commit resolved on 2026-12-24 against the 19b31b0f baseline worktree. check.ps1 annotates a failing step whose 'why' matches a shape below; an unrecognised failing step is printed as 'new'. Report, don't rebaseline.",
+    "docs": [
+      { "shape": "front-matter on every doc (missing: 17)", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "archive lanes (pre-existing)" },
+      { "shape": "ADR <=250 lines (over: 1)", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
+      { "shape": "zero broken relative .md links", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
+      { "shape": "every living doc reachable from an entry page", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
+      { "shape": "archive frozen", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
+      { "shape": "ADR index drift", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing; missing 0305/0306)" }
+    ],
+    "code": [
+      { "shape": "boundary violation", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "code gate (pre-existing)" },
+      { "shape": "controller on Marten without an allowlist entry", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "code gate (pre-existing; ModerationController)" }
+    ],
+    "devx": [
+      { "shape": "code-map", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "devx gate (pre-existing; regenerate with pwsh tools/devx/code-map.ps1)" },
+      { "shape": "lane-codes-ratchet", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "devx gate (pre-existing)" }
+    ]
+  }
+}
