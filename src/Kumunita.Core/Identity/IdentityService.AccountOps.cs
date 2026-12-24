@@ -347,6 +347,18 @@ public partial class IdentityService
         var auditRowCount =
             await PseudonymizeAuditRowsAsync(session, targetSubjectId, ct).ConfigureAwait(false);
 
+        // 5b. ADR 0308 GD4 — the erasure half of the acting-as contract:
+        //     every ActedById marker naming the erased subject is rewritten
+        //     to the erasure tombstone on every Core doc type that carries
+        //     it (the field-level pass beside the audit pseudonymization,
+        //     OUTSIDE the per-row HandledTypes registry — the reflection
+        //     coverage test ActedByIdCoverageTests pins the carrier set).
+        //     The approver fields on the consent / data-request records are
+        //     deliberately NOT touched (GD5 — decided by Per, 2026-12-22:
+        //     audit retention, consistent with FD7).
+        var actedByIdRowCount =
+            await PseudonymizeActedByIdAsync(session, targetSubjectId, ct).ConfigureAwait(false);
+
         // 6 + 7. Remove the target's group memberships, component memberships
         //       (posting rights), and moderator assignments (governing scope)
         //       — they leave every group / lose their posting + governing
@@ -471,9 +483,9 @@ public partial class IdentityService
         }
 
         logger.LogInformation(
-            "Actor {Actor} (via {Via}) deleted account {Target}. {AuditRows} audit rows pseudonymized, {GroupMemberships} group memberships removed, {CompMemberships} component memberships removed, {ModAssignments} moderator assignments removed, {ContentDocs} resident content docs removed (incl. {MediaCatalog} MediaObject catalog rows), {MediaBytes} media bytes deleted.",
+            "Actor {Actor} (via {Via}) deleted account {Target}. {AuditRows} audit rows pseudonymized, {ActedByIdRows} acted-by markers tombstoned, {GroupMemberships} group memberships removed, {CompMemberships} component memberships removed, {ModAssignments} moderator assignments removed, {ContentDocs} resident content docs removed (incl. {MediaCatalog} MediaObject catalog rows), {MediaBytes} media bytes deleted.",
             actorId, via, targetSubjectId,
-            auditRowCount, groupCount,
+            auditRowCount, actedByIdRowCount, groupCount,
             compCount, modCount, contentDocs,
             mediaIds.Count, mediaDeleted);
     }
@@ -499,6 +511,92 @@ public partial class IdentityService
             row.ActorId = tombstone;
             if (row.EffectivePrincipalId == targetSubjectId)
                 row.EffectivePrincipalId = tombstone;
+            session.Store(row);
+        }
+        return rows.Count;
+    }
+
+    /// <summary>
+    /// ADR 0308 GD4 — the erasure half of the acting-as contract: a
+    /// <b>field-level pass</b> beside <see cref="PseudonymizeAuditRowsAsync"/>
+    /// that rewrites every <c>ActedById == targetSubjectId</c> marker on every
+    /// Core doc type that carries the acting-as marker to the
+    /// <c>deleted:{targetSubjectId}</c> erasure tombstone — the same
+    /// pseudonymize contract the audit rows follow (the rows remain, only the
+    /// identity is replaced). It sits <b>outside</b> the per-row
+    /// <see cref="ResidentAccountRowsEraser.HandledTypes"/> registry on
+    /// purpose: the marker fields are spread across ~14 doc types (the batch-1
+    /// / -2 / -3 write lanes, ADR 0308 D4), and a reflection test
+    /// (<c>ActedByIdCoverageTests</c>) pins that every carrier is covered.
+    /// Per the GD5 decision (decided by Per, 2026-12-22) the <b>approver</b>
+    /// fields on the consent and data-request records
+    /// (<see cref="Kumunita.Core.UserInfo.ManagedAccountRequest"/>'s approving
+    /// admin; <see cref="Kumunita.Core.UserInfo.ManagedDataRequest"/>'s
+    /// <c>DecidedById</c>) are deliberately <b>not</b> touched — consistent
+    /// with FD7, only the requester / the acted-by marker is pseudonymized.
+    /// Runs on the caller's in-flight <paramref name="session"/> (C3 — no
+    /// commit here; the composer's single <c>SaveChangesAsync</c> does).
+    /// Returns the touched-row count (the log summary's placeholder).
+    /// </summary>
+    private static async Task<int> PseudonymizeActedByIdAsync(
+        IDocumentSession session, string targetSubjectId, CancellationToken ct)
+    {
+        var tombstone = $"deleted:{targetSubjectId}";
+        int touched = 0;
+
+        // The acting-as marker fields, one query per carrier doc type. The
+        // closed set is pinned by ActedByIdCoverageTests (the reflection
+        // coverage test fails when a new Core type gains ActedById without
+        // being added here).
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Announcements.Announcement>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Announcements.AnnouncementComment>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Events.Event>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Events.EventRsvp>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.GroupMessaging.GroupMessage>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Inventory.InventoryCheckout>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Messaging.Message>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Posts.Post>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Posts.PostReply>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Projects.KanbanBoard>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Projects.Project>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Projects.ProjectGoal>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Projects.TodoComment>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+        touched += await RewriteActedByIdAsync<Kumunita.Core.Projects.TodoItem>(
+            session, targetSubjectId, tombstone, ct).ConfigureAwait(false);
+
+        return touched;
+    }
+
+    /// <summary>
+    /// The per-type half of <see cref="PseudonymizeActedByIdAsync"/> — one
+    /// query per carrier doc type: every row whose <c>ActedById</c> names the
+    /// erased subject is re-stored with the erasure tombstone (the
+    /// <c>PseudonymizeAuditRowsAsync</c> shape; the rows remain, only the
+    /// identity is replaced).
+    /// </summary>
+    private static async Task<int> RewriteActedByIdAsync<T>(
+        IDocumentSession session, string targetSubjectId, string tombstone, CancellationToken ct)
+        where T : class, IActedByIdMarker
+    {
+        var rows = await session.Query<T>()
+            .Where(x => x.ActedById == targetSubjectId)
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var row in rows)
+        {
+            row.ActedById = tombstone;
             session.Store(row);
         }
         return rows.Count;

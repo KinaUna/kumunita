@@ -39,7 +39,7 @@ public enum RsvpStatus
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A: the resident's own RSVPs (not the event's authorship)")]
-public sealed class EventRsvp
+public sealed class EventRsvp : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;
 

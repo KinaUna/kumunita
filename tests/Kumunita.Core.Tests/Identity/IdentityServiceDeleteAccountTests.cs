@@ -1,6 +1,7 @@
 using Kumunita.Core;
 using Kumunita.Core.Authorization;
 using Kumunita.Core.Identity;
+using Kumunita.Core.Posts;
 using Kumunita.Core.UserInfo;
 using Marten;
 using Microsoft.AspNetCore.Identity;
@@ -264,6 +265,49 @@ public sealed class IdentityServiceDeleteAccountTests(PostgresFixture fixture)
             () => boot.Identity.DeleteAccountAsync(target, adminSubjectId: actor));
     }
 
+    // ── ADR 0308 GD4 — erasure pseudonymizes ActedById ────────────────────
+
+    [Fact]
+    public async Task DeleteAccountAsync_ErasedHelper_ActedByIdTombstoned_PostTextKept()
+    {
+        var boot = await BootAsync();
+        var actor  = await SeedAccountAsync(boot, "ga-actor@examplium.com", globalAdmin: true);
+        var helper = await SeedAccountAsync(boot, "helper@examplium.com", globalAdmin: false);
+        var other  = await SeedAccountAsync(boot, "other@examplium.com", globalAdmin: false);
+
+        // A post authored by another resident whose ActedById marker names the
+        // erased helper (the write lane records the acting pair — the post's
+        // text must survive erasure; only the marker is pseudonymized).
+        var postId = Guid.NewGuid().ToString("N");
+        await using (var session = boot.Store.LightweightSession())
+        {
+            session.Store(new Post
+            {
+                Id = postId,
+                AuthorId = other,
+                Body = "the post's text survives",
+                ActedById = helper,
+                Created = DateTimeOffset.UtcNow
+            });
+            await session.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await boot.Identity.DeleteAccountAsync(helper, adminSubjectId: actor);
+
+        // The post's text is kept; its ActedById is the erasure tombstone
+        // (the GD4 field-level pass — outside the per-row HandledTypes
+        // registry).
+        var post = await LoadAsync<Post>(boot.Store, postId);
+        Assert.NotNull(post);
+        Assert.Equal("the post's text survives", post!.Body);
+        Assert.Equal($"deleted:{helper}", post.ActedById);
+
+        // No profile resolves for a tombstoned id — the "via" label has no
+        // profile to name (the GD4 no-fallback contract; the label half
+        // landed in the G09a commit).
+        Assert.Null(await ProfileAsync(boot.Store, $"deleted:{helper}"));
+    }
+
     // ── Harness ───────────────────────────────────────────────────────────
 
     private sealed record Boot
@@ -459,6 +503,14 @@ public sealed class IdentityServiceDeleteAccountTests(PostgresFixture fixture)
         var ct = TestContext.Current.CancellationToken;
         await using var session = store.QuerySession();
         return await session.LoadAsync<ComponentMembership>(membershipId, ct);
+    }
+
+    private static async Task<T?> LoadAsync<T>(IDocumentStore store, string id)
+        where T : class
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var session = store.QuerySession();
+        return await session.LoadAsync<T>(id, ct);
     }
 
     private static async Task<IReadOnlyList<AccessAudit>> AuditRows(

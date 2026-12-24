@@ -53,7 +53,7 @@ namespace Kumunita.Core.Events;
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A")]
-public sealed class Event
+public sealed class Event : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;            // surrogate (Marten default)
 

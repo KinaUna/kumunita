@@ -16,7 +16,7 @@ namespace Kumunita.Core.GroupMessaging;
 [DataClass(DataClassKind.PrivateContent, Erasure.Pseudonymize, ExportScope.Resident,
     reason: "D3 (IS21); shipped after F1 — the E2 gap this lane closes",
     principalField: "SenderId")]
-public sealed class GroupMessage
+public sealed class GroupMessage : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;             // surrogate (Marten default)
 

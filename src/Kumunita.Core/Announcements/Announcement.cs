@@ -40,7 +40,7 @@ public enum AnnouncementScope
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A (condition: `AuthorId == resident`; platform `AuthorId == \"\"` are kept)")]
-public sealed class Announcement
+public sealed class Announcement : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;
     public string AuthorId { get; set; } = string.Empty;

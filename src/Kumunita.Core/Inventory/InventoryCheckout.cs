@@ -27,7 +27,7 @@ namespace Kumunita.Core.Inventory;
     ExportScope.Never,
     reason: "a stock record; the checkout state (who/when) is PII, the item count is operational",
     principalField: "BorrowerId")]
-public sealed class InventoryCheckout
+public sealed class InventoryCheckout : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;             // surrogate (Marten default)
 

@@ -57,7 +57,7 @@ namespace Kumunita.Core.Announcements;
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A: the resident's comments")]
-public sealed class AnnouncementComment
+public sealed class AnnouncementComment : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;
 

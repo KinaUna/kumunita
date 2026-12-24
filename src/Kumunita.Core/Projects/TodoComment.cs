@@ -43,7 +43,7 @@ namespace Kumunita.Core.Projects;
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A")]
-public sealed class TodoComment
+public sealed class TodoComment : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;
 

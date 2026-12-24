@@ -24,7 +24,7 @@ namespace Kumunita.Core.Projects;
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A")]
-public sealed class TodoItem
+public sealed class TodoItem : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;             // surrogate (Marten default)
 

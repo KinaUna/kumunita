@@ -29,7 +29,7 @@ public enum PostStatus
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A: resident-authored content")]
-public sealed class Post
+public sealed class Post : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;
     public string ComponentId { get; set; } = string.Empty;

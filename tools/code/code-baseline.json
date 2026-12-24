@@ -1241,13 +1241,15 @@
       "from": "Identity",
       "to": "Announcements",
       "symbol": "Announcement",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
       "to": "Announcements",
       "symbol": "AnnouncementComment",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
@@ -1314,13 +1316,15 @@
       "from": "Identity",
       "to": "Events",
       "symbol": "Event",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
       "to": "Events",
       "symbol": "EventRsvp",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
@@ -1344,13 +1348,21 @@
       "from": "Identity",
       "to": "GroupMessaging",
       "symbol": "GroupMessage",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
       "to": "GroupMessaging",
       "symbol": "GroupMessagingInvitation",
       "count": 1
+    },
+    {
+      "from": "Identity",
+      "to": "Inventory",
+      "symbol": "InventoryCheckout",
+      "count": 1,
+      "adr": "0308"
     },
     {
       "from": "Identity",
@@ -1393,7 +1405,8 @@
       "from": "Identity",
       "to": "Messaging",
       "symbol": "Message",
-      "count": 3
+      "count": 4,
+      "adr": "0308"
     },
     {
       "from": "Identity",
@@ -1447,13 +1460,15 @@
       "from": "Identity",
       "to": "Posts",
       "symbol": "Post",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
       "to": "Posts",
       "symbol": "PostReply",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
@@ -1483,7 +1498,8 @@
       "from": "Identity",
       "to": "Projects",
       "symbol": "KanbanBoard",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
@@ -1495,13 +1511,15 @@
       "from": "Identity",
       "to": "Projects",
       "symbol": "Project",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
       "to": "Projects",
       "symbol": "ProjectGoal",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
@@ -1513,13 +1531,15 @@
       "from": "Identity",
       "to": "Projects",
       "symbol": "TodoComment",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",
       "to": "Projects",
       "symbol": "TodoItem",
-      "count": 1
+      "count": 2,
+      "adr": "0308"
     },
     {
       "from": "Identity",

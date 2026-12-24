@@ -24,7 +24,7 @@ namespace Kumunita.Core.Projects;
 /// </summary>
 [DataClass(DataClassKind.PrivateContent, Erasure.Delete, ExportScope.Resident,
     reason: "F1 §2A: the board the resident owns")]
-public sealed class KanbanBoard
+public sealed class KanbanBoard : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;             // surrogate (Marten default)
 

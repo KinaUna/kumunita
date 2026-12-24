@@ -9,7 +9,7 @@ namespace Kumunita.Core.Messaging;
 [DataClass(DataClassKind.PrivateContent, Erasure.Pseudonymize, ExportScope.Resident,
     reason: "D3: 1:1 direct messages survive under the tombstone, not deleted (IS21)",
     principalField: "SenderId")]
-public sealed class Message
+public sealed class Message : Kumunita.Core.Identity.IActedByIdMarker
 {
     public string Id { get; set; } = string.Empty;                 // surrogate (Marten default)
 
