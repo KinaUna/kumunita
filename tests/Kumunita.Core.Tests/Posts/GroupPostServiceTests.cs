@@ -652,7 +652,7 @@ public class GroupPostServiceTests(PostgresFixture fixture)
         const string stranger = "u-gp-spy-stranger";
 
         var recorder = new RecordingAuthz(authz);
-        var spy = new PostService(userInfo, recorder, store);
+        var spy = new PostService(userInfo, recorder, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var group = await userInfo.CreateGroupAsync(owner, "Spy family", null);
         await Plant(store, GroupPost("spy-post", group.Id, owner));
@@ -1233,7 +1233,7 @@ public class GroupPostServiceTests(PostgresFixture fixture)
         var authz = new AuthorizationService(store, userInfo, actingAs: actingAsOwnerId is null
             ? null
             : new MutableActingAsContext(actingAsOwnerId));
-        var posts = new PostService(userInfo, authz, store);
+        var posts = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, posts);
     }
 
@@ -1457,7 +1457,7 @@ public class GroupPostServiceTests(PostgresFixture fixture)
         var boot = await MentionEmitters.BootAsync(fixture, PostDocTypes.Configure);
         var userInfo = boot.UserInfo;
         var authz = new AuthorizationService(boot.Store, userInfo);
-        var svc = new PostService(userInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(userInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string owner = "u-m36-gp-owner";
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
         var group = await userInfo.CreateGroupAsync(owner, "M36 family", null);
@@ -1483,7 +1483,7 @@ public class GroupPostServiceTests(PostgresFixture fixture)
         var boot = await MentionEmitters.BootAsync(fixture, PostDocTypes.Configure);
         var userInfo = boot.UserInfo;
         var authz = new AuthorizationService(boot.Store, userInfo);
-        var svc = new PostService(userInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(userInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string owner = "u-m36-gp-inert-owner";
         var group = await userInfo.CreateGroupAsync(owner, "M36 inert family", null);
 
@@ -1504,7 +1504,7 @@ public class GroupPostServiceTests(PostgresFixture fixture)
         var boot = await MentionEmitters.BootAsync(fixture, PostDocTypes.Configure);
         var userInfo = boot.UserInfo;
         var authz = new AuthorizationService(boot.Store, userInfo);
-        var svc = new PostService(userInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(userInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string owner = "u-m36-gp-draft-owner";
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
         var group = await userInfo.CreateGroupAsync(owner, "M36 draft family", null);
@@ -1529,7 +1529,7 @@ public class GroupPostServiceTests(PostgresFixture fixture)
         var boot = await MentionEmitters.BootAsync(fixture, PostDocTypes.Configure);
         var userInfo = boot.UserInfo;
         var authz = new AuthorizationService(boot.Store, userInfo);
-        var svc = new PostService(userInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(userInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string owner = "u-m36-gpr-owner";
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
         var group = await userInfo.CreateGroupAsync(owner, "M36 reply family", null);

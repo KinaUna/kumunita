@@ -27,10 +27,7 @@ public sealed class MyDraftsControllerTests
         // test exercises returns NotFound() before PostService is touched, so
         // its backing store is a no-op substitute.
         var store = NSubstitute.Substitute.For<Marten.IDocumentStore>();
-        var posts = new PostService(
-            NSubstitute.Substitute.For<IUserInfoService>(),
-            NSubstitute.Substitute.For<IAuthorizationService>(),
-            store);
+        var posts = new PostService(NSubstitute.Substitute.For<IUserInfoService>(), NSubstitute.Substitute.For<IAuthorizationService>(), store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var controller = new MyDraftsController(
             posts: posts,

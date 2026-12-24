@@ -45,12 +45,12 @@ public abstract class ProjectsStore
     // it stores the FD2 pair (`AuthorId` = the managed account, `ActedById` =
     // the helper) and re-checks the live grant's scope per call (invariant
     // C-4) — an action the grant does not carry refuses at the write seam.
-    // **Optional** (nullable default, the same CS1736 shape as `_actingAs`) so
-    // the existing test call sites that construct the Projects cluster services
-    // positionally keep compiling unchanged; when absent the lanes fall back to
-    // the marker seam's posture (no marker ⇒ `(actor, null)`). The DI
-    // registration passes the live scoped instance.
-    private readonly IActingAuthorship? _actingAuthorship;
+    // **Required** constructor argument (G10 — R4): the base's
+    // `ResolveActedByIdFallback` copy and the "seam is null" branches are
+    // deleted; the seam is supplied by every construction path (the DI
+    // registration passes the live scoped instance; the test harnesses compose
+    // the same `ActingAuthorship` over the marker + `UserInfoService`).
+    private readonly IActingAuthorship _actingAuthorship;
 
     protected const int PageSize = 30;
     protected const string TargetKindTodo = "todo";
@@ -60,11 +60,11 @@ public abstract class ProjectsStore
 
     protected ProjectsStore(
         IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
+        IActingAsContext actingAs,
+        IActingAuthorship actingAuthorship,
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null,
-        IActingAsContext? actingAs = null,
-        IActingAuthorship? actingAuthorship = null)
+        Kumunita.Core.Mentions.IMentionService? mentions = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
@@ -75,69 +75,39 @@ public abstract class ProjectsStore
         _tags = tags;
         _mentions = mentions;
         _actingAs = actingAs;
-        _actingAuthorship = actingAuthorship;
+        _actingAuthorship = actingAuthorship ?? throw new ArgumentNullException(nameof(actingAuthorship));
     }
 
     /// <summary>
     /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for a
     /// Projects-family write lane, through the shared
-    /// <see cref="IActingAuthorship"/> seam when one is available: not acting
-    /// ⇒ <c>(actor, null)</c>; acting + in scope ⇒ <c>(managed, helper)</c>
-    /// (the FD2 shape — the managed account is the author, the helper is
-    /// recorded as having acted); acting + out of scope ⇒ the seam throws
-    /// <see cref="UnauthorizedAccessException"/> (+ writes the refusal audit
-    /// row) — the lane never swallows it. The seam re-checks the live grant's
-    /// scope per call (invariant C-4), it never trusts an earlier gate's
-    /// decision. When no seam was supplied (the legacy positional construction),
-    /// the pair falls back to the marker-only posture: <c>AuthorId</c> = the
-    /// actor, <c>ActedById</c> = the managed account the marker names (the
-    /// pre-fix shape, kept only for the no-seam call sites that compile
-    /// unchanged).
+    /// <see cref="IActingAuthorship"/> seam (a required constructor argument
+    /// since G10): not acting ⇒ <c>(actor, null)</c>; acting + in scope ⇒
+    /// <c>(managed, helper)</c> (the FD2 shape — the managed account is the
+    /// author, the helper is recorded as having acted); acting + out of scope ⇒
+    /// the seam throws <see cref="UnauthorizedAccessException"/> (+ writes the
+    /// refusal audit row) — the lane never swallows it. The seam re-checks the
+    /// live grant's scope per call (invariant C-4), it never trusts an earlier
+    /// gate's decision.
     /// </summary>
     protected async Task<IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId, CancellationToken ct)
-    {
-        if (_actingAuthorship is not null)
-            return await _actingAuthorship.ResolveAsync(actorId, actionId, ct).ConfigureAwait(false);
-
-        return new IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
-    }
+        => await _actingAuthorship.ResolveAsync(actorId, actionId, ct).ConfigureAwait(false);
 
     /// <summary>
     /// The editor for an author-only edit/delete decision (G07e, GD1/GD2),
-    /// resolved through the shared <see cref="IActingAuthorship"/> seam when
-    /// one is available: not acting ⇒ the actor themself (no audit row);
-    /// acting + in scope ⇒ the **managed account** (the seam writes the one
-    /// <c>delegation.edit</c> Allow row); acting + out of scope ⇒ the seam
-    /// throws (<see cref="UnauthorizedAccessException"/> + the refusal row).
-    /// The lane keeps the author comparison **inline**
+    /// resolved through the shared <see cref="IActingAuthorship"/> seam: not
+    /// acting ⇒ the actor themself (no audit row); acting + in scope ⇒ the
+    /// **managed account** (the seam writes the one <c>delegation.edit</c> Allow
+    /// row); acting + out of scope ⇒ the seam throws
+    /// (<see cref="UnauthorizedAccessException"/> + the refusal row). The lane
+    /// keeps the author comparison **inline**
     /// (<c>string.Equals(doc.AuthorId, editor, Ordinal)</c>) so the
     /// decision-free-read gate still sees the decision in the method body.
     /// Replaces the deleted plain-identity <c>IsAuthorAsync</c> wrapper (G07a
     /// deleted the seam's copy; G07e deletes the base's).
     /// </summary>
     protected Task<string> ResolveEditorAsync(string actorId, string actionId, string targetId)
-        => _actingAuthorship is not null
-            ? _actingAuthorship.ResolveEditorAsync(actorId, actionId, targetId)
-            : Task.FromResult(actorId);
-
-    /// <summary>
-    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
-    /// positional construction only — the DI registration always supplies the
-    /// shared seam): the managed account the marker names, <c>null</c> when
-    /// there is no marker or the marker names the actor itself (the thin-token
-    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
-    /// existing test call sites that construct the Projects cluster services
-    /// positionally keep compiling and behaving; the seam owns the pair shape
-    /// for every DI-wired lane.
-    /// </summary>
-    private string? ResolveActedByIdFallback(string actorId)
-    {
-        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
-        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
-            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
-            return null;
-        return actingAsOwnerId;
-    }
+        => _actingAuthorship.ResolveEditorAsync(actorId, actionId, targetId);
 
     protected static void ProjectsTranslateContentOrBody(string? title, string? body)
     {

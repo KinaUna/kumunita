@@ -72,27 +72,28 @@ public sealed class MessagingService : IMessagingService
     // deleted private `ResolveActedById` copy: while acting it stores the FD2
     // pair (`SenderId` = the managed account, `ActedById` = the helper) and
     // re-checks the live grant's scope per call (invariant C-4) — an action the
-    // grant does not carry refuses at the write seam. **Optional** (nullable
-    // default, the same CS1736 shape as `_actingAs`) so the existing positional
-    // test call sites keep compiling unchanged; when absent the lane falls back
-    // to the marker-only posture (no marker ⇒ `(actor, null)`). The DI
-    // registration passes the live scoped instance.
-    private readonly Kumunita.Core.Authorization.IActingAuthorship? _actingAuthorship;
+    // grant does not carry refuses at the write seam. **Required** constructor
+    // argument (G10 — R4): the per-service `ResolveActedByIdFallback` copy and
+    // the "seam is null" branches are deleted; the seam is supplied by every
+    // construction path (the DI registration passes the live scoped instance;
+    // the test harnesses compose the same `ActingAuthorship` over the marker +
+    // `UserInfoService`).
+    private readonly Kumunita.Core.Authorization.IActingAuthorship _actingAuthorship;
 
     public MessagingService(
         IDocumentStore store,
+        Kumunita.Core.Authorization.IActingAsContext? actingAs,
+        Kumunita.Core.Authorization.IActingAuthorship actingAuthorship,
         IUserInfoService? userInfo = null,
         INotificationEmitter? notifications = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null,
-        Kumunita.Core.Authorization.IActingAsContext? actingAs = null,
-        Kumunita.Core.Authorization.IActingAuthorship? actingAuthorship = null)
+        Kumunita.Core.Mentions.IMentionService? mentions = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _userInfo = userInfo;         // null = no directory read (the U02 pins construct with store only)
         _notifications = notifications;   // null = nudge lane unwired (U02's 2 pins)
         _mentions = mentions;
         _actingAs = actingAs;         // null = no acting-as seam (the no-switch default)
-        _actingAuthorship = actingAuthorship; // null = no seam (the legacy no-seam posture)
+        _actingAuthorship = actingAuthorship ?? throw new ArgumentNullException(nameof(actingAuthorship));
     }
 
     public async Task<bool> IsMessagingEnabledAsync()
@@ -380,9 +381,7 @@ public sealed class MessagingService : IMessagingService
         // acting-as marker); while acting + out of scope the seam throws
         // `UnauthorizedAccessException` + writes the refusal audit row (the
         // lane does not swallow it); not acting keeps `(actor, null)`.
-        var pair = _actingAuthorship is not null
-            ? await _actingAuthorship.ResolveAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Message, ct).ConfigureAwait(false)
-            : new Kumunita.Core.Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
+        var pair = await _actingAuthorship.ResolveAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Message, ct).ConfigureAwait(false);
 
         // The participant check runs against the **resolved author**, not the
         // raw actor: a conversation opened while acting is keyed on the
@@ -493,26 +492,6 @@ public sealed class MessagingService : IMessagingService
             Outcome = Authorization.AccessOutcome.Allow
         });
         await session.SaveChangesAsync(ct).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
-    /// positional construction only — the DI registration always supplies the
-    /// shared <see cref="Kumunita.Core.Authorization.IActingAuthorship"/>
-    /// seam): the managed account the marker names, <c>null</c> when there is
-    /// no marker or the marker names the actor itself (the thin-token default,
-    /// ADR 0308 D9). This is the pre-fix posture kept only so the existing
-    /// test call sites that construct the Messaging service positionally keep
-    /// compiling and behaving; the seam owns the pair shape for every DI-wired
-    /// lane.
-    /// </summary>
-    private string? ResolveActedByIdFallback(string actorId)
-    {
-        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
-        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
-            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
-            return null;
-        return actingAsOwnerId;
     }
 
     /// <inheritdoc />

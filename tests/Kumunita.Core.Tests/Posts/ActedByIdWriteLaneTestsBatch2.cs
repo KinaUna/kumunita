@@ -67,9 +67,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // otherwise the write lane refuses (the seam re-checks the grant per
         // call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Announcement { Id = "acted-b2-ann", AuthorId = Managed, Title = "t", Body = "b", Scope = AnnouncementScope.Public, Created = DateTimeOffset.UtcNow });
 
         var comment = await CreateCommentAsync(store, svc, "acted-b2-ann", Helper);
@@ -95,9 +93,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Announcement { Id = "acted-b2-ann", AuthorId = Managed, Title = "t", Body = "b", Scope = AnnouncementScope.Public, Created = DateTimeOffset.UtcNow });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -122,7 +118,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
     public async Task CreateAnnouncementCommentAsync_WithoutSwitch_StoresNullActedById()
     {
         var store = await BootStoreAsync();
-        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new MutableActingAsContext(null));
+        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await Plant(store, new Announcement { Id = "acted-b2-ann", AuthorId = Managed, Title = "t", Body = "b", Scope = AnnouncementScope.Public, Created = DateTimeOffset.UtcNow });
 
         var comment = await CreateCommentAsync(store, svc, "acted-b2-ann", Helper);
@@ -146,9 +142,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // otherwise the write lane refuses (the seam re-checks the grant per
         // call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         var roles = new HashSet<string> { Roles.GlobalAdmin }; // the public-scope create gate bypass
 
         await using var session = store.OpenSession(new Marten.Services.SessionOptions());
@@ -177,9 +171,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         var roles = new HashSet<string> { Roles.GlobalAdmin };
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
@@ -213,9 +205,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // otherwise the write lane refuses (the seam re-checks the grant per
         // call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new TodoItem { Id = "acted-b2-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
 
         var comment = await svc.CreateTodoCommentAsync(
@@ -242,9 +232,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new TodoItem { Id = "acted-b2-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -271,7 +259,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
-        var svc = new TodoCommentService(store, authz, userInfo, actingAs: new MutableActingAsContext(null));
+        var svc = new TodoCommentService(store, authz, userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await Plant(store, new TodoItem { Id = "acted-b2-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
 
         var comment = await svc.CreateTodoCommentAsync(
@@ -295,9 +283,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // create lane is a post-shaped authoring action) — otherwise the write
         // lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         var ev = await svc.CreateAsync(Helper, new CreateEventRequest
         {
@@ -330,9 +316,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             svc.CreateAsync(Helper, new CreateEventRequest
@@ -365,9 +349,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // The acting write seam needs a live grant carrying `rsvp` — otherwise
         // the write lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new EventRsvpGuardianService(store, userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new EventRsvpGuardianService(store, userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Event { Id = "acted-b2-event", Title = "t", Body = "b", AuthorId = Managed, Start = DateTimeOffset.UtcNow, End = DateTimeOffset.UtcNow.AddHours(1), IsDraft = false });
 
         var rsvp = await svc.RsvpAsync("acted-b2-event", Helper, RsvpStatus.Going, TestContext.Current.CancellationToken);
@@ -392,9 +374,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new EventRsvpGuardianService(store, userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new EventRsvpGuardianService(store, userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Event { Id = "acted-b2-event", Title = "t", Body = "b", AuthorId = Managed, Start = DateTimeOffset.UtcNow, End = DateTimeOffset.UtcNow.AddHours(1), IsDraft = false });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -417,7 +397,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, _) = Services(store, actingAsOwnerId: null);
-        var svc = new EventRsvpGuardianService(store, userInfo, actingAs: new MutableActingAsContext(null));
+        var svc = new EventRsvpGuardianService(store, userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await Plant(store, new Event { Id = "acted-b2-event", Title = "t", Body = "b", AuthorId = Managed, Start = DateTimeOffset.UtcNow, End = DateTimeOffset.UtcNow.AddHours(1), IsDraft = false });
 
         var rsvp = await svc.RsvpAsync("acted-b2-event", Helper, RsvpStatus.Going, TestContext.Current.CancellationToken);
@@ -440,9 +420,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // — otherwise the write lane refuses (the seam re-checks the grant per
         // call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new InventoryService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new InventoryService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new InventoryItem { Id = "acted-b2-item", Name = "item", OwnerKind = "shared", AuthorId = Managed, Created = DateTimeOffset.UtcNow });
 
         var checkout = await svc.CheckOutAsync("acted-b2-item", Helper, NoRoles, null, TestContext.Current.CancellationToken);
@@ -468,9 +446,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new InventoryService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new InventoryService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new InventoryItem { Id = "acted-b2-item", Name = "item", OwnerKind = "shared", AuthorId = Managed, Created = DateTimeOffset.UtcNow });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -493,7 +469,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
-        var svc = new InventoryService(store, authz, userInfo, actingAs: new MutableActingAsContext(null));
+        var svc = new InventoryService(store, authz, userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await Plant(store, new InventoryItem { Id = "acted-b2-item", Name = "item", OwnerKind = "shared", AuthorId = Managed, Created = DateTimeOffset.UtcNow });
 
         var checkout = await svc.CheckOutAsync("acted-b2-item", Helper, NoRoles, null, TestContext.Current.CancellationToken);
@@ -518,9 +494,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // otherwise the write lane refuses (the seam re-checks the grant per
         // call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         // No roles: the standing gate (author ∪ GlobalAdmin) must be satisfied
         // by the **resolved editor** — the seam maps the marker to the managed
         // account — not by an admin override.
@@ -554,9 +528,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Event
         {
             Id = "g07d-refused-event", Title = "t", Body = "unchanged",
@@ -595,9 +567,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         var userInfo = new UserInfoService(store);
         // No acting-as marker: the editor is the actor themself, nothing
         // delegated happened — no audit row (GD2).
-        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(null),
-            actingAuthorship: NewSeam(store, null));
+        var svc = new EventService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: NewSeam(store, null));
         await Plant(store, new Event
         {
             Id = "g07d-own-event", Title = "t", Body = "old body", AuthorId = Helper,
@@ -628,9 +598,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         var store = await BootStoreAsync();
         var userInfo = new UserInfoService(store);
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         // Community-targeted (the announcement edit standing: the community's
         // moderator — the helper acts as the managed account, whose authorship
         // the seam resolves).
@@ -665,9 +633,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // action must refuse at the write seam (invariant C-4).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Announcement
         {
             Id = "g07d-refused-ann", AuthorId = Managed, Title = "t", Body = "unchanged",
@@ -711,9 +677,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // `comment` covers comments) — otherwise the delete lane refuses (the
         // seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Announcement
         {
             Id = "g07d-comment-ann", AuthorId = Managed, Title = "t", Body = "b",
@@ -753,9 +717,7 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         // action must refuse at the write seam (invariant C-4).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Announcement
         {
             Id = "g07d-comment-ann", AuthorId = Managed, Title = "t", Body = "b",
@@ -800,10 +762,10 @@ public class ActedByIdWriteLaneTestsBatch2(PostgresFixture fixture)
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
         // The legacy positional construction (no acting-as seam) — the default
         // no-marker posture on every batch-2 surface.
-        var announcements = new AnnouncementService(store, userInfo, new ProfileSettingsService(store));
-        var todos = new TodoCommentService(store, authz, userInfo);
-        var rsvpLane = new EventRsvpGuardianService(store, userInfo);
-        var inventory = new InventoryService(store, authz, userInfo);
+        var announcements = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var todos = new TodoCommentService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var rsvpLane = new EventRsvpGuardianService(store, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var inventory = new InventoryService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         await Plant(store, new Announcement { Id = "acted-b2-ann", AuthorId = Managed, Title = "t", Body = "b", Scope = AnnouncementScope.Public, Created = DateTimeOffset.UtcNow });
         await Plant(store, new TodoItem { Id = "acted-b2-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });

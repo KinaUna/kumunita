@@ -68,8 +68,7 @@ public class ActedByIdWriteLaneTestsBatch3(PostgresFixture fixture)
         // otherwise the write lane refuses (the seam re-checks the grant per
         // call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new MessagingService(store, actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new MessagingService(store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await svc.SetMessagingEnabledAsync(true, "u-admin");
 
         var convo = await svc.OpenConversationAsync(Helper, "bob");
@@ -93,8 +92,7 @@ public class ActedByIdWriteLaneTestsBatch3(PostgresFixture fixture)
         // grant is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new MessagingService(store, actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new MessagingService(store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await svc.SetMessagingEnabledAsync(true, "u-admin");
 
         var convo = await svc.OpenConversationAsync(Helper, "bob");
@@ -121,7 +119,7 @@ public class ActedByIdWriteLaneTestsBatch3(PostgresFixture fixture)
     public async Task SendAsync_WithoutSwitch_StoresNullActedById()
     {
         var store = await BootStoreAsync();
-        var svc = new MessagingService(store, actingAs: new MutableActingAsContext(null));
+        var svc = new MessagingService(store, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await svc.SetMessagingEnabledAsync(true, "u-admin");
 
         var convo = await svc.OpenConversationAsync("alice", "bob");
@@ -143,10 +141,9 @@ public class ActedByIdWriteLaneTestsBatch3(PostgresFixture fixture)
         // otherwise the write lane refuses (the seam re-checks the grant per
         // call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var oneToOne = new MessagingService(store);
+        var oneToOne = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await oneToOne.SetMessagingEnabledAsync(true, "u-admin");
-        var svc = new GroupMessagingService(store, actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new GroupMessagingService(store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         var convo = await svc.OpenGroupAsync(Helper, ["bob"]);
         await svc.SendAsync(convo.Id, Helper, "a group message");
@@ -166,10 +163,9 @@ public class ActedByIdWriteLaneTestsBatch3(PostgresFixture fixture)
         // grant is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var oneToOne = new MessagingService(store);
+        var oneToOne = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await oneToOne.SetMessagingEnabledAsync(true, "u-admin");
-        var svc = new GroupMessagingService(store, actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new GroupMessagingService(store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         var convo = await svc.OpenGroupAsync(Helper, ["bob"]);
 
@@ -192,9 +188,9 @@ public class ActedByIdWriteLaneTestsBatch3(PostgresFixture fixture)
     public async Task SendGroupAsync_WithoutSwitch_StoresNullActedById()
     {
         var store = await BootStoreAsync();
-        var oneToOne = new MessagingService(store);
+        var oneToOne = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await oneToOne.SetMessagingEnabledAsync(true, "u-admin");
-        var svc = new GroupMessagingService(store, actingAs: new MutableActingAsContext(null));
+        var svc = new GroupMessagingService(store, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var convo = await svc.OpenGroupAsync("alice", ["bob"]);
         await svc.SendAsync(convo.Id, "alice", "a group message");
@@ -212,9 +208,9 @@ public class ActedByIdWriteLaneTestsBatch3(PostgresFixture fixture)
         var store = await BootStoreAsync();
         // The legacy positional construction (no acting-as seam) — the default
         // no-marker posture on every batch-3 surface.
-        var oneToOne = new MessagingService(store);
+        var oneToOne = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await oneToOne.SetMessagingEnabledAsync(true, "u-admin");
-        var group = new GroupMessagingService(store);
+        var group = new GroupMessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var convo = await oneToOne.OpenConversationAsync("alice", "bob");
         await oneToOne.SendAsync(convo.Id, "alice", "a message");

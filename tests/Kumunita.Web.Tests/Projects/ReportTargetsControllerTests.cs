@@ -34,10 +34,7 @@ public sealed class ReportTargetsControllerTests
             NSubstitute.Substitute.For<IProfileSettingsService>(),
             NSubstitute.Substitute.For<IAuthorizationService>(),
             store);
-        var posts = new PostService(
-            NSubstitute.Substitute.For<IUserInfoService>(),
-            NSubstitute.Substitute.For<IAuthorizationService>(),
-            store);
+        var posts = new PostService(NSubstitute.Substitute.For<IUserInfoService>(), NSubstitute.Substitute.For<IAuthorizationService>(), store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var controller = new ReportTargetsController(
             moderation: moderation,

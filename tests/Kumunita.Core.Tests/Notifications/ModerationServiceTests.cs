@@ -2856,7 +2856,7 @@ public class ModerationServiceTests(PostgresFixture fixture)
     /// (the optional R05 posts read seam the <c>ListMyReportsAsync</c>
     /// post-title visibility gate depends on): a real <see cref="PostService"/>
     /// (userInfo / authz / store, the <c>PostServiceTests</c>
-    /// <c>new PostService(userInfo, authz, store)</c> shape) + the same
+    /// <c>new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!))</c> shape) + the same
     /// <see cref="UserInfoService"/> / <see cref="AuthorizationService"/> /
     /// <see cref="ProfileSettingsService"/> trio. The
     /// <c>ServicesWithPosts(store).Moderation</c> shape matches
@@ -2867,7 +2867,7 @@ public class ModerationServiceTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var posts = new PostService(userInfo, authz, store);
+        var posts = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         var profileSettings = new ProfileSettingsService(store);
         var moderation = new ModerationService(profileSettings, authz, store, posts: posts);
         return (userInfo, authz, moderation);

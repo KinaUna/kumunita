@@ -181,7 +181,7 @@ public class TodoCommentServiceSeamTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var comments = new TodoCommentService(store, authz, userInfo); // notifications + mentions null (the optional mention-emitter seams; not exercised here)
+        var comments = new TodoCommentService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)); // notifications + mentions null (the optional mention-emitter seams; not exercised here)
         return (userInfo, authz, comments);
     }
 

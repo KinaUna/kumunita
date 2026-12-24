@@ -304,10 +304,7 @@ public class KioskLinkCommunityFilterTests
             var announcements  = Substitute.For<IAnnouncementService>();
             var groupPosts     = Substitute.For<IGroupPostService>();
             var authz          = Substitute.For<IAuthorizationService>();
-            var posts          = new PostService(
-                Substitute.For<IUserInfoService>(),
-                Substitute.For<IAuthorizationService>(),
-                Substitute.For<Marten.IDocumentStore>());
+            var posts          = new PostService(Substitute.For<IUserInfoService>(), Substitute.For<IAuthorizationService>(), Substitute.For<Marten.IDocumentStore>(), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
             var catalog = new KioskItemCatalog(
                 search, userInfo, groupService, profileSettings,

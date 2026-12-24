@@ -340,7 +340,7 @@ public class MessagingPerActorGateTests(PostgresFixture fixture)
         var userInfo = new UserInfoService(store);
         var guardianService = new GuardianService(store);
         var profileSettings = new ProfileSettingsService(store);
-        var messaging = new MessagingService(store, userInfo);
+        var messaging = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), userInfo);
         return (store, userInfo, messaging);
     }
 

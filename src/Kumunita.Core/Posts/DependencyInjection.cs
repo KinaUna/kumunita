@@ -23,11 +23,11 @@ public static class PostsModule
             sp.GetRequiredService<IUserInfoService>(),
             sp.GetRequiredService<Core.Authorization.IAuthorizationService>(),
             sp.GetRequiredService<Marten.IDocumentStore>(),
+            sp.GetRequiredService<IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<IActingAuthorship>(), // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
             sp.GetRequiredService<ITagService>(),
             sp.GetRequiredService<INotificationEmitter>(),
-            sp.GetRequiredService<IMentionService>(),
-            sp.GetRequiredService<IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
-            sp.GetRequiredService<IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
+            sp.GetRequiredService<IMentionService>()));
 
         // C3-03 — the group-post lane (ADR 0013) extracted from PostService as a
         // real part-vs-whole surface (the C3-00 EventRsvpGuardianService pattern).
@@ -37,10 +37,10 @@ public static class PostsModule
         services.AddTransient<Posts.IGroupPostService>(sp => new Posts.GroupPostService(
             sp.GetRequiredService<Marten.IDocumentStore>(),
             sp.GetRequiredService<Core.Authorization.IAuthorizationService>(),
-            sp.GetRequiredService<INotificationEmitter>(),
-            sp.GetRequiredService<IMentionService>(),
             sp.GetRequiredService<IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
-            sp.GetRequiredService<IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
+            sp.GetRequiredService<IActingAuthorship>(), // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the write lanes resolve the pair through it)
+            sp.GetRequiredService<INotificationEmitter>(),
+            sp.GetRequiredService<IMentionService>()));
 
         return services;
     }

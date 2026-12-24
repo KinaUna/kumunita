@@ -443,13 +443,12 @@ public sealed class GuardianEventRsvpGateTests(PostgresFixture fixture)
 
         var userInfo = new UserInfoService(store, sp);
         var guardianService = new GuardianService(store, sp);
-        var events = new EventService(
-            store, new AuthorizationService(store, userInfo), userInfo, ns);
+        var events = new EventService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), ns);
         // C3-00 (ADR 0290 named seam) — the RSVP cluster extracted to its own
         // service; wire it with the same store / userInfo / notifications the
         // EventService used (the guardian gate reads GuardianLink/Profile the
         // same way — ADR 0028 / ADR 0115).
-        var rsvp = new EventRsvpGuardianService(store, userInfo, ns);
+        var rsvp = new EventRsvpGuardianService(store, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), ns);
 
         return new Boot { Store = store, UserInfo = userInfo, Events = events, GuardianService = guardianService, Rsvp = rsvp };
     }

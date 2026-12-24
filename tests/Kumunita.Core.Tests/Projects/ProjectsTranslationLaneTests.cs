@@ -52,9 +52,9 @@ public class ProjectsTranslationLaneTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var projects = new ProjectService(store, authz, userInfo);
-        var todos = new TodoService(store, authz, userInfo);
-        var boards = new BoardService(store, authz, userInfo);
+        var projects = new ProjectService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var todos = new TodoService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var boards = new BoardService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, projects, todos, boards);
     }
 

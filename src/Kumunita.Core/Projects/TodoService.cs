@@ -36,11 +36,11 @@ public partial class TodoService : ProjectsStore, ITodoService
 
     public TodoService(
         IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
+        IActingAsContext actingAs,
+        IActingAuthorship actingAuthorship,
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null,
-        IActingAsContext? actingAs = null,
-        IActingAuthorship? actingAuthorship = null) : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs, actingAuthorship)
+        Kumunita.Core.Mentions.IMentionService? mentions = null) : base(store, authorization, userInfo, actingAs, actingAuthorship, notifications, translator, localization, tags, mentions)
     {
         TodoTranslationLane = new TranslationLane<TodoItem, TodoTranslation>(new TranslationDescriptor<TodoItem, TodoTranslation>
         {
@@ -74,7 +74,7 @@ public partial class TodoService : ProjectsStore, ITodoService
             }
         });
 
-        _comments = new TodoCommentService(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs, actingAuthorship);
+        _comments = new TodoCommentService(store, authorization, userInfo, actingAs, actingAuthorship, notifications, translator, localization, tags, mentions);
     }
 
     private static IQueryable<TodoItem> OrderByTodoSort(IQueryable<TodoItem> q, SortSpec? sort)

@@ -43,7 +43,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Announcement_SortSpecNull_CurrentOrder()
     {
         var store = await BootStoreAsync();
-        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store));
+        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var now = DateTimeOffset.UtcNow;
         await Plant(store, Ann("s1-a", now.AddDays(-3)));
@@ -66,7 +66,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Announcement_SortModifiedDesc_NullsFirst()
     {
         var store = await BootStoreAsync();
-        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store));
+        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var now = DateTimeOffset.UtcNow;
         await Plant(store, Ann("s2-a", now, modified: null));
@@ -89,7 +89,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Announcement_SortTitle_Ordinal()
     {
         var store = await BootStoreAsync();
-        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store));
+        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var now = DateTimeOffset.UtcNow;
         await Plant(store, Ann("s3-a", now, title: "banana"));
@@ -112,7 +112,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Announcement_InvalidKey_DefaultOrder()
     {
         var store = await BootStoreAsync();
-        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store));
+        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var now = DateTimeOffset.UtcNow;
         await Plant(store, Ann("s4-a", now.AddDays(-3)));
@@ -135,7 +135,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Announcement_StableTieBreakBy_Id()
     {
         var store = await BootStoreAsync();
-        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store));
+        var svc = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var now = DateTimeOffset.UtcNow;
         await Plant(store, Ann("tie-b", now));
@@ -273,7 +273,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Inventory_SortSpecNull_CurrentOrder()
     {
         var store = await BootStoreAsync();
-        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store));
+        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         const string actor = "u-u7-inv-null-actor";
 
         var now = DateTimeOffset.UtcNow;
@@ -297,7 +297,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Inventory_SortName_Ordinal()
     {
         var store = await BootStoreAsync();
-        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store));
+        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         const string actor = "u-u7-inv-name-actor";
 
         var now = DateTimeOffset.UtcNow;
@@ -322,7 +322,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Inventory_SortModifiedDesc_NullsFirst()
     {
         var store = await BootStoreAsync();
-        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store));
+        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         const string actor = "u-u7-inv-mod-actor";
 
         var now = DateTimeOffset.UtcNow;
@@ -347,7 +347,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Inventory_InvalidKey_DefaultOrder()
     {
         var store = await BootStoreAsync();
-        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store));
+        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         const string actor = "u-u7-inv-invalid-actor";
 
         var now = DateTimeOffset.UtcNow;
@@ -368,7 +368,7 @@ public class MiscListSortTests(PostgresFixture fixture)
     public async Task Inventory_StableTieBreakBy_Id()
     {
         var store = await BootStoreAsync();
-        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store));
+        var svc = new InventoryService(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         const string actor = "u-u7-inv-tie-actor";
 
         var now = DateTimeOffset.UtcNow;

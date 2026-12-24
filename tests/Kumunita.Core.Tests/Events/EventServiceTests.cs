@@ -2689,11 +2689,11 @@ public class EventServiceTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var events = new EventService(store, authz, userInfo);
+        var events = new EventService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         // C3-00 (ADR 0290 named seam) — the RSVP cluster extracted to its own
         // service; wire it with the same store / userInfo (the guardian gate
         // reads GuardianLink/Profile the same way — ADR 0028 / ADR 0115).
-        var rsvp = new EventRsvpGuardianService(store, userInfo);
+        var rsvp = new EventRsvpGuardianService(store, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, events, rsvp);
     }
 
@@ -2725,7 +2725,7 @@ public class EventServiceTests(PostgresFixture fixture)
     {
         var boot = await MentionEmitters.BootAsync(fixture, EventDocTypes.Configure);
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new EventService(boot.Store, authz, boot.UserInfo, boot.Notifications, boot.Mentions);
+        var svc = new EventService(boot.Store, authz, boot.UserInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), boot.Notifications, boot.Mentions);
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
         const string author = "u-m36-ev-author";
 
@@ -2750,7 +2750,7 @@ public class EventServiceTests(PostgresFixture fixture)
     {
         var boot = await MentionEmitters.BootAsync(fixture, EventDocTypes.Configure);
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new EventService(boot.Store, authz, boot.UserInfo, boot.Notifications, boot.Mentions);
+        var svc = new EventService(boot.Store, authz, boot.UserInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), boot.Notifications, boot.Mentions);
         const string author = "u-m36-ev-inert-author";
 
         await svc.CreateAsync(author, new CreateEventRequest

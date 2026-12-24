@@ -665,8 +665,8 @@ public class PersonalNoteServiceTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var events = new EventService(store, authz, userInfo);
-        var projects = new ProjectService(store, authz, userInfo);
+        var events = new EventService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var projects = new ProjectService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         // ADR 0167 D1 (extension) — the announcement lane (the M17
         // BookmarkService shape, ADR 0118 D3/F2 obs-4): real
         // AnnouncementService over the same store (PostDocTypes is
@@ -674,10 +674,10 @@ public class PersonalNoteServiceTests(PostgresFixture fixture)
         // IIdentityService (the role set is empty for the test actors
         // — GetBySubjectAsync returns null for the synthetic subject
         // ids, so the announcement read degrades to the no-role path).
-        var announcements = new AnnouncementService(store, userInfo, new ProfileSettingsService(store));
+        var announcements = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         var identity = Substitute.For<IIdentityService>();
         identity.GetBySubjectAsync(Arg.Any<string>()).Returns((ThinPrincipal?)null);
-        var inventory = new InventoryService(store, authz, userInfo);
+        var inventory = new InventoryService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         // IMPROVE-CODE C05 — the target-resolution seam the service now
         // delegates to (the same real seams, composed into the one resolver).
         var resolver = new Kumunita.Core.Targets.ContentTargetResolver(

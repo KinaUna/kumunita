@@ -55,27 +55,27 @@ public sealed class GroupPostService : IGroupPostService
     // stores the FD2 pair (`AuthorId` = the managed account, `ActedById` = the
     // helper) and re-checks the live grant's scope per call (invariant C-4) —
     // an action the grant does not carry refuses at the write seam.
-    // **Optional** (nullable default, the same CS1736 shape as `_actingAs`) so
-    // the existing test call sites that construct `GroupPostService`
-    // positionally keep compiling unchanged; when absent the lane falls back to
-    // the marker seam's posture (no marker ⇒ `(actor, null)`). The DI
-    // registration passes the live scoped instance.
-    private readonly IActingAuthorship? _actingAuthorship;
+    // **Required** constructor argument (G10 — R4): the per-service
+    // `ResolveActedByIdFallback` copy and the "seam is null" branches are
+    // deleted; the seam is supplied by every construction path (the DI
+    // registration passes the live scoped instance; the test harnesses compose
+    // the same `ActingAuthorship` over the marker + `UserInfoService`).
+    private readonly IActingAuthorship _actingAuthorship;
 
     public GroupPostService(
         IDocumentStore store,
         IAuthorizationService authz,
+        IActingAsContext actingAs,
+        IActingAuthorship actingAuthorship,
         INotificationEmitter? notifications = null,
-        Mentions.IMentionService? mentions = null,
-        IActingAsContext? actingAs = null,
-        IActingAuthorship? actingAuthorship = null)
+        Mentions.IMentionService? mentions = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authz = authz ?? throw new ArgumentNullException(nameof(authz));
         _notifications = notifications;
         _mentions = mentions;
         _actingAs = actingAs;
-        _actingAuthorship = actingAuthorship;
+        _actingAuthorship = actingAuthorship ?? throw new ArgumentNullException(nameof(actingAuthorship));
     }
 
     /// <summary>
@@ -138,42 +138,14 @@ public sealed class GroupPostService : IGroupPostService
     /// <summary>
     /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for
     /// the group-post write lane, through the shared
-    /// <see cref="IActingAuthorship"/> seam when one is available: not acting
-    /// ⇒ <c>(actor, null)</c>; acting + in scope ⇒ <c>(managed, helper)</c>;
-    /// acting + out of scope ⇒ the seam throws
+    /// <see cref="IActingAuthorship"/> seam (a required constructor argument
+    /// since G10): not acting ⇒ <c>(actor, null)</c>; acting + in scope ⇒
+    /// <c>(managed, helper)</c>; acting + out of scope ⇒ the seam throws
     /// <see cref="UnauthorizedAccessException"/> (+ writes the refusal audit
-    /// row) — the lane never swallows it. When no seam was supplied (the legacy
-    /// positional construction), the pair falls back to the marker-only posture:
-    /// <c>AuthorId</c> = the actor, <c>ActedById</c> = the managed account the
-    /// marker names (the pre-fix shape, kept only for the no-seam call sites
-    /// that compile unchanged).
+    /// row) — the lane never swallows it.
     /// </summary>
     private async Task<IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId)
-    {
-        if (_actingAuthorship is not null)
-            return await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
-
-        return new IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
-    }
-
-    /// <summary>
-    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
-    /// positional construction only — the DI registration always supplies the
-    /// shared seam): the managed account the marker names, <c>null</c> when
-    /// there is no marker or the marker names the actor itself (the thin-token
-    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
-    /// existing test call sites that construct <see cref="GroupPostService"/>
-    /// positionally keep compiling and behaving; the seam owns the pair shape
-    /// for every DI-wired lane.
-    /// </summary>
-    private string? ResolveActedByIdFallback(string actorId)
-    {
-        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
-        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
-            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
-            return null;
-        return actingAsOwnerId;
-    }
+        => await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
 
     /// <summary>
     /// A group's channel feed (G1–G4 FACES, design doc §2.3(a)): the candidate
@@ -576,9 +548,9 @@ public sealed class GroupPostService : IGroupPostService
         // in scope it is the managed account, and the seam writes the one
         // delegation.edit Allow row; acting out of scope the seam throws before
         // this comparison runs.
-        var editor = await (_actingAuthorship?.ResolveEditorAsync(
+        var editor = await _actingAuthorship.ResolveEditorAsync(
                 actorId, HelperScope.HelperActionId.Post, post.Id)
-            ?? Task.FromResult(actorId)).ConfigureAwait(false);
+            .ConfigureAwait(false);
         if (!string.Equals(post.AuthorId, editor, StringComparison.Ordinal))
             throw new UnauthorizedAccessException("Only the author of a post may edit it.");
 

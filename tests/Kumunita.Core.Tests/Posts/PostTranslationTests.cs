@@ -53,7 +53,7 @@ public class PostTranslationTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var posts = new PostService(userInfo, authz, store);
+        var posts = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, posts);
     }
 

@@ -194,6 +194,6 @@ public class EventServiceCreateRecurrenceTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        return new EventService(store, authz, userInfo);
+        return new EventService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
     }
 }

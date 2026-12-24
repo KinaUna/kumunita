@@ -63,7 +63,7 @@ public class AnnouncementCommentCountTests(PostgresFixture fixture)
         });
         await store.Storage.Database.ApplyAllConfiguredChangesToDatabaseAsync(
             null, null, TestContext.Current.CancellationToken);
-        return (store, new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store)));
+        return (store, new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)));
     }
 
     private static async Task Plant(IDocumentStore store, object document)

@@ -229,7 +229,7 @@ public partial class AnnouncementService
         // moderator / GlobalAdmin branch on a comment's own delete). The
         // comparison stays inline (the decision-free-read gate's contract: a
         // decision must be visible in-method, not hidden behind a helper call).
-        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Comment, comment.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        var editor = await _actingAuthorship.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Comment, comment.Id).ConfigureAwait(false);
         if (!string.Equals(comment.AuthorId, editor, StringComparison.Ordinal))
             throw new UnauthorizedAccessException($"Actor is not the author of comment '{commentId}'.");
 

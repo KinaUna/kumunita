@@ -403,7 +403,7 @@ public class ProjectsTagLaneTests(PostgresFixture fixture)
         // PostService._tags optional-ctor-param idiom) — pass the live
         // TagService so the write lanes drive the attach lane (the DI
         // registration shape, mirrored directly against the scratch store).
-        var projects = new ProjectService(store, authz, userInfo, null, null, null, tags);
+        var projects = new ProjectService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, null, null, tags);
         return (userInfo, authz, projects, tags);
     }
 

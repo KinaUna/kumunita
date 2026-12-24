@@ -265,7 +265,7 @@ public class BoardLaneServiceSeamTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var lanes = new BoardLaneService(store, authz, userInfo); // notifications + translator + localization + tags + mentions null (the optional seams; not exercised here)
+        var lanes = new BoardLaneService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)); // notifications + translator + localization + tags + mentions null (the optional seams; not exercised here)
         return (userInfo, authz, lanes);
     }
 

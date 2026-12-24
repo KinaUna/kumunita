@@ -359,7 +359,7 @@ public class AttachmentUploadTests
         var authz = Substitute.For<IAuthorizationService>();
         var media = Substitute.For<IMediaStore>();
         var announcements = Substitute.For<IAnnouncementService>();
-        var posts = new PostService(userInfo, authz, Substitute.For<IDocumentStore>());
+        var posts = new PostService(userInfo, authz, Substitute.For<IDocumentStore>(), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var controller = new AttachmentController(
             media,

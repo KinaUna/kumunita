@@ -91,18 +91,18 @@ public partial class EventService : IEventService
     // stores the FD2 pair (`AuthorId` = the managed account, `ActedById` = the
     // helper) and re-checks the live grant's scope per call (invariant C-4) —
     // an action the grant does not carry refuses at the write seam.
-    // **Optional** (nullable default, the same CS1736 shape as `_actingAs`) so
-    // the existing test call sites that construct `EventService` positionally
-    // keep compiling unchanged; when absent the lanes fall back to the marker
-    // seam's posture (no marker ⇒ `(actor, null)`). The DI registration passes
-    // the live scoped instance.
-    private readonly Kumunita.Core.Authorization.IActingAuthorship? _actingAuthorship;
+    // **Required** constructor argument (G10 — R4): the per-service
+    // `ResolveActedByIdFallback` copy and the "seam is null" branches are
+    // deleted; the seam is supplied by every construction path (the DI
+    // registration passes the live scoped instance; the test harnesses compose
+    // the same `ActingAuthorship` over the marker + `UserInfoService`).
+    private readonly Kumunita.Core.Authorization.IActingAuthorship _actingAuthorship;
 
     public EventService(IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
+        Kumunita.Core.Authorization.IActingAsContext actingAs,
+        Kumunita.Core.Authorization.IActingAuthorship actingAuthorship,
         INotificationEmitter? notifications = null,
-        Mentions.IMentionService? mentions = null,
-        Kumunita.Core.Authorization.IActingAsContext? actingAs = null,
-        Kumunita.Core.Authorization.IActingAuthorship? actingAuthorship = null)
+        Mentions.IMentionService? mentions = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
@@ -110,7 +110,7 @@ public partial class EventService : IEventService
         _notifications = notifications;
         _mentions = mentions;
         _actingAs = actingAs;
-        _actingAuthorship = actingAuthorship;
+        _actingAuthorship = actingAuthorship ?? throw new ArgumentNullException(nameof(actingAuthorship));
         _translationLane = new TranslationLane<Event, EventTranslation>(new TranslationDescriptor<Event, EventTranslation>
         {
             TargetKind = "event",
@@ -831,7 +831,7 @@ public partial class EventService : IEventService
         ArgumentNullException.ThrowIfNull(request); ArgumentNullException.ThrowIfNull(actorRoles); await using var session = _store.OpenSession(new Marten.Services.SessionOptions());
         var existing = await session.LoadAsync<Event>(eventId, ct).ConfigureAwait(false);
         if (existing is null) throw new KeyNotFoundException($"Event '{eventId}' was not found in the session; nothing to edit.");
-        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false); CheckEditStanding(editor, actorRoles, existing); // G07d/GD1/GD2: resolved editor (or GlobalAdmin, ADR 0017)
+        var editor = await _actingAuthorship.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id).ConfigureAwait(false); CheckEditStanding(editor, actorRoles, existing); // G07d/GD1/GD2: resolved editor (or GlobalAdmin, ADR 0017)
         // ADR 0018 — resolve the authored-in tag on **both** sides before comparing (the AnnouncementService.UpdateAsync shape): a no-op re-save that leaves the picker at the instance default must compare as "unchanged", so it does not falsely stamp Modified.
         var existingLanguageCode = await ResolveLanguageCodeAsync(existing.LanguageCode, session, ct).ConfigureAwait(false);
         var updatedLanguageCode = await ResolveLanguageCodeAsync(request.LanguageCode, session, ct).ConfigureAwait(false);
@@ -1012,7 +1012,7 @@ public partial class EventService : IEventService
             throw new KeyNotFoundException($"Event '{eventId}' was not found in the session; nothing to publish.");
 
         // SEC-READ: owner-only — the load is followed by the in-method author gate (ADR 0037 author-only publish, GlobalAdmin explicitly denied; EventService.cs:999-1000). The resolved editor is the author (G07d/GD1/GD2).
-        var publishEditor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false); if (!string.Equals(existing.AuthorId, publishEditor, StringComparison.Ordinal)) throw new UnauthorizedAccessException("Only the author may publish this event.");
+        var publishEditor = await _actingAuthorship.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id).ConfigureAwait(false); if (!string.Equals(existing.AuthorId, publishEditor, StringComparison.Ordinal)) throw new UnauthorizedAccessException("Only the author may publish this event.");
 
         // Idempotent (the no-op-re-save pin): a second publish does not stamp
         // Modified when the event is already live.
@@ -1060,7 +1060,7 @@ public partial class EventService : IEventService
         if (existing is null)
             throw new KeyNotFoundException($"Event '{eventId}' was not found in the session; nothing to delete.");
 
-        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false); CheckEditStanding(editor, actorRoles, existing); // G07d/GD1/GD2: resolved editor (or GlobalAdmin, ADR 0017)
+        var editor = await _actingAuthorship.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id).ConfigureAwait(false); CheckEditStanding(editor, actorRoles, existing); // G07d/GD1/GD2: resolved editor (or GlobalAdmin, ADR 0017)
 
         if (!existing.IsDeleted)
         {
@@ -1125,7 +1125,7 @@ public partial class EventService : IEventService
         // managed account's occurrence; the seam writes the delegation.edit Allow
         // row. The comparison stays inline (the decision-free-read gate's
         // contract).
-        var skipEditor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        var skipEditor = await _actingAuthorship.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id).ConfigureAwait(false);
         if (!string.Equals(existing.AuthorId, skipEditor, StringComparison.Ordinal))
             throw new KeyNotFoundException($"Event '{eventId}' was not found.");
 
@@ -1175,7 +1175,7 @@ public partial class EventService : IEventService
         // **resolved editor** (the SkipOccurrenceAsync shape); the seam writes
         // the delegation.edit Allow row while acting in scope. The comparison
         // stays inline (the decision-free-read gate's contract).
-        var undeleteEditor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        var undeleteEditor = await _actingAuthorship.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id).ConfigureAwait(false);
         if (!string.Equals(existing.AuthorId, undeleteEditor, StringComparison.Ordinal))
             throw new KeyNotFoundException($"Event '{eventId}' was not found.");
 
@@ -1357,42 +1357,14 @@ public partial class EventService : IEventService
     /// <summary>
     /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for an
     /// events write lane, through the shared
-    /// <see cref="Kumunita.Core.Authorization.IActingAuthorship"/> seam when one
-    /// is available: not acting ⇒ <c>(actor, null)</c>; acting + in scope ⇒
-    /// <c>(managed, helper)</c>; acting + out of scope ⇒ the seam throws
-    /// <see cref="UnauthorizedAccessException"/> (+ writes the refusal audit
-    /// row) — the lane never swallows it. When no seam was supplied (the legacy
-    /// positional construction), the pair falls back to the marker-only posture:
-    /// <c>AuthorId</c> = the actor, <c>ActedById</c> = the managed account the
-    /// marker names (the pre-fix shape, kept only for the no-seam call sites
-    /// that compile unchanged).
+    /// <see cref="Kumunita.Core.Authorization.IActingAuthorship"/> seam (a
+    /// required constructor argument since G10): not acting ⇒ <c>(actor, null)</c>;
+    /// acting + in scope ⇒ <c>(managed, helper)</c>; acting + out of scope ⇒
+    /// the seam throws <see cref="UnauthorizedAccessException"/> (+ writes the
+    /// refusal audit row) — the lane never swallows it.
     /// </summary>
     private async Task<Kumunita.Core.Authorization.IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId)
-    {
-        if (_actingAuthorship is not null)
-            return await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
-
-        return new Kumunita.Core.Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
-    }
-
-    /// <summary>
-    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
-    /// positional construction only — the DI registration always supplies the
-    /// shared seam): the managed account the marker names, <c>null</c> when
-    /// there is no marker or the marker names the actor itself (the thin-token
-    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
-    /// existing test call sites that construct <see cref="EventService"/>
-    /// positionally keep compiling and behaving; the seam owns the pair shape
-    /// for every DI-wired lane.
-    /// </summary>
-    private string? ResolveActedByIdFallback(string actorId)
-    {
-        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
-        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
-            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
-            return null;
-        return actingAsOwnerId;
-    }
+        => await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
 
     /// <summary>
     /// Structural equality for the <see cref="Event.Audience"/> on the change

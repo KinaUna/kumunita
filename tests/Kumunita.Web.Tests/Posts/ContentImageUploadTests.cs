@@ -329,7 +329,7 @@ public class ContentImageUploadTests
         // the ContentImageController (L3 added the store for the reply branch,
         // which Upload does not reach).
         var store = Substitute.For<IDocumentStore>();
-        var posts = new PostService(userInfo, authz, store);
+        var posts = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var controller = new ContentImageController(
             media,

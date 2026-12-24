@@ -1230,7 +1230,7 @@ public class TagServiceTests(PostgresFixture fixture)
         var authz = new AuthorizationService(store, userInfo);
         var translations = new TranslationProvider(store);
         var tagSvc = new TagService(store, authz, translations);
-        var postsSvc = new PostService(userInfo, authz, store, tagSvc);
+        var postsSvc = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), tagSvc);
 
         // The Web layer would parse the form's TagIds JSON string via
         // TagSlugParser.Parse; at the Core level we pass the slug list directly

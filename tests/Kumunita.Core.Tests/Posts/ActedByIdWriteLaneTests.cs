@@ -66,9 +66,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         // The acting write seam needs a live grant carrying `post` — otherwise
         // the write lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         var roles = new HashSet<string> { Roles.GlobalAdmin }; // the posting-right gate bypass
 
         var post = await RunInSession(store, s => svc.CreatePostAsync(
@@ -100,9 +98,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         var roles = new HashSet<string> { Roles.GlobalAdmin }; // the posting-right gate bypass
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -132,8 +128,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, _, _) = Services(store, actingAsOwnerId: null);
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(null)); // no switch — the default no-marker posture
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)); // no switch — the default no-marker posture
         var roles = new HashSet<string> { Roles.GlobalAdmin };
 
         var post = await RunInSession(store, s => svc.CreatePostAsync(
@@ -157,7 +152,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         // The legacy positional shape (userInfo, authz, store) — no acting-as
         // seam. The helper is themself; ActedById stays null (the additive
         // default — no existing call site's meaning changes).
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store);
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         var roles = new HashSet<string> { Roles.GlobalAdmin };
 
         var post = await RunInSession(store, s => svc.CreatePostAsync(
@@ -178,9 +173,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         // The acting write seam needs a live grant carrying `reply` — otherwise
         // the write lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         // The reply lane is lane-neutral (community + group replies share it),
         // so the parent post carries the acting-as state regardless of lane.
@@ -214,9 +207,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         // The acting write seam needs a live grant carrying `post` — otherwise
         // the write lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         // The group-lane create gate is the group-lane decision (G·3): the
         // **actor** must be a member of the group. The acting-as marker does not
@@ -248,8 +239,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         // The marker names the actor itself — no switch happened; the author is
         // themself and the pair never diverges (ADR 0308 D4: the display
         // contract renders "· via {helper}" only when the two differ).
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Helper));
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new MutableActingAsContext(Helper), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         var roles = new HashSet<string> { Roles.GlobalAdmin };
 
         var post = await RunInSession(store, s => svc.CreatePostAsync(
@@ -269,7 +259,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         var (userInfo, _, _) = Services(store, actingAsOwnerId: null);
         // The legacy positional construction (no acting-as seam) — the default
         // no-marker posture on every batch-1 surface.
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store);
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         var roles = new HashSet<string> { Roles.GlobalAdmin };
 
         var post = await RunInSession(store, s => svc.CreatePostAsync(
@@ -390,8 +380,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
         var seam = NewSeam(store, Managed);
         var marker = new MutableActingAsContext(Managed);
-        var groupPosts = new GroupPostService(store, new AuthorizationService(store, userInfo),
-            actingAs: marker, actingAuthorship: seam);
+        var groupPosts = new GroupPostService(store, new AuthorizationService(store, userInfo), actingAs: marker, actingAuthorship: seam);
         var posts = ActingPostService(store, userInfo);
         await PlantGroupPostAsync(store, "g07c-post", Managed, "old body");
 
@@ -415,9 +404,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         var (userInfo, _, _) = Services(store, actingAsOwnerId: Managed);
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var groupPosts = new GroupPostService(store, new AuthorizationService(store, userInfo),
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var groupPosts = new GroupPostService(store, new AuthorizationService(store, userInfo), actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await PlantGroupPostAsync(store, "g07c-refused-post", Managed, "unchanged");
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => RunInSession(store,
@@ -442,8 +429,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
         var store = await BootStoreAsync();
         var (_, _, _) = Services(store, actingAsOwnerId: null);
         var groupPosts = new GroupPostService(store, new AuthorizationService(store,
-            new UserInfoService(store)), actingAs: new MutableActingAsContext(null),
-            actingAuthorship: NewSeam(store, null));
+            new UserInfoService(store)), actingAs: new MutableActingAsContext(null), actingAuthorship: NewSeam(store, null));
         await PlantGroupPostAsync(store, "g07c-own-post", Helper, "old body");
 
         await RunInSession(store, s => groupPosts.UpdateGroupPostAsync(
@@ -524,7 +510,7 @@ public class ActedByIdWriteLaneTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo, new MutableActingAsContext(actingAsOwnerId));
-        var posts = new PostService(userInfo, authz, store, actingAs: new MutableActingAsContext(actingAsOwnerId));
+        var posts = new PostService(userInfo, authz, store, actingAs: new MutableActingAsContext(actingAsOwnerId), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, posts);
     }
 

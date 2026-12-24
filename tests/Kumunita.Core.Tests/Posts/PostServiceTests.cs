@@ -1388,7 +1388,7 @@ public class PostServiceTests(PostgresFixture fixture)
         var profileSettings = new ProfileSettingsService(store);
         var authz = new AuthorizationService(store, userInfo,
             actingAs: actingAsOwnerId is null ? null : new MutableActingAsContext(actingAsOwnerId));
-        var posts = new PostService(userInfo, authz, store);
+        var posts = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, posts);
     }
 
@@ -2104,7 +2104,7 @@ public class PostServiceTests(PostgresFixture fixture)
         var boot = await MentionEmitters.BootAsync(fixture, PostDocTypes.Configure);
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new PostService(boot.UserInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(boot.UserInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string comp = "c-m36-post";
         await Plant(boot.Store, new Component { Id = comp, Name = "Safety", Enabled = true });
 
@@ -2129,7 +2129,7 @@ public class PostServiceTests(PostgresFixture fixture)
     {
         var boot = await MentionEmitters.BootAsync(fixture, PostDocTypes.Configure);
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new PostService(boot.UserInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(boot.UserInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string comp = "c-m36-inert";
         await Plant(boot.Store, new Component { Id = comp, Name = "Safety", Enabled = true });
 
@@ -2151,7 +2151,7 @@ public class PostServiceTests(PostgresFixture fixture)
         var boot = await MentionEmitters.BootAsync(fixture, PostDocTypes.Configure);
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new PostService(boot.UserInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(boot.UserInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string comp = "c-m36-draft";
         await Plant(boot.Store, new Component { Id = comp, Name = "Safety", Enabled = true });
 
@@ -2173,7 +2173,7 @@ public class PostServiceTests(PostgresFixture fixture)
         var boot = await MentionEmitters.BootAsync(fixture, PostDocTypes.Configure);
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new PostService(boot.UserInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(boot.UserInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string comp = "c-m36-reply";
         const string parent = "m36-reply-parent";
         await Plant(boot.Store, new Component { Id = comp, Name = "Safety", Enabled = true });
@@ -2206,7 +2206,7 @@ public class PostServiceTests(PostgresFixture fixture)
         // is excluded by SubjectId (the M36-5 self pin).
         await MentionEmitters.PlantResidents(boot.Store, ("u-m36-self-replier", "Replier"));
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new PostService(boot.UserInfo, authz, boot.Store, null, boot.Notifications, boot.Mentions);
+        var svc = new PostService(boot.UserInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), null, boot.Notifications, boot.Mentions);
         const string parent = "m36-self-parent";
         await Plant(boot.Store, new Post
         {

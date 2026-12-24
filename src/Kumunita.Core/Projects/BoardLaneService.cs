@@ -34,12 +34,12 @@ public sealed class BoardLaneService : ProjectsStore, IBoardLaneService
 {
     public BoardLaneService(
         IDocumentStore store, IAuthorizationService authorization, IUserInfoService userInfo,
+        IActingAsContext actingAs,
+        IActingAuthorship actingAuthorship,
         INotificationEmitter? notifications = null, ITranslationProvider? translator = null,
         ILocalizationService? localization = null, ITagService? tags = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null,
-        IActingAsContext? actingAs = null,
-        IActingAuthorship? actingAuthorship = null)
-        : base(store, authorization, userInfo, notifications, translator, localization, tags, mentions, actingAs, actingAuthorship)
+        Kumunita.Core.Mentions.IMentionService? mentions = null)
+        : base(store, authorization, userInfo, actingAs, actingAuthorship, notifications, translator, localization, tags, mentions)
     {
     }
 

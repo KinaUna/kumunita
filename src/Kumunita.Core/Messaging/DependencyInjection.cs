@@ -19,11 +19,11 @@ public static class MessagingModule
     {
         services.AddTransient<Messaging.IMessagingService>(sp => new Messaging.MessagingService(
             sp.GetRequiredService<Marten.IDocumentStore>(),
+            sp.GetRequiredService<Authorization.IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
+            sp.GetRequiredService<Authorization.IActingAuthorship>(), // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the send lane resolves the pair through it)
             sp.GetRequiredService<IUserInfoService>(),
             sp.GetRequiredService<INotificationEmitter>(),
-            sp.GetRequiredService<IMentionService>(),
-            sp.GetRequiredService<Authorization.IActingAsContext>(), // ADR 0308 D4 — the acting-as marker (the Web unit's scoped instance; the no-switch default otherwise)
-            sp.GetRequiredService<Authorization.IActingAuthorship>())); // ADR 0308 D4 (the fix round) — the shared acting-as authorship seam (the send lane resolves the pair through it)
+            sp.GetRequiredService<IMentionService>()));
 
         return services;
     }

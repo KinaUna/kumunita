@@ -94,7 +94,7 @@ public class NotificationEmitterContractTests
         // The whole seam: the caller resolves the emitter through the
         // INotificationEmitter interface (the C03 contract), not the concrete
         // NotificationService — that is the assertion's premise.
-        var svc = new MessagingService(store, notifications: emitter);
+        var svc = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), notifications: emitter);
         return (svc, emitter);
     }
 

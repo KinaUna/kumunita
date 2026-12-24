@@ -64,9 +64,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // otherwise the write lane refuses (the seam re-checks the grant per
         // call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new TodoItem { Id = "acted-projects-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
 
         var comment = await svc.CreateTodoCommentAsync(
@@ -93,9 +91,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new TodoItem { Id = "acted-projects-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -122,7 +118,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
-        var svc = new TodoCommentService(store, authz, userInfo, actingAs: new MutableActingAsContext(null));
+        var svc = new TodoCommentService(store, authz, userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await Plant(store, new TodoItem { Id = "acted-projects-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
 
         var comment = await svc.CreateTodoCommentAsync(
@@ -146,9 +142,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // create lane is a post-shaped authoring action) — otherwise the write
         // lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         var todo = await svc.CreateTodoAsync(Helper, NoRoles, new CreateTodoRequest
         {
@@ -177,9 +171,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             svc.CreateTodoAsync(Helper, NoRoles, new CreateTodoRequest
@@ -206,7 +198,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
-        var svc = new TodoService(store, authz, userInfo, actingAs: new MutableActingAsContext(null));
+        var svc = new TodoService(store, authz, userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var todo = await svc.CreateTodoAsync(Helper, NoRoles, new CreateTodoRequest
         {
@@ -233,9 +225,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // create lane is a post-shaped authoring action) — otherwise the write
         // lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new BoardService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new BoardService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         var board = await svc.CreateBoardAsync(Helper, NoRoles, new CreateBoardRequest
         {
@@ -265,9 +255,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new BoardService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new BoardService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             svc.CreateBoardAsync(Helper, NoRoles, new CreateBoardRequest
@@ -295,7 +283,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
-        var svc = new BoardService(store, authz, userInfo, actingAs: new MutableActingAsContext(null));
+        var svc = new BoardService(store, authz, userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var board = await svc.CreateBoardAsync(Helper, NoRoles, new CreateBoardRequest
         {
@@ -323,9 +311,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // create lane is a post-shaped authoring action) — otherwise the write
         // lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         var project = await svc.CreateProjectAsync(Helper, NoRoles, new CreateProjectRequest
         {
@@ -354,9 +340,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             svc.CreateProjectAsync(Helper, NoRoles, new CreateProjectRequest
@@ -383,7 +367,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
-        var svc = new ProjectService(store, authz, userInfo, actingAs: new MutableActingAsContext(null));
+        var svc = new ProjectService(store, authz, userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var project = await svc.CreateProjectAsync(Helper, NoRoles, new CreateProjectRequest
         {
@@ -410,9 +394,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // create lane is a post-shaped authoring action) — otherwise the write
         // lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         var goal = await svc.CreateGoalAsync(Helper, NoRoles, new CreateGoalRequest
         {
@@ -441,9 +423,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // is re-resolved per call, never trusted from an earlier gate).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             svc.CreateGoalAsync(Helper, NoRoles, new CreateGoalRequest
@@ -470,7 +450,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
     {
         var store = await BootStoreAsync();
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
-        var svc = new ProjectService(store, authz, userInfo, actingAs: new MutableActingAsContext(null));
+        var svc = new ProjectService(store, authz, userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var goal = await svc.CreateGoalAsync(Helper, NoRoles, new CreateGoalRequest
         {
@@ -495,10 +475,10 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         var (userInfo, authz) = Services(store, actingAsOwnerId: null);
         // The legacy positional construction (no acting-as seam) — the default
         // no-marker posture on every Projects-family surface.
-        var projects = new ProjectService(store, authz, userInfo);
-        var boards = new BoardService(store, authz, userInfo);
-        var todos = new TodoService(store, authz, userInfo);
-        var todoComments = new TodoCommentService(store, authz, userInfo);
+        var projects = new ProjectService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var boards = new BoardService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var todos = new TodoService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var todoComments = new TodoCommentService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await Plant(store, new TodoItem { Id = "acted-projects-todo", AuthorId = Helper, Title = "todo", Created = DateTimeOffset.UtcNow, Audience = null });
 
         var goal = await projects.CreateGoalAsync(Helper, NoRoles, new CreateGoalRequest { Title = "g", Audience = null }, TestContext.Current.CancellationToken);
@@ -534,9 +514,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // The acting write seam needs a live grant carrying `post` (GD1: `post`
         // covers projects) — otherwise the seam refuses.
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Project { Id = "g07e-proj", AuthorId = Managed, Title = "old title", Description = "old body", Created = DateTimeOffset.UtcNow });
 
         await svc.UpdateProjectAsync("g07e-proj", Helper, NoRoles, new UpdateProjectRequest
@@ -559,9 +537,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // action must refuse at the write seam (invariant C-4).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
             scope: [HelperScope.HelperActionId.Read]);
-        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new ProjectService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Project { Id = "g07e-refused-proj", AuthorId = Managed, Title = "unchanged", Description = "unchanged", Created = DateTimeOffset.UtcNow });
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
@@ -580,9 +556,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         var store = await BootStoreAsync();
         var userInfo = new UserInfoService(store);
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new BoardService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new BoardService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new KanbanBoard { Id = "g07e-board", AuthorId = Managed, Title = "old title", Description = "old body", Created = DateTimeOffset.UtcNow });
 
         await svc.UpdateBoardAsync("g07e-board", Helper, NoRoles, new UpdateBoardRequest
@@ -603,9 +577,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         var store = await BootStoreAsync();
         var userInfo = new UserInfoService(store);
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new TodoItem { Id = "g07e-todo", AuthorId = Managed, Title = "old title", Body = "old body", Created = DateTimeOffset.UtcNow });
 
         await svc.UpdateTodoAsync("g07e-todo", Helper, NoRoles, new UpdateTodoRequest
@@ -628,9 +600,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         // A `comment` grant (GD1: `comment` covers comments) — the comment
         // delete lane resolves the editor through it.
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new TodoCommentService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new TodoItem { Id = "g07e-comment-todo", AuthorId = Managed, Title = "todo", Created = DateTimeOffset.UtcNow });
         await Plant(store, new TodoComment { Id = "g07e-comment", TodoId = "g07e-comment-todo", AuthorId = Managed, Body = "to delete", Created = DateTimeOffset.UtcNow });
 
@@ -648,9 +618,7 @@ public class ActedByIdWriteLaneTestsProjects(PostgresFixture fixture)
         var userInfo = new UserInfoService(store);
         // No acting-as marker: the editor is the actor themself, nothing
         // delegated happened — no audit row (GD2).
-        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo,
-            actingAs: new MutableActingAsContext(null),
-            actingAuthorship: NewSeam(store, null));
+        var svc = new TodoService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new MutableActingAsContext(null), actingAuthorship: NewSeam(store, null));
         await Plant(store, new TodoItem { Id = "g07e-own-todo", AuthorId = Helper, Title = "old title", Body = "old body", Created = DateTimeOffset.UtcNow });
 
         await svc.UpdateTodoAsync("g07e-own-todo", Helper, NoRoles, new UpdateTodoRequest

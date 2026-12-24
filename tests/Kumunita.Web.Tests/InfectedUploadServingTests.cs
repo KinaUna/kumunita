@@ -101,10 +101,7 @@ public sealed class InfectedUploadServingTests(PostgresFixture fixture)
         // fires before the step-3 reverse-lookup, §4); leg-4 uses the canned
         // announcement owner. PostService is sealed → must be real (NSub the
         // IUserInfoService / IAuthorizationService ctor deps it composes).
-        var posts = new PostService(
-            Substitute.For<IUserInfoService>(),
-            Substitute.For<IAuthorizationService>(),
-            store);
+        var posts = new PostService(Substitute.For<IUserInfoService>(), Substitute.For<IAuthorizationService>(), store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         var announcements = Substitute.For<IAnnouncementService>();
 
         try

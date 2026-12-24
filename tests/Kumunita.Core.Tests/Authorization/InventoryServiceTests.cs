@@ -467,7 +467,7 @@ public class InventoryServiceTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var inv = new InventoryService(store, authz, userInfo);
+        var inv = new InventoryService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, inv);
     }
 

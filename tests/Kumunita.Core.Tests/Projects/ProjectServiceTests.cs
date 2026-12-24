@@ -4772,7 +4772,7 @@ public class ProjectServiceTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var projects = new ProjectService(store, authz, userInfo);
+        var projects = new ProjectService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, projects);
     }
 
@@ -4804,7 +4804,7 @@ public class ProjectServiceTests(PostgresFixture fixture)
     {
         var boot = await MentionEmitters.BootAsync(fixture, ProjectDocTypes.Configure);
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new ProjectService(boot.Store, authz, boot.UserInfo, boot.Notifications, null, null, null, boot.Mentions);
+        var svc = new ProjectService(boot.Store, authz, boot.UserInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), boot.Notifications, null, null, null, boot.Mentions);
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
         const string author = "u-m36-todo-author";
         const string todoId = "m36-todo-1";
@@ -4825,7 +4825,7 @@ public class ProjectServiceTests(PostgresFixture fixture)
     {
         var boot = await MentionEmitters.BootAsync(fixture, ProjectDocTypes.Configure);
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new ProjectService(boot.Store, authz, boot.UserInfo, boot.Notifications, null, null, null, boot.Mentions);
+        var svc = new ProjectService(boot.Store, authz, boot.UserInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), boot.Notifications, null, null, null, boot.Mentions);
         const string author = "u-m36-todo-inert-author";
         const string todoId = "m36-todo-inert";
         await Plant(boot.Store, new TodoItem { Id = todoId, Title = "T", AuthorId = author });
@@ -4862,7 +4862,7 @@ public class ProjectServiceTests(PostgresFixture fixture)
     {
         var boot = await MentionEmitters.BootAsync(fixture, ProjectDocTypes.Configure);
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new TodoService(boot.Store, authz, boot.UserInfo, boot.Notifications);
+        var svc = new TodoService(boot.Store, authz, boot.UserInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), boot.Notifications);
 
         const string author = "u-r09-todo-author";
         const string assignee = "u-r09-todo-assignee";
@@ -4901,7 +4901,7 @@ public class ProjectServiceTests(PostgresFixture fixture)
     {
         var boot = await MentionEmitters.BootAsync(fixture, ProjectDocTypes.Configure);
         var authz = new AuthorizationService(boot.Store, boot.UserInfo);
-        var svc = new TodoService(boot.Store, authz, boot.UserInfo, boot.Notifications);
+        var svc = new TodoService(boot.Store, authz, boot.UserInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), boot.Notifications);
 
         const string author = "u-r09-todo-unassign";
         const string currentAssignee = "u-r09-todo-current";

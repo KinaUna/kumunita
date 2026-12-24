@@ -343,7 +343,7 @@ public class M7PaginationSeamTests(PostgresFixture fixture)
     public async Task ListVisiblePagedAsync_Announcements_Page1_Full_HasMoreTrue()
     {
         var store = await BootAnnouncementsStoreAsync();
-        var announcements = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store));
+        var announcements = new AnnouncementService(store, new UserInfoService(store), new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var baseCreated = DateTimeOffset.UtcNow;
         for (var i = 0; i < 31; i++)
@@ -457,7 +457,7 @@ public class M7PaginationSeamTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        return (userInfo, authz, new PostService(userInfo, authz, store));
+        return (userInfo, authz, new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)));
     }
 
     private static (UserInfoService User, AuthorizationService Authz, EventService Events)
@@ -465,7 +465,7 @@ public class M7PaginationSeamTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        return (userInfo, authz, new EventService(store, authz, userInfo));
+        return (userInfo, authz, new EventService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)));
     }
 
     private static (UserInfoService User, AuthorizationService Authz, ProjectService Projects)
@@ -473,7 +473,7 @@ public class M7PaginationSeamTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        return (userInfo, authz, new ProjectService(store, authz, userInfo));
+        return (userInfo, authz, new ProjectService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)));
     }
 
     private static TagService NewTagService(IDocumentStore store)

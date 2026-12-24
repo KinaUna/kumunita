@@ -106,8 +106,7 @@ public class AdminGrantNarrowRevokeLaneTests(PostgresFixture fixture)
         IDocumentStore store, IActingAuthorship seam)
     {
         var userInfo = new UserInfoService(store);
-        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store,
-            actingAs: new MutableActingAsContext(Managed), actingAuthorship: seam);
+        var svc = new PostService(userInfo, new AuthorizationService(store, userInfo), store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: seam);
         await using var session = store.OpenSession(new Marten.Services.SessionOptions());
         return await svc.CreatePostAsync(
             new PostDraft("c-g04", "Acting title", "body acted",
@@ -142,8 +141,7 @@ public class AdminGrantNarrowRevokeLaneTests(PostgresFixture fixture)
 
         // Enforcement: the next message attempt as the managed account is
         // refused, with the delegation.resolve deny audit row.
-        var messaging = new MessagingService(store, actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var messaging = new MessagingService(store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await messaging.SetMessagingEnabledAsync(true, Admin);
         var convo = await messaging.OpenConversationAsync(Helper, "bob");
         await Assert.ThrowsAsync<UnauthorizedAccessException>(
@@ -186,8 +184,7 @@ public class AdminGrantNarrowRevokeLaneTests(PostgresFixture fixture)
 
         // A revoked grant refuses the next acting write (the live-grant
         // re-check, invariant C-4).
-        var messaging = new MessagingService(store, actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var messaging = new MessagingService(store, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await messaging.SetMessagingEnabledAsync(true, Admin);
         var convo = await messaging.OpenConversationAsync(Helper, "bob");
         await Assert.ThrowsAsync<UnauthorizedAccessException>(

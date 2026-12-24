@@ -594,7 +594,7 @@ public class GroupEventServiceTests(PostgresFixture fixture)
         const string stranger = "u-ge-spy-stranger";
 
         var recorder = new RecordingAuthz(authz);
-        var spy = new EventService(store, recorder, userInfo);
+        var spy = new EventService(store, recorder, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var group = await userInfo.CreateGroupAsync(owner, "Spy family", null);
         await Plant(store, GroupEvent("spy-ev", group.Id, owner));
@@ -647,7 +647,7 @@ public class GroupEventServiceTests(PostgresFixture fixture)
         var authz = new AuthorizationService(store, userInfo, actingAs: actingAsOwnerId is null
             ? null
             : new MutableActingAsContext(actingAsOwnerId));
-        var events = new EventService(store, authz, userInfo);
+        var events = new EventService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, events);
     }
 

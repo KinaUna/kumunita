@@ -644,7 +644,7 @@ public class GroupMessagingServiceTests(PostgresFixture fixture)
     /// </summary>
     private static async Task EnableToggleAsync(IDocumentStore store)
     {
-        var msvc = new Messaging.MessagingService(store);
+        var msvc = new Messaging.MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         await msvc.SetMessagingEnabledAsync(true, "u-admin");
     }
 
@@ -709,7 +709,7 @@ public class GroupMessagingServiceTests(PostgresFixture fixture)
         // D6 nudge pin needs it). The IMentionService lane is left
         // unwired (the mention pin is the M36 surface's; this harness
         // focuses on the group lane's own seams).
-        var svc = new GroupMessagingService(store, userInfo, notificationService);
+        var svc = new GroupMessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), userInfo, notificationService);
         return (store, svc);
     }
 

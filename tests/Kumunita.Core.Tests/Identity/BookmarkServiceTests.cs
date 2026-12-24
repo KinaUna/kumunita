@@ -766,10 +766,10 @@ public class BookmarkServiceTests(PostgresFixture fixture)
             NullLogger<IdentityService>.Instance);
 
         var authz = new AuthorizationService(store, userInfo);
-        var announcements = new AnnouncementService(store, userInfo, new ProfileSettingsService(store));
-        var events = new EventService(store, authz, userInfo);
-        var projects = new ProjectService(store, authz, userInfo);
-        var inventory = new InventoryService(store, authz, userInfo);
+        var announcements = new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var events = new EventService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var projects = new ProjectService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
+        var inventory = new InventoryService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         // IMPROVE-CODE C05 — the target-resolution seam the service now
         // delegates to (the same real seams, composed into the one resolver).
         var resolver = new Targets.ContentTargetResolver(

@@ -42,7 +42,7 @@ public class MessagingServiceTests(PostgresFixture fixture)
     public async Task IsMessagingEnabled_FreshInstance_FloorsToFalse()
     {
         var store = await BootStoreAsync();
-        var svc = new MessagingService(store);
+        var svc = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         // A fresh instance has no LocaleSettings row at all (the seeder has
         // not run in this scratch DB); the floor is `false`.
@@ -67,7 +67,7 @@ public class MessagingServiceTests(PostgresFixture fixture)
     public async Task SetMessagingEnabled_Toggle_StoresFlagAndAuditRow()
     {
         var store = await BootStoreAsync();
-        var svc = new MessagingService(store);
+        var svc = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         await svc.SetMessagingEnabledAsync(true, "u-admin");
 
@@ -575,7 +575,7 @@ public class MessagingServiceTests(PostgresFixture fixture)
         var notificationService = new NotificationService(
             store, userInfo, translator, mailer);
 
-        var svc = new MessagingService(store, userInfo, notificationService);
+        var svc = new MessagingService(store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), userInfo, notificationService);
         return (store, svc);
     }
 
@@ -616,7 +616,7 @@ public class MessagingServiceTests(PostgresFixture fixture)
     public async Task M36_Message_MentionResolved_StoresOneRow_AndStagesEmail()
     {
         var boot = await MentionEmitters.BootAsync(fixture, MessagingDocTypes.Configure);
-        var svc = new MessagingService(boot.Store, boot.UserInfo, boot.Notifications, boot.Mentions);
+        var svc = new MessagingService(boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), boot.UserInfo, boot.Notifications, boot.Mentions);
         await svc.SetMessagingEnabledAsync(true, "u-admin");
         await MentionEmitters.PlantResidents(boot.Store, ("ada", "Ada"));
 
@@ -636,7 +636,7 @@ public class MessagingServiceTests(PostgresFixture fixture)
     public async Task M36_Message_MentionUnknown_StoresNoRow()
     {
         var boot = await MentionEmitters.BootAsync(fixture, MessagingDocTypes.Configure);
-        var svc = new MessagingService(boot.Store, boot.UserInfo, boot.Notifications, boot.Mentions);
+        var svc = new MessagingService(boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!), boot.UserInfo, boot.Notifications, boot.Mentions);
         await svc.SetMessagingEnabledAsync(true, "u-admin");
 
         var convo = await svc.OpenConversationAsync("alice", "bob");

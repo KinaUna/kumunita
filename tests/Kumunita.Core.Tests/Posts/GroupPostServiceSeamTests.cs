@@ -185,7 +185,7 @@ public class GroupPostServiceSeamTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var group = new GroupPostService(store, authz); // notifications + mentions null (the optional seams; not exercised here)
+        var group = new GroupPostService(store, authz, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)); // notifications + mentions null (the optional seams; not exercised here)
         return (userInfo, authz, group);
     }
 

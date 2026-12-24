@@ -503,14 +503,14 @@ public class AttachmentOwnershipTests(PostgresFixture fixture)
     {
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var posts = new PostService(userInfo, authz, store);
+        var posts = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         return (userInfo, authz, posts);
     }
 
     private static AnnouncementService AnnouncementsSvc(IDocumentStore store)
     {
         var userInfo = new UserInfoService(store);
-        return new AnnouncementService(store, userInfo, new ProfileSettingsService(store));
+        return new AnnouncementService(store, userInfo, new ProfileSettingsService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
     }
 
     private static Audience Audience(GrantKind kind, string id)

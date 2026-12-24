@@ -64,7 +64,7 @@ public class PostReplyCountTests(PostgresFixture fixture)
             null, null, TestContext.Current.CancellationToken);
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        return (store, new PostService(userInfo, authz, store));
+        return (store, new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)));
     }
 
     private static async Task Plant(IDocumentStore store, object document)

@@ -398,7 +398,7 @@ public sealed class M16AcceptanceGateTests(PostgresFixture fixture)
 
         var userInfo = new UserInfoService(store);
         var authz = new AuthorizationService(store, userInfo);
-        var inv = new InventoryService(store, authz, userInfo);
+        var inv = new InventoryService(store, authz, userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         return new FullStackContext(store, inv);
     }
@@ -417,7 +417,7 @@ public sealed class M16AcceptanceGateTests(PostgresFixture fixture)
     {
         var userInfo = userInfoOverride ?? new UserInfoService(store);
         var profileSettings = new ProfileSettingsService(store);
-        var controller = new InventoryController(new InventoryService(store, new AuthorizationService(store, userInfo), userInfo), userInfo, profileSettings);
+        var controller = new InventoryController(new InventoryService(store, new AuthorizationService(store, userInfo), userInfo, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!)), userInfo, profileSettings);
 
         controller.ControllerContext = new ControllerContext
         {

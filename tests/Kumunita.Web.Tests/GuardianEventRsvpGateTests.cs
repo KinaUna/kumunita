@@ -217,13 +217,13 @@ public sealed class GuardianEventRsvpGateTests(PostgresFixture fixture)
     // ── harness ───────────────────────────────────────────────────────────
 
     private static EventService EventsService(IDocumentStore store)
-        => new(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store));
+        => new(store, new AuthorizationService(store, new UserInfoService(store)), new UserInfoService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
     // C3-00 (ADR 0290 named seam) — the RSVP cluster now lives on the
     // EventRsvpGuardianService; the self-lane seeding + the controller's
     // resolve lanes run through it (the same store the EventsService used).
     private static EventRsvpGuardianService RsvpService(IDocumentStore store)
-        => new(store, new UserInfoService(store));
+        => new(store, new UserInfoService(store), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
     private async Task<(GuardianController controller, IDocumentStore store)> BuildAsync(
         string actorSubjectId, bool withEvents = true)

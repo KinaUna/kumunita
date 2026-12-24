@@ -500,7 +500,7 @@ public class ActingAsGrantResolutionTests(PostgresFixture fixture)
         //    thin-token default): their own standing applies. The group feed and
         //    the draft detail must both be allowed.
         var authz = new AuthorizationService(boot.Store, userInfo);
-        var posts = new PostService(userInfo, authz, boot.Store);
+        var posts = new PostService(userInfo, authz, boot.Store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var feed = await posts.ListGroupFeedAsync(group.Id, guardian, page: 1);
         Assert.Contains(feed.Visible, p => p.Id == "standing-live-post");

@@ -270,10 +270,7 @@ public sealed class EditorSubjectTests(PostgresFixture fixture)
 
         var store = BootStore(fixture);
 
-        var posts = new PostService(
-            userInfo,
-            Substitute.For<IAuthorizationService>(),
-            store);
+        var posts = new PostService(userInfo, Substitute.For<IAuthorizationService>(), store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         HarnessActingAs = new ActingAsContext();
         var authorship = new ActingAuthorship(HarnessActingAs, userInfo);

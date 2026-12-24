@@ -72,9 +72,7 @@ public class EventRsvpGuardianActingUpdateTests(PostgresFixture fixture)
         // The acting write seam needs a live grant carrying `rsvp` — otherwise
         // the write lane refuses (the seam re-checks the grant per call).
         await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
-        var svc = new EventRsvpGuardianService(store, userInfo,
-            actingAs: new MutableActingAsContext(Managed),
-            actingAuthorship: NewSeam(store, Managed));
+        var svc = new EventRsvpGuardianService(store, userInfo, actingAs: new MutableActingAsContext(Managed), actingAuthorship: NewSeam(store, Managed));
         await Plant(store, new Event
         {
             Id = EventId, Title = "t", Body = "b", AuthorId = Managed,

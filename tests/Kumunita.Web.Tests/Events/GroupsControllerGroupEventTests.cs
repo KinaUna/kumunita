@@ -278,8 +278,7 @@ public class GroupsControllerGroupEventTests
         var groupService = Substitute.For<IGroupService>();
         // The sealed PostService is for the constructor shape only (the group-
         // name/post translation lanes are out of scope here).
-        var posts = new Kumunita.Core.Posts.PostService(
-            userInfo, Substitute.For<Kumunita.Core.Authorization.IAuthorizationService>(), Substitute.For<IDocumentStore>());
+        var posts = new Kumunita.Core.Posts.PostService(userInfo, Substitute.For<Kumunita.Core.Authorization.IAuthorizationService>(), Substitute.For<IDocumentStore>(), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var localization = Substitute.For<ILocalizationService>();
         localization.ListLanguagesAsync().Returns(new List<LanguageCatalog>());

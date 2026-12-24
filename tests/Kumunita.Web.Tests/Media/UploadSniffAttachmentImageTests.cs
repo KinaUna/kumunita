@@ -107,7 +107,7 @@ public class UploadSniffAttachmentImageTests
         var media = Substitute.For<IMediaStore>();
         var announcements = Substitute.For<IAnnouncementService>();
         var store = Substitute.For<Marten.IDocumentStore>();
-        var posts = new PostService(userInfo, authz, store);
+        var posts = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var controller = new AttachmentController(
             media,
@@ -140,7 +140,7 @@ public class UploadSniffAttachmentImageTests
         var media = Substitute.For<IMediaStore>();
         var announcements = Substitute.For<IAnnouncementService>();
         var store = Substitute.For<Marten.IDocumentStore>();
-        var posts = new PostService(userInfo, authz, store);
+        var posts = new PostService(userInfo, authz, store, actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
 
         var controller = new ContentImageController(
             media,

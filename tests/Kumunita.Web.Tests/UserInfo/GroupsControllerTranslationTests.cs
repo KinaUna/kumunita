@@ -217,8 +217,7 @@ public class GroupsControllerTranslationTests
         // concrete) are not exercised by this class; a real PostService is
         // passed for the constructor shape — its methods are never called
         // here (the group name/description lanes only touch IUserInfoService).
-        var posts = new Kumunita.Core.Posts.PostService(
-            userInfoImpl, Substitute.For<Kumunita.Core.Authorization.IAuthorizationService>(), Substitute.For<IDocumentStore>());
+        var posts = new Kumunita.Core.Posts.PostService(userInfoImpl, Substitute.For<Kumunita.Core.Authorization.IAuthorizationService>(), Substitute.For<IDocumentStore>(), actingAs: new Kumunita.Core.Authorization.NoActingAsContext(), actingAuthorship: new Kumunita.Core.Authorization.ActingAuthorship(null, null!));
         var localization = Substitute.For<ILocalizationService>();
         localization.ListLanguagesAsync().Returns(new List<LanguageCatalog>());
         localization.GetDefaultLanguageCodeAsync().Returns("en");

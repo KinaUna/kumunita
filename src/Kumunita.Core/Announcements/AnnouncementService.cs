@@ -79,12 +79,12 @@ public partial class AnnouncementService : IAnnouncementService
     // stores the FD2 pair (`AuthorId` = the managed account, `ActedById` = the
     // helper) and re-checks the live grant's scope per call (invariant C-4) —
     // an action the grant does not carry refuses at the write seam.
-    // **Optional** (nullable default, the same CS1736 shape as `_actingAs`) so
-    // the existing test call sites that construct `AnnouncementService`
-    // positionally keep compiling unchanged; when absent the lanes fall back to
-    // the marker seam's posture (no marker ⇒ `(actor, null)`). The DI
-    // registration passes the live scoped instance.
-    private readonly Authorization.IActingAuthorship? _actingAuthorship;
+    // **Required** constructor argument (G10 — R4): the per-service
+    // `ResolveActedByIdFallback` copy and the "seam is null" branches are
+    // deleted; the seam is supplied by every construction path (the DI
+    // registration passes the live scoped instance; the test harnesses compose
+    // the same `ActingAuthorship` over the marker + `UserInfoService`).
+    private readonly Authorization.IActingAuthorship _actingAuthorship;
 
     // C06 (ADR 0288) — the one shared translation-variant write lane. The
     // announcements surface's add/update/remove translation methods are thin
@@ -97,10 +97,10 @@ public partial class AnnouncementService : IAnnouncementService
 
     public AnnouncementService(IDocumentStore store, IUserInfoService userInfo,
         IProfileSettingsService profileSettings,
+        Authorization.IActingAsContext actingAs,
+        Authorization.IActingAuthorship actingAuthorship,
         INotificationEmitter? notifications = null,
-        Kumunita.Core.Mentions.IMentionService? mentions = null,
-        Authorization.IActingAsContext? actingAs = null,
-        Authorization.IActingAuthorship? actingAuthorship = null)
+        Kumunita.Core.Mentions.IMentionService? mentions = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
@@ -108,7 +108,7 @@ public partial class AnnouncementService : IAnnouncementService
         _notifications = notifications;
         _mentions = mentions;
         _actingAs = actingAs;
-        _actingAuthorship = actingAuthorship;
+        _actingAuthorship = actingAuthorship ?? throw new ArgumentNullException(nameof(actingAuthorship));
         _translationLane = new TranslationLane<Announcement, AnnouncementTranslation>(new TranslationDescriptor<Announcement, AnnouncementTranslation>
         {
             TargetKind = "announcement",
@@ -497,7 +497,7 @@ public partial class AnnouncementService : IAnnouncementService
         // account; the seam writes the delegation.edit Allow row; acting out of
         // scope the seam throws before the gate runs. The gate itself stays the
         // pure standing policy (its author-ordinal comparison unchanged).
-        var editor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false);
+        var editor = await _actingAuthorship.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, existing.Id).ConfigureAwait(false);
         await EnsureEditPermissionAsync(existing, editor, actorRoles);
 
         // ADR 0018 — materialize the authored-in tag the same way CreateAsync
@@ -604,7 +604,7 @@ public partial class AnnouncementService : IAnnouncementService
             throw new KeyNotFoundException($"Announcement '{announcementId}' was not found in the session; nothing to publish.");
 
         // Author-only gate (ADR 0037): only the **resolved editor** may publish (G07d/GD1/GD2 — the acting helper publishes what was written as the managed account; the seam writes the delegation.edit Allow row). A non-editor is denied (the Web layer maps it to its 403).
-        var publishEditor = await (_actingAuthorship?.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, announcement.Id) ?? Task.FromResult(actorId)).ConfigureAwait(false); if (!string.Equals(announcement.AuthorId, publishEditor, StringComparison.Ordinal)) throw new UnauthorizedAccessException("Only the author of an announcement may publish it.");
+        var publishEditor = await _actingAuthorship.ResolveEditorAsync(actorId, Kumunita.Core.UserInfo.HelperScope.HelperActionId.Post, announcement.Id).ConfigureAwait(false); if (!string.Equals(announcement.AuthorId, publishEditor, StringComparison.Ordinal)) throw new UnauthorizedAccessException("Only the author of an announcement may publish it.");
 
         // Idempotent (the no-op-re-save pin): a second publish on an
         // already-live announcement does not stamp Modified.
@@ -1066,42 +1066,15 @@ public partial class AnnouncementService : IAnnouncementService
 
     /// <summary>
     /// ADR 0308 D4 (the fix round) — resolves the acting-as author pair for an
-    /// announcement write lane, through the shared <see cref="Authorization.IActingAuthorship"/>
-    /// seam when one is available: not acting ⇒ <c>(actor, null)</c>; acting +
-    /// in scope ⇒ <c>(managed, helper)</c>; acting + out of scope ⇒ the seam
-    /// throws <see cref="UnauthorizedAccessException"/> (+ writes the refusal
-    /// audit row) — the lane never swallows it. When no seam was supplied
-    /// (the legacy positional construction), the pair falls back to the
-    /// marker-only posture: <c>AuthorId</c> = the actor, <c>ActedById</c> =
-    /// the managed account the marker names (the pre-fix shape, kept only for
-    /// the no-seam call sites that compile unchanged).
+    /// announcement write lane, through the shared
+    /// <see cref="Authorization.IActingAuthorship"/> seam (a required
+    /// constructor argument since G10): not acting ⇒ <c>(actor, null)</c>;
+    /// acting + in scope ⇒ <c>(managed, helper)</c>; acting + out of scope ⇒
+    /// the seam throws <see cref="UnauthorizedAccessException"/> (+ writes the
+    /// refusal audit row) — the lane never swallows it.
     /// </summary>
     private async Task<Authorization.IActingAuthorship.AuthorPair> ResolveAuthorPairAsync(string actorId, string actionId)
-    {
-        if (_actingAuthorship is not null)
-            return await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
-
-        return new Authorization.IActingAuthorship.AuthorPair(actorId, ResolveActedByIdFallback(actorId));
-    }
-
-    /// <summary>
-    /// The no-seam fallback for the acting-as <c>ActedById</c> (legacy
-    /// positional construction only — the DI registration always supplies the
-    /// shared seam): the managed account the marker names, <c>null</c> when
-    /// there is no marker or the marker names the actor itself (the thin-token
-    /// default, ADR 0308 D9). This is the pre-fix shape kept only so the
-    /// existing test call sites that construct <see cref="AnnouncementService"/>
-    /// positionally keep compiling and behaving; the seam owns the pair shape
-    /// for every DI-wired lane.
-    /// </summary>
-    private string? ResolveActedByIdFallback(string actorId)
-    {
-        var actingAsOwnerId = _actingAs?.ActingAsOwnerId;
-        if (string.IsNullOrWhiteSpace(actingAsOwnerId)
-            || string.Equals(actingAsOwnerId, actorId, StringComparison.Ordinal))
-            return null;
-        return actingAsOwnerId;
-    }
+        => await _actingAuthorship.ResolveAsync(actorId, actionId).ConfigureAwait(false);
 
     /// <summary>
     /// <b>Reverse-lookup</b> read seam (RC U03, R·5): the first announcement
