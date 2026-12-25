@@ -41,6 +41,8 @@ to live here are in
 
 ## Current in-progress lane
 
+**IMPROVE-SOCIETY round-3 remediation (proposed)** — [`plan-improve-society-g-remediation.md`](plan-improve-society-g-remediation.md) records the follow-up to the held G99 cold read: render/write authorization separation, Web pre-gates, scheduled reminder delivery, verification debt, and the final documentation/cold-read pass. It is a proposed follow-up, not a shipped close.
+
 **IMPROVE-SOCIETY fix round** — held at F99 (2026-12-21, 5 journeys pass / 1 caveat / 2 fail), **closed by G06** (2026-12-21): G01–G05 fixed the five F99 defects (D1–D5) and the re-cold-read passed all four held legs. The fix-round register, its 22 `f*-prompt.md` unit prompts, and the closing log moved to the archive at [`archive/lanes/improve-society/`](../archive/lanes/improve-society/) (register [plan-improve-society-fix](../archive/lanes/improve-society/plan-improve-society-fix.md), closing log [improve-society-handoff-notes](../archive/lanes/improve-society/improve-society-handoff-notes.md), § The G06 re-cold-read). The finish prompt stays living here as the lane's record of the close.
 
 **IMPROVE-SOCIETY** — closed on 2026-12-15 (scale A) — shipped and closed; the register, the `s`/`i`-prompt unit prompts, and the handoff note moved to the archive at [`archive/lanes/improve-society/`](../archive/lanes/improve-society/) (register [plan-improve-society](../archive/lanes/improve-society/plan-improve-society.md), closing log [improve-society-handoff-notes](../archive/lanes/improve-society/improve-society-handoff-notes.md)). Scales B–D stay open in the register.
