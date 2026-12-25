@@ -1076,6 +1076,20 @@ builder.UseWolverine(opts =>
     opts.CodeGeneration.AlwaysUseServiceLocationFor<Kumunita.Core.Identity.IMailerStage>();
     opts.CodeGeneration.AlwaysUseServiceLocationFor<Kumunita.Core.Notifications.NotificationService>();
     opts.CodeGeneration.AlwaysUseServiceLocationFor<Kumunita.Core.Usage.IStorageMetricsService>();
+    // ADR 0308 (IMPROVE-SOCIETY, D4) — the notification emission contract:
+    // Notifications/DependencyInjection.cs registers INotificationEmitter as a
+    // Transient OPAQUE lambda factory (sp => sp.GetRequiredService<
+    // NotificationService>()). The handler signatures that inject it —
+    // EventReminderTick (the §6.4 reminder job), MailAlarmsTick and
+    // HelperRenewalTick — all dead-lettered with
+    // InvalidServiceLocationException: "Service INotificationEmitter … is an
+    // 'opaque' lambda factory … and requires service location" (the
+    // wolverine_dead_letters store; every tick on this seam — the same
+    // IStorageMetricsService miss documented above: the interface was added to
+    // those handler signatures after the 2026-10-10 opt-in landed, so it is
+    // not in AlwaysUseServiceLocationFor). Opting in the interface (not just
+    // the concrete NotificationService already above) unblocks all three.
+    opts.CodeGeneration.AlwaysUseServiceLocationFor<Kumunita.Core.Notifications.INotificationEmitter>();
     opts.CodeGeneration.AlwaysUseServiceLocationFor<Kumunita.Core.UserInfo.IUserInfoService>();
     // ADR 0301 (IMPROVE-UX R12) — the DeletionDueTick handler injects two
     // Core services (IDeletionScheduler for ListDueAsync / MarkExecutedAsync
