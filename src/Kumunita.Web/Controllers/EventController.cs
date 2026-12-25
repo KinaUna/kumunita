@@ -176,9 +176,11 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
     // that managed account (GD1 — acting as Ingrid shows Edit/Delete on
     // **Ingrid's** items, not the helper's own); otherwise the actor. The
     // resolution goes through the **one** shared EditorSubject helper
-    // (Kumunita.Web.Security) — never a per-controller copy. The grant-bearing
-    // shape (ForAsync) also enforces the live grant (invariant C-4) and
-    // writes the Allow audit row (GD2); when the helper is absent (the
+    // (Kumunita.Web.Security) — never a per-controller copy. The render
+    // shape (ForAsync) enforces the live grant (invariant C-4) but does not
+    // write the delegation.edit Allow row — ADR 0308 D1 as proposed,
+    // owner confirmation at close: the mutation's ResolveEditorAsync alone
+    // owns that row (GD2). When the helper is absent (the
     // pre-seam test-construction shape) the posture degrades to the actor —
     // the pre-G07g behaviour, never a widened lane.
     private async Task<string> ResolveEditorForRenderAsync(

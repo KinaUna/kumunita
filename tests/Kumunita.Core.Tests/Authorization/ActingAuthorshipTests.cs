@@ -227,6 +227,149 @@ public class ActingAuthorshipTests(PostgresFixture fixture)
         Assert.Equal(Managed, rows[0].EffectivePrincipalId);
     }
 
+    // ── 5 — the render path (render resolution must not audit the edit) ──
+    //
+    // ADR 0308 D1 as proposed — owner confirmation at close: the
+    // render / Web pre-gate resolves the editor through the existing scope-
+    // enforcing <c>ResolveAsync</c> (editor = the pair's AuthorId) — the
+    // side-effect-free path — while the mutation keeps
+    // <c>ResolveEditorAsync</c> as the <b>one</b> place a <c>delegation.edit</c>
+    // Allow row is written (GD2). These pins hold that split: the same
+    // scope-enforcement and refusal posture, but zero edit audit on the
+    // render path.
+
+    [Fact(DisplayName = "Render: not acting resolves the actor and writes no audit row of any kind")]
+    public async Task Render_NotActing_ReturnsActor_NoAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var seam = NewSeam(store, actingAsOwnerId: null);
+
+        // The render path = the scope-enforcing ResolveAsync (editor = the
+        // pair's AuthorId, ADR 0308 D1): it is the side-effect-free
+        // half of the seam by construction.
+        var pair = await seam.ResolveAsync(Helper, HelperScope.HelperActionId.Post, default);
+
+        Assert.Equal(Helper, pair.AuthorId);
+
+        // No audit row of any kind: nothing delegated happened (GD2).
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .ToListAsync();
+        Assert.Empty(rows);
+    }
+
+    [Fact(DisplayName = "Render: acting in scope resolves the managed account and writes no delegation.edit Allow row")]
+    public async Task Render_ActingInScope_ReturnsManaged_NoEditAuditRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var seam = NewSeam(store, actingAsOwnerId: Managed);
+
+        var pair = await seam.ResolveAsync(Helper, HelperScope.HelperActionId.Post, default);
+
+        Assert.Equal(Managed, pair.AuthorId);
+
+        // The render must not audit the edit (GD2's audit belongs to the
+        // mutation's ResolveEditorAsync): no delegation.edit row, and no
+        // resolve row — an in-scope resolution is not a refusal. (The
+        // delegation.grant row from the harness setup is not part of the pin.)
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit"
+                   || a.Action == "delegation.resolve")
+            .ToListAsync();
+        Assert.Empty(rows);
+    }
+
+    [Fact(DisplayName = "Render: acting out of scope throws, with exactly one delegation.resolve Deny row and no edit row")]
+    public async Task Render_ActingOutOfScope_ThrowsWithDenyRowOnly()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed,
+            scope: [HelperScope.HelperActionId.Read]);
+        var seam = NewSeam(store, actingAsOwnerId: Managed);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => seam.ResolveAsync(Helper, HelperScope.HelperActionId.Post, default));
+
+        // The refusal row is CanActForAsync's (the only row); the render path
+        // contributes no delegation.edit row of its own.
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.resolve"
+                   || a.Action == "delegation.edit")
+            .ToListAsync();
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Deny, rows[0].Outcome);
+        Assert.Equal("delegation.resolve", rows[0].Action);
+    }
+
+    [Fact(DisplayName = "Render and mutation: same editor for the same input; only the mutation writes the Allow row")]
+    public async Task RenderAndMutation_SameEditor_OnlyMutationAudits()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var seam = NewSeam(store, actingAsOwnerId: Managed);
+
+        var renderEditor = (await seam.ResolveAsync(
+            Helper, HelperScope.HelperActionId.Post, default)).AuthorId;
+        var mutationEditor = await seam.ResolveEditorAsync(
+            Helper, HelperScope.HelperActionId.Post, "post-42");
+
+        // Same editor for the same input (GD1 — the managed account is the
+        // editor on both paths).
+        Assert.Equal(Managed, renderEditor);
+        Assert.Equal(mutationEditor, renderEditor);
+
+        // Exactly one Allow row, and it is the mutation's (actor = the
+        // helper, effective principal = the managed account, target = the
+        // item id): the render contributed zero (GD2).
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit")
+            .ToListAsync();
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Allow, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
+        Assert.Equal("post-42", rows[0].TargetId);
+    }
+
+    [Fact(DisplayName = "Render then mutation: yields exactly one Allow row (the render contributed zero)")]
+    public async Task RenderThenMutation_ExactlyOneAllowRow()
+    {
+        var store = await BootStoreAsync();
+        var userInfo = new UserInfoService(store);
+        await userInfo.CreateGrantAsync(Managed, Helper, actorId: Managed);
+        var seam = NewSeam(store, actingAsOwnerId: Managed);
+
+        // One change, as the Web drives it: the render/pre-gate resolves the
+        // editor side-effect-free, then the mutation's lane resolves it and
+        // writes the audit.
+        await seam.ResolveAsync(Helper, HelperScope.HelperActionId.Post, default);
+        var editor = await seam.ResolveEditorAsync(
+            Helper, HelperScope.HelperActionId.Post, "post-7");
+
+        Assert.Equal(Managed, editor);
+
+        // The render contributed zero rows: exactly one Allow row in total,
+        // shaped as the mutation's (GD2 — the mutation is the audit owner).
+        await using var read = store.QuerySession();
+        var rows = await read.Query<AccessAudit>()
+            .Where(a => a.Action == "delegation.edit")
+            .ToListAsync();
+        Assert.Single(rows);
+        Assert.Equal(AccessOutcome.Allow, rows[0].Outcome);
+        Assert.Equal(AccessVia.Delegation, rows[0].Via);
+        Assert.Equal(Helper, rows[0].ActorId);
+        Assert.Equal(Managed, rows[0].EffectivePrincipalId);
+        Assert.Equal("post-7", rows[0].TargetId);
+    }
+
     // ── shared helpers ──────────────────────────────────────────────────────
 
     private async Task<IDocumentStore> BootStoreAsync()
