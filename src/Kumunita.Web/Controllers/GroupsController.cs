@@ -1864,7 +1864,24 @@ public sealed class GroupsController(
         if (post is null || string.IsNullOrEmpty(post.GroupId) || post.GroupId != id)
             return NotFound();
 
-        if (post.AuthorId != actor)
+        // G13 (ADR 0308 D1/D2 as proposed — owner confirmation at close): the
+        // write pre-gate compares against the **resolved editor** (the managed
+        // account while acting in scope, the actor otherwise) via the one
+        // shared EditorSubject resolution — not the raw actor (GD1). Side-
+        // effect-free shape gate: the service's UpdateGroupPostAsync is the
+        // authoritative write gate and the single delegation.edit Allow-row
+        // owner (GD2). Out-of-scope acting → the seam's refusal (the
+        // delegation.resolve Deny row is the record) maps to this lane's 404.
+        string editor;
+        try
+        {
+            editor = await ResolveEditorForRenderAsync(actor, HelperScope.HelperActionId.Post, postId);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return NotFound();
+        }
+        if (post.AuthorId != editor)
             return NotFound();
 
         return View("Edit", new GroupPostComposeViewModel

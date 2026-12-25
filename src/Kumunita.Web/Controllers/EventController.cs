@@ -1650,9 +1650,27 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
             return new ForbidResult();
         }
 
+        // G13 (ADR 0308 D1/D2 as proposed — owner confirmation at close): the
+        // write pre-gate resolves the **editor** (the managed account while
+        // acting in scope, the actor otherwise) via the one shared
+        // EditorSubject resolution and feeds the §3.4 standing (author ∪
+        // GlobalAdmin) against that editor (GD1) — not the raw actor.
+        // Side-effect-free shape gate: the service's UpdateAsync is the
+        // authoritative write gate and the single delegation.edit Allow-row
+        // owner (GD2). Out-of-scope acting → the seam's refusal (the
+        // delegation.resolve Deny row is the record) maps to this lane's 403.
+        string editor;
         try
         {
-            EventStandingPolicy.CheckEdit(actorId, roles, ev);
+            editor = await ResolveEditorForRenderAsync(actorId, HelperScope.HelperActionId.Post, id);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new ForbidResult();
+        }
+        try
+        {
+            EventStandingPolicy.CheckEdit(editor, roles, ev);
         }
         catch (UnauthorizedAccessException)
         {
@@ -1735,9 +1753,18 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
             return new ForbidResult();
         }
 
+        // G13 (ADR 0308 D1/D2 as proposed — owner confirmation at close): the
+        // write pre-gate resolves the **editor** (the managed account while
+        // acting in scope, the actor otherwise) via the one shared
+        // EditorSubject resolution and feeds the §3.4 standing (author ∪
+        // GlobalAdmin) against that editor (GD1) — not the raw actor.
+        // Side-effect-free shape gate: the service's UpdateAsync is the
+        // authoritative write gate and the single delegation.edit Allow-row
+        // owner (GD2). Out-of-scope acting → the seam's refusal (the
+        // delegation.resolve Deny row is the record) maps to this lane's 403.
         try
         {
-            EventStandingPolicy.CheckEdit(actorId, roles, ev);
+            EventStandingPolicy.CheckEdit(await ResolveEditorForRenderAsync(actorId, HelperScope.HelperActionId.Post, id), roles, ev);
         }
         catch (UnauthorizedAccessException)
         {
@@ -1884,9 +1911,27 @@ this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof
             return new ForbidResult();
         }
 
+        // G13 (ADR 0308 D1/D2 as proposed — owner confirmation at close): the
+        // write pre-gate resolves the **editor** (the managed account while
+        // acting in scope, the actor otherwise) via the one shared
+        // EditorSubject resolution and feeds the §3.4 standing (author ∪
+        // GlobalAdmin) against that editor (GD1) — not the raw actor.
+        // Side-effect-free shape gate: the service's DeleteAsync is the
+        // authoritative write gate and the single delegation.edit Allow-row
+        // owner (GD2). Out-of-scope acting → the seam's refusal (the
+        // delegation.resolve Deny row is the record) maps to this lane's 403.
+        string editor;
         try
         {
-            EventStandingPolicy.CheckEdit(actorId, roles, ev);
+            editor = await ResolveEditorForRenderAsync(actorId, HelperScope.HelperActionId.Post, id);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new ForbidResult();
+        }
+        try
+        {
+            EventStandingPolicy.CheckEdit(editor, roles, ev);
         }
         catch (UnauthorizedAccessException)
         {

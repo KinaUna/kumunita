@@ -1082,10 +1082,27 @@ public sealed class PostsController(
         if (post is null)
             return Forbid();
 
-        // Author-only shape gate (the service's UpdatePostAsync re-pins this
-        // at POST — the Web layer's 403 here is the fail-closed shape, not the
-        // decision). A non-author never sees the form.
-        if (post.AuthorId != actor)
+        // G13 (ADR 0308 D1/D2 as proposed — owner confirmation at close): the
+        // write pre-gate resolves the **editor** (the managed account while
+        // acting in scope, the actor otherwise) through the one shared
+        // EditorSubject resolution render already uses — not the raw actor —
+        // and compares the post's author against that editor (GD1: the action
+        // that created the item covers changing it). It stays a
+        // side-effect-free shape gate: it does not make the decision (the
+        // service's UpdatePostAsync is authoritative and owns the single
+        // delegation.edit Allow row) and does not write an audit row.
+        // Out-of-scope acting → the seam's refusal (CanActForAsync already
+        // wrote the delegation.resolve Deny row) maps to this lane's 403.
+        string editor;
+        try
+        {
+            editor = await ResolveEditorForRenderAsync(actor, HelperScope.HelperActionId.Post, id);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        if (post.AuthorId != editor)
             return Forbid();
 
         var model = new PostComposeViewModel
@@ -1183,7 +1200,27 @@ public sealed class PostsController(
         // UpdatePostAsync re-pins the author-only gate at POST (defense-in-depth).
         await using var probe = store.QuerySession();
         var post = await probe.LoadAsync<Post>(id);
-        if (post is null || post.AuthorId != actor)
+        if (post is null)
+            return Forbid();
+
+        // G13 (ADR 0308 D1/D2 as proposed — owner confirmation at close): the
+        // write pre-gate compares against the **resolved editor** (the managed
+        // account while acting in scope, the actor otherwise) via the one
+        // shared EditorSubject resolution — not the raw actor (GD1). Side-
+        // effect-free shape gate: the service's UpdatePostAsync is the
+        // authoritative write gate and the single delegation.edit Allow-row
+        // owner (GD2). Out-of-scope acting → the seam's refusal (the
+        // delegation.resolve Deny row is the record) maps to this lane's 403.
+        string editor;
+        try
+        {
+            editor = await ResolveEditorForRenderAsync(actor, HelperScope.HelperActionId.Post, id);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        if (post.AuthorId != editor)
             return Forbid();
 
         model.ComponentId = post.ComponentId;
