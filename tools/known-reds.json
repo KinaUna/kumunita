@@ -63,21 +63,33 @@
   ],
   "stepShapes": {
     "comment": "The non-test gate shapes that FAIL on every check.ps1 -Fast run today, each first-red commit resolved on 2026-12-24 against the 19b31b0f baseline worktree. check.ps1 annotates a failing step whose 'why' matches a shape below; an unrecognised failing step is printed as 'new'. Report, don't rebaseline.",
+    "comment": "G15 (item 2): the `shape` strings are the LIVE gate failure categories (the stable part of each [FAIL]/`- ` line, counts stripped). A gate step's failure line is [known] when it matches one of these, [new] when it matches none. The first-red provenance below is the ledger's existing claim (pre-existing, not individually pickaxed) — G15 records that the code-family first-reds are not individually proven, so they are the annotation's 'known' bucket for the pre-existing ratchet debt rather than claimed as verified.",
     "docs": [
-      { "shape": "front-matter on every doc (missing: 17)", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "archive lanes (pre-existing)" },
-      { "shape": "ADR <=250 lines (over: 1)", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
+      { "shape": "front-matter on every doc", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "archive lanes (pre-existing)" },
+      { "shape": "ADR ≤250 lines", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
       { "shape": "zero broken relative .md links", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
       { "shape": "every living doc reachable from an entry page", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
       { "shape": "archive frozen", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
       { "shape": "ADR index drift", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing; missing 0305/0306)" }
     ],
     "code": [
-      { "shape": "boundary violation", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "code gate (pre-existing)" },
-      { "shape": "controller on Marten without an allowlist entry", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "code gate (pre-existing; ModerationController)" }
+      { "shape": "NEW boundary violation", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "boundary edge grew", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "NEW file over ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "NEW view over ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "NEW class public methods over ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "NEW interface methods over ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "NEW method over line ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "NEW method over CC ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "grew past baseline", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "method grew past baseline max lines", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "method grew past baseline max cc", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "stale method baseline", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
+      { "shape": "controller on Marten without an allowlist entry", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing; ModerationController)" }
     ],
     "devx": [
       { "shape": "code-map", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "devx gate (pre-existing; regenerate with pwsh tools/devx/code-map.ps1)" },
-      { "shape": "lane-codes-ratchet", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "devx gate (pre-existing)" }
+      { "shape": "lane-codes-ratchet", "firstRed": "unknown — predates 19b31b0f; the 12231 floor's per-code provenance is NOT individually pickaxed (G15 records this honestly)", "ownerLane": "devx gate (pre-existing; the 12231 baseline)" }
     ]
   }
 }

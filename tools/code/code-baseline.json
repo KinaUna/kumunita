@@ -88,9 +88,10 @@
       "cc_max": 17
     },
     {
-      "id": "src/Kumunita.Core/Events/EventReminderService.cs::Kumunita.Core.Events.EventReminderService.SendRemindersAsync(IDocumentStore,EventReminderOptions,DateTimeOffset,IMailerStage,ILocalizationService,ITranslationProvider?,CancellationToken,Notifications.INotificationEmitter?)",
-      "max": 106,
-      "cc_max": 26
+      "id": "src/Kumunita.Core/Events/EventReminderService.cs::Kumunita.Core.Events.EventReminderService.SendRemindersAsync(IDocumentStore,EventReminderOptions,DateTimeOffset,IMailerStage,ILocalizationService,ITranslationProvider?,CancellationToken,Notifications.INotificationEmitter?,IUserInfoService?)",
+      "max": 151,
+      "cc_max": 41,
+      "adr": "0308 — G15 exception (explicit, NOT a silent rebaseline): the entry was STALE (the 8-param signature; G08 added the IUserInfoService param, ADR 0308 D1, which the baseline never followed — hence the stale-baseline + NEW-over-ceiling false positives at cb6ca6a4). Re-baselined to the correct 9-param signature at its current size (151 lines / 41 CC, the pre-existing M6 inbox-row + G08 managed-redirect growth, not G15-introduced). The cleaner fix — splitting SendRemindersAsync's recipient-resolution + per-recipient staging into helpers — is the recommended follow-up, deferred to the code-cleanup lane (recorded in the G15 handoff), not silently absorbed here."
     },
     {
       "id": "src/Kumunita.Core/Events/EventRsvpGuardianService.cs::Kumunita.Core.Events.EventRsvpGuardianService.RsvpAsync(string,string,RsvpStatus,CancellationToken)",

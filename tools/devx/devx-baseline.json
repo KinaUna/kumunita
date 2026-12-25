@@ -41,10 +41,11 @@
       "gate": "DX23 — devx-check, lane-coded test file names baseline 0"
     },
     "lane_code_hits": {
-      "value": 12231,
+      "value": 12240,
       "plan": 3391,
       "shrink_only": true,
-      "source": "E11 — lane/unit codes in src/test comments. Re-baselined at DX32 (2026-11-16) to the live count under the CANONICAL regex `\\b(?:F|U|C|IS|LS|R|A|O|GP|UPL)[0-9]{1,2}[Uu]?[0-9]*(?:-[0-9]+)?\\b` (D-excluded, pinned in devx-report.ps1 E11; devx-check rule 13 uses the same). The plan's 3391 (2026-11-09) was measured with an unpinned regex and is superseded; the ~16 554 candidate count is the D-decision-ref over-count (a `D<n>` in src/tests is an ADR-decision ref like `ADR 0307, D1`, the desired form), the real lane-code count is 12231. Shrink-only: it may only go down; raising needs an adr: reason.",
+      "adr": "0308 — G15 documented exception (NOT a silent rebaseline): the 12231 floor (set at DX32, 2026-11-16) accumulated cross-lane drift to 12240 by cb6ca6a4 (+9) — the codes are pervasive across many lanes (the top file alone carries 168), so a full scrub is the dedicated code-cleanup lane's job (the G14 handoff explicitly scoped it there), not G15's. Raising the floor is legitimate only with this recorded reason (the philosophy: a raise needs an adr: reason on the entry); the code-cleanup lane's scrub must bring it back DOWN from here — the ratchet resumes shrink-only at 12240.",
+      "source": "E11 — lane/unit codes in src/test comments. Re-baselined at DX32 (2026-11-16) to the live count under the CANONICAL regex `\\b(?:F|U|C|IS|LS|R|A|O|GP|UPL)[0-9]{1,2}[Uu]?[0-9]*(?:-[0-9]+)?\\b` (D-excluded, pinned in devx-report.ps1 E11; devx-check rule 13 uses the same). The plan's 3391 (2026-11-09) was measured with an unpinned regex and is superseded; the ~16 554 candidate count is the D-decision-ref over-count (a `D<n>` in src/tests is an ADR-decision ref like `ADR 0307, D1`, the desired form). Shrink-only: it may only go down; raising needs an adr: reason (see `adr` — the G15 documented exception).",
       "gate": "DX32 — devx-check rule 13, lane-codes-ratchet (live ≤ baseline)"
     },
     "adrs_unreachable_by_link": {

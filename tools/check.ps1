@@ -183,7 +183,12 @@ if (-not (Test-Path $ledgerPath)) {
   try {
     $ledger = Get-Content $ledgerPath -Raw | ConvertFrom-Json
     foreach ($e in @($ledger.reds)) { $ledgerReds[$e.id] = $e }
-    $stepShapes = @($ledger.PSObject.Properties['stepShapes'] | ForEach-Object { $_.Value })
+    # G15 (item 2): read the stepShapes PSCustomObject directly. The earlier
+    # `@(... | ForEach-Object { $_.Value })` wrapped it in a one-element array, so
+    # `$stepShapes.PSObject.Properties` iterated the ARRAY's type properties
+    # (LongLength, Length, ...) and $ledgerShapes never gained docs/code/devx
+    # keys — the gate steps got no annotation at all.
+    $stepShapes = $ledger.PSObject.Properties['stepShapes'].Value
     if ($stepShapes) {
       foreach ($prop in $stepShapes.PSObject.Properties) {
         if ($prop.Name -eq 'comment') { continue }
@@ -229,17 +234,47 @@ function Show-RedAnnotation([PSCustomObject]$r) {
     }
   }
 }
-# For the gate-script steps (docs/code/devx), the "why" line is the step's last
-# line; check it against the ledger's stepShapes so an unrecognised failure shape
-# is printed as "new" too.
+# For the gate-script steps (docs/code/devx), classify EACH reported failure
+# line against the ledger's stepShapes (G15 item 2: the annotation must be
+# reliable for every reported failure shape, not just the step's last `why`
+# line — gate steps emit a multi-line failure list). A failure line that
+# matches a known shape is [known] (pre-existing; first-red/owner in
+# tools/known-reds.json stepShapes); one that matches NO known shape is
+# [new] (a lane-introduced regression the annotation must name). Failure
+# lines are `[FAIL] …` (docs-check/devx-check) or `- …` (code-check); other
+# lines (summaries, warnings) are not failure lines and are not classified.
 function Show-ShapeAnnotation([PSCustomObject]$r) {
   if ($ledgerError -or -not $ledgerShapes.ContainsKey($r.name)) { return }
   $shapes = $ledgerShapes[$r.name]
-  $matched = $false
-  foreach ($shape in $shapes) {
-    if ($r.why -like "*$($shape.shape)*") { $matched = $true; break }
+  $clean = [regex]::Replace($r.log, "\x1b\[[0-9;]*m", '')
+  # A failure UNIT is a `[FAIL]` line for docs/devx (the `- ` lines under a
+  # [FAIL] are that gate's details, e.g. the archive-frozen file list — not
+  # separate failures) and a `- ` line for code (code-check's violation list).
+  if ($r.name -eq 'code') { $isFailLine = { param($l) $l -match '^-\s' } }
+  else { $isFailLine = { param($l) $l -match '^\[FAIL\]' } }
+  # code-check repeats one category per item (17× "grew past baseline: …");
+  # the category is the text before the first ':' ("grew past baseline").
+  # docs/devx `[FAIL]` lines are already one-per-gate; use the line as-is.
+  $categories = [System.Collections.Generic.List[string]]::new()
+  foreach ($line in @($clean -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_.Length -gt 0 })) {
+    if (-not (& $isFailLine $line)) { continue }
+    $cat = if ($r.name -eq 'code') { (@($line -split ':')[0]).Trim() } else { $line }
+    if (-not $categories.Contains($cat)) { $categories.Add($cat) }
   }
-  if (-not $matched) { Write-NewRedLine "$($r.name) step shape: $($r.why)" }
+  if ($categories.Count -eq 0) { return }
+  $knownCount = 0
+  $newCats = [System.Collections.Generic.List[string]]::new()
+  foreach ($cat in $categories) {
+    $isKnown = $false
+    foreach ($shape in $shapes) {
+      if ($cat -like "*$($shape.shape)*") { $isKnown = $true; break }
+    }
+    if ($isKnown) { $knownCount++ } else { $newCats.Add($cat) }
+  }
+  if ($knownCount -gt 0) {
+    Write-Host "  [known]  $($r.name): $knownCount failure category(ies) match a known shape (pre-existing; first-red/owner in tools/known-reds.json)" -ForegroundColor DarkGray
+  }
+  foreach ($nc in $newCats) { Write-NewRedLine "$($r.name) failure: $nc" }
 }
 
 # --- step execution ----------------------------------------------------------------

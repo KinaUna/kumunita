@@ -7,14 +7,14 @@ namespace Kumunita.Web.Tests;
 /// (<c>_TodoComments</c>), and message threads (direct + group).
 /// <para>
 /// **Test model (the house idiom, the <see cref="BylinePartialTests"/>
-/// shape):** the Web suite has no <c>RazorPage</c> / <c>RenderViewToString</c>
-/// / TestServer harness, so the label is pinned structurally — the same
-/// source-pin idiom the <c>_Byline</c> partial's pins use. One pin per
-/// surface family: replies (both reply views), to-do comments, message
-/// threads (both thread views). The plan's "render test per surface family"
-/// cannot be honoured by the house idiom (no render harness exists in the
-/// Web suite), so these are structural source pins — recorded here per the
-/// unit's test-first rule.
+/// shape):** these are <b>structural source pins</b> for the affordance
+/// posture (which surfaces carry the label partial, and that no per-view
+/// display-name-resolution copy remains) — the same idiom the <c>_Byline</c>
+/// partial's pins use. The <b>rendered-HTML</b> proof of the no-id / no-
+/// "via"-label contract (that the erased helper's post renders with its text
+/// kept, no raw id, no "via" label) lives in
+/// <see cref="ViaHelperRenderedHtmlTests"/> (G15 item 4) — these pins are not
+/// presented as rendered-page verification.
 /// </para>
 /// </summary>
 public sealed class ViaHelperLabelPartialTests
