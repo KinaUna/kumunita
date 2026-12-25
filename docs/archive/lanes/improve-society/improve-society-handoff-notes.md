@@ -373,3 +373,96 @@ event + post were driven end to end. **Verdict: held — 1 pass, 2 fail,
 the two findings above are recorded for the next unit rather than repaired
 in place (G99 records, it does not repair). The working tree is clean at
 `9fbafa52`; no source or test change was made.
+
+## The G14 round (round 4, started from `development` `c2e6b35c`)
+
+**Closes F-B** (the G99 open question — "sandbox-specific or a real
+handler-wiring defect?"). Verdict: **a real wiring defect, now fixed and
+proven on a running instance.** The done-when ("the scheduled reminder
+reaches the helper, proven at the running seam") is met.
+
+**The triad (handler / schedule / service-location), with evidence.**
+- *handler:* `EventReminderTick` → `EventReminderHandler.Handle` (8 params,
+  including `INotificationEmitter`) → `EventReminderService.
+  SendRemindersAsync`. Unchanged — the G08 recipient logic is correct.
+- *schedule:* `mt.wolverine_incoming_envelopes` rows for
+  `Kumunita.Web.SideEffects.EventReminderTick`, status `Scheduled`, the
+  1-day `Wolverine.TimeoutMessage` self-reschedule cadence intact.
+- *service-location:* `wolverine_dead_letters` —
+  `InvalidServiceLocationException: Service Kumunita.Core.Notifications.
+  INotificationEmitter … is an 'opaque' lambda factory … and requires
+  service location` (the `Frame.set_Next` / "Frame chain is being
+  re-arranged" rows are the same root cause).
+
+**Root cause (single, not EventReminder-specific).**
+`INotificationEmitter` is registered as a Transient **opaque lambda
+factory** (`Notifications/DependencyInjection.cs`, `AddNotificationEmitter`
+→ `sp => sp.GetRequiredService<NotificationService>()`). The interface was
+added to the handler signatures (the reminder tick, the mail-alarm tick,
+the helper-renewal tick) *after* the `AlwaysUseServiceLocationFor` opt-in
+set landed, so the interface is not in that set. Wolverine 6.x defaults to
+`ServiceLocationPolicy.NotAllowed`, so every handler injecting it
+dead-letters — the same class of miss as the earlier `IStorageMetricsService`
+one. The concrete `NotificationService` was already opted in; the *interface*
+was not. The G99 "environment" reading was wrong: it is a wiring defect.
+
+**Fix (one line, `src/Kumunita.Web/Program.cs`).** Added
+`opts.CodeGeneration.AlwaysUseServiceLocationFor<
+Kumunita.Core.Notifications.INotificationEmitter>();` to the existing
+opt-in set (comment cites ADR 0308, D4). Unblocks all three handlers. The
+G08 recipient logic and the existing service-level tests are untouched.
+
+**New test (real handler, real DB).** `tests/Kumunita.Web.Tests/Events/
+EventReminderHandlerTests.cs` (3 tests, all passing) — the *real*
+`EventReminderHandler.Handle` against a `PostgresFixture` DB with a real
+`NotificationService`: a managed `.invalid` recipient with 2 helpers yields
+one reminder per helper keyed `:for:{helperId}`, **no `.invalid`
+recipient is mailed**, and the tick is re-scheduled exactly once; the empty
+case stages nothing and still re-schedules. A source-string pin guards the
+opt-in line. (The adapter-level test exercises the real handler, not a mock.)
+
+**Running-instance proof (the running seam, local source build → Mailpit).**
+Booted the `dotnet build` binary (`SampleData__Enabled=false`,
+`Kumunita`/`KumunitaMigrate` → 127.0.0.1:5433, SMTP → 127.0.0.1:1025
+Mailpit, `ASPNETCORE_URLS=http://127.0.0.1:3871`), forced the `Scheduled`
+`EventReminderTick` to fire, then re-ran it:
+- `wolverine_dead_letters` `EventReminderTick`: **12 → 12 — no new
+  dead-letter** (pre-fix the same force added 2 new
+  `InvalidServiceLocationException` rows).
+- `mt_doc_outboxemail`: **0 → 6** — one reminder per in-window event ×
+  recipient (author + helpers ben@ / david@ / moderator@; **zero `.invalid`
+  recipients** — the managed person is redirected to the helper, never
+  mailed).
+- Mailpit `total`: **10 → 16** (the 6 new deliveries).
+- **Re-run:** outbox stayed **6** (idempotency — no duplicate staging),
+  dead stayed 12.
+- *Discriminator* (root cause, not environment): in the **same process**,
+  the other ticks that inject opaque-factory params (already opted in)
+  executed with 0 dead-letters; only the `INotificationEmitter`-injecting
+  ones dead-lettered before the fix.
+
+**Gates at G14.** `dotnet build Kumunita.slnx -c Debug` — 0 errors.
+`EventReminderServiceTests` (10/10) and the new `EventReminderHandlerTests`
+(3/3) pass. `check.ps1 -Fast` failures are all **carried reds at the
+starting commit, none new**:
+- *web / core* — the known-red suites (web baseline 29); my 3 new tests pass.
+- *code* — 93 violations = the G13 baseline (the pre-existing
+  `SendRemindersAsync` line-ceiling (151>80) + cyclomatic (41>15) is G08
+  ratchet debt; the opt-in line adds none).
+- *devx / docs* — `lane-codes-ratchet` (shrink-only, floor 12231) reads
+  12240 at the starting commit — **already red before this change** (drift
+  since the 12231 baseline). My first draft of the comment used raw lane
+  codes (`C03`×2, `F18`) and added +3; it was rewritten to cite the ADR
+  number (the house rule: code comments cite the ADR, not a raw unit code),
+  bringing this unit's delta to **0** — the working tree no longer worsens
+  the carried red.
+
+**Out-of-scope, recorded (not fixed in G14 — G15 owns ratchet debt).**
+- `SampleDataSeeder.BackfillSampleCorpusAsync` (`SampleDataSeeder.cs:1375`)
+  crashes warm boot with an `inv_uidx_item_open` unique violation on
+  `mt_doc_inventorycheckout` when `SampleData__Enabled=true` — blocks a
+  stable docker boot of this sandbox DB.
+- `OutboxEmail` dead-letters "SMTP is not configured" only when the SMTP env
+  is absent (env-specific; docker compose wires Mailpit).
+- `lane-codes-ratchet` floor 12231 is below the live 12240 — re-baseline or
+  scrub in a dedicated code-cleanup lane.
