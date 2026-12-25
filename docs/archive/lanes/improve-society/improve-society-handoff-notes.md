@@ -276,3 +276,100 @@ was re-based `bare_status` 718 → 721 for the three belt-and-braces
 guards G03/G04 added, following the I38/I49/F16c precedent; the
 a11y count is unchanged). The pickup re-run re-confirmed both
 measures exit 0 on `3cfb39b2`.
+
+## The G99 cold read (2026-12-25, started from `development` `70b5c9f1`)
+
+A fresh-context agent walked the round-3 journeys on a running instance
+(`dotnet run` against the docker Postgres at 127.0.0.1:5433, Mailpit at
+127.0.0.1:8025), starting from `70b5c9f1` (the G11 known-red ledger;
+`9fbafa52` is the G99 start-prompt docs commit on top — no src/test change
+between the two). A fresh managed account ("G99 Ingrid IV", requested by
+Ben, approved by admin with the full eight-action preset) and a fresh
+event + post were driven end to end. **Verdict: held — 1 pass, 2 fail,
+1 environment-blocked, 1 partial.** The close is not claimed.
+
+1. **Helper edits/deletes the managed person's post — FAIL (edit refused;
+   delete OK).** While acting as the managed account, the post's Edit
+   affordance **rendered** (`PostsController.Detail` resolves the editor
+   via `EditorSubject` → `Model.IsAuthor` true), but the edit lane refused:
+   `GET /posts/{id}/edit` and `POST /posts/{id}/edit` both gate on the
+   **raw actor** (`post.AuthorId != actor` → Forbid, `PostsController.cs`
+   ~1088 / ~1187), and the managed account's post has
+   `AuthorId = <managed>` ≠ the helper's actor id. The write lane
+   (`PostService.UpdatePostAsync` → `ResolveEditorAsync`) **would** have
+   allowed it (the seam resolves the editor to the managed account and
+   writes the `delegation.edit` Allow row) — the Web-layer pre-gate
+   refuses first. Delete worked (`DeletePost` → `posts.DeletePostAsync`
+   resolves the editor; the post soft-deleted, `delegation.edit` rows
+   landed). The plan's G07f row ("acting as Ingrid, her post shows
+   Edit/Delete") is met for the **render**; the done-when's "an acting
+   helper edits and deletes Ingrid's post" is **not** met for the edit.
+2. **Helper edits/deletes the managed person's event — FAIL (same shape).**
+   While acting, the event's Edit affordance rendered (`EventController`
+   detail resolves the editor, `EventController.cs` ~978), but
+   `EditGet`/`EditPost`/`Delete` gate on the **raw actor**
+   (`EventStandingPolicy.CheckEdit(actorId, …)`, ~1653 / ~1738 / ~1887).
+   The event's `AuthorId` is the managed account (the create lane stores
+   the FD2 pair), so the raw-actor check refuses. RSVP worked (the pair
+   `(managed, helper)` stored on the `EventRsvp` row).
+3. **Event reminder reaches the helper's mailbox — environment-blocked
+   (not a code failure).** The `EventReminderTick` is a
+   `Wolverine.TimeoutMessage(TimeSpan.FromDays(1))`; on this sandbox it
+   never fires — every tick dead-letters with
+   `System.InvalidOperationException: Frame chain is being re-arranged…`
+   (6×) / `InvalidServiceLocationException` (1×), and the
+   `wolverine_incoming_envelopes` row sits `Scheduled`. The G08 helper
+   redirect (`EventReminderService` skips `Profile.IsManaged` recipients,
+   stages one reminder per active helper keyed `:for:{helperId}`) is
+   **present and correct in code** but unexercisable here. The RSVP
+   *notification* path **is** live and did reach the helper
+   (`notification:event.rsvp:{event}:for:{helperId}` → ben@examplium.com
+   in the outbox), which confirms the `:for:` helper-routing shape works
+   end to end on a live recipient — but the reminder tick itself is the
+   sandbox's Wolverine defect, not the lane's.
+4. **Erase the helper → posts keep text, `ActedById` tombstoned, no id /
+   "via" label in the HTML — PASS.** Erasing Anna (a helper with 4 grants
+   and 19 authored posts) pseudonymized all 670 of her audit rows to
+   `deleted:{anna}`, tombstoned the one post whose `ActedById` named her
+   (`2f03e64a…` → `deleted:4b5519…`, body text kept), and the post's
+   rendered HTML carried **no** raw id and **no** "via" label (the GD4
+   no-fallback contract holds). (Note: erasing Maja — the post's
+   `AuthorId` — soft-deleted that post, so the HTML check ran on the
+   post-Anna / pre-Maja state; the `ActedById` tombstone + text-kept were
+   verified directly in the document store.)
+5. **Re-walk of the fix round's eight journeys — not attempted.** Journeys
+   1–2 (the edit lanes) failed above; the cold read stops at the first
+   honest hold rather than walking the rest against a partially-broken
+   surface.
+
+**Findings for the next unit (not fixed in place — G99 records):**
+
+- **F-A (the edit-lane raw-actor pre-gate).** `PostsController.Edit`
+  (GET+POST), `GroupsController.EditGroupPost` (GET+POST),
+  `GroupsController.DeleteGroupPost`, and `EventController.EditGet` /
+  `EditPost` / `Delete` each gate on the **raw actor** before the service
+  seam runs, so a helper acting as a managed account is refused even
+  though the service-layer `ResolveEditorAsync` would allow it. The
+  G07f/G07g commits fixed the **render** (the editor-fed `IsAuthor`
+  flags) but not these **write-lane pre-gates**. The community-post
+  delete lane (`PostsController.DeletePost`) and the community-post edit
+  **service** already resolve the editor — so the posture is inconsistent
+  across lanes (community delete works, community edit GET/POST and the
+  group/event lanes refuse). This is the seam gap the round-3 GD1/GD2
+  decision was meant to close; it is closed at the service layer but the
+  Web-layer pre-gates still compare the raw actor. **Held close: the
+  done-when "an acting helper edits … Ingrid's post and event" is not met
+  on the live instance.**
+- **F-B (the reminder tick never fires in this sandbox).** The
+  `EventReminderTick` dead-letters on a Wolverine frame-chain /
+  service-location error. Whether this is sandbox-specific or a real
+  handler-wiring defect is **open** (`// TODO ❓` — asked, not decided):
+  the G08 code is correct, but the tick must be proven to fire (and the
+  reminder to land in the helper's Mailpit mailbox) before the G08
+  done-when ("the reminder reaches the helper's mailbox") can be claimed
+  on a running instance.
+
+**Gates at G99:** not run — the cold read is a live-instance walk, and
+the two findings above are recorded for the next unit rather than repaired
+in place (G99 records, it does not repair). The working tree is clean at
+`9fbafa52`; no source or test change was made.
