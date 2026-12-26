@@ -9,14 +9,14 @@ status: accepted
 audiences: [developer, agent, community-admin]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society.md
-  - docs/plans-milestones/plan-improve-society-fix.md
   - docs/plans-milestones/plan-improve-society-g.md
+  - docs/plans-milestones/plan-improve-society-g-remediation.md
   - docs/adr/0001-core-stack-and-identity-model.md
   - docs/adr/0028-guardian-controls-account-scope-supervision.md
   - docs/adr/0141-guardian-community-approval-lane.md
 supersedes: []
 superseded_by: []
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 
 # ADR [0308](0308-managed-accounts-and-helpers.md) — Managed accounts and helpers
@@ -225,10 +225,25 @@ they do not revise them.
   helper, effective principal = the managed account, target = the item id);
   acting and out of scope it throws, leaving the
   `delegation.resolve` Deny row `CanActForAsync` already wrote as the only
-  row (no double-log). The seam's old `IsAuthorAsync` is **deleted**, not
-  redefined — it could not carry the action scoping GD1 needs; the
-  per-service private wrappers keep their plain-identity fallback until
-  G07b–G07e migrate each lane to resolve the editor (the lane keeps its
-  author-only comparison **inline** — `string.Equals(doc.AuthorId, editor,
-  Ordinal)` — so the decision-free-read gate still sees the decision in the
-  method body).
+  row (no double-log). The seam's old `IsAuthorAsync` is **deleted**.
+
+### Round-4 consequences (2026-12-26, G16 close)
+
+Round 3's G99 cold read held the close: the Web write pre-gates compared the
+**raw actor** (F-A) and the reminder tick dead-lettered (F-B). Round 4
+(G12–G15) repaired both; the G16 re-cold-read confirmed them on a running
+instance. These restate D1/D2/GD1/GD2; they do not revise them.
+
+- **The editor seam is the single write gate (GD1/GD2, complete).** Every Web
+  edit/delete pre-gate resolves the editor via `ResolveEditorAsync` and
+  compares the author to **that editor**, not the raw actor (a side-effect-free
+  403 shape gate); the service's mutation stays the one `delegation.edit`
+  Allow-row owner, so a render or a refused edit writes none.
+- **The reminder tick fires (D4, F-B closed).** `INotificationEmitter` is
+  service-location-opt-in'd; the scheduled tick runs, stages one reminder per
+  active helper keyed `:for:{helperId}`, mails no `.invalid` recipient,
+  idempotent on re-run (G14).
+- **Verification debt closed (D1/D2, no silent rebaseline).** The fast loop's
+  red is the known/annotated set; the two ratchet exceptions carry explicit
+  `adr:` reasons; the no-id / no-`via`-label contract is pinned by rendered-HTML
+  tests (G15); one flaky acting-seam core test is surfaced + named at close.

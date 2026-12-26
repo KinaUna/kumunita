@@ -26,10 +26,14 @@ updated: 2026-12-25
 
 # Follow-up plan: restore the integrated managed-helper workflows
 
-**Status:** proposed. This plan does not mark the held G99 close as shipped and
-does not supersede [`plan-improve-society-g.md`](plan-improve-society-g.md).
-The review baseline is `development` `d505af16`; unit ids are proposed and can
-be renamed when the plan is accepted.
+**Status:** shipped and closed at **G16 (2026-12-26)** — G12–G15 delivered the
+behaviour and closed the verification debt, and the G16 re-cold-read (the live
+in-scope edit/delete + its single `delegation.edit` Allow row, the event-edit
+pre-gate, the not-acting control, and the render-writes-no-Allow-row invariant)
+passed on a running instance. This plan does not supersede
+[`plan-improve-society-g.md`](plan-improve-society-g.md).
+The review baseline was `development` `d505af16`; G15 closed at `019bd62f` and
+G16 started from there.
 
 ## Why this round exists
 
