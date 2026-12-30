@@ -3,7 +3,7 @@ id: plan-improve-society-g-remediation
 title: "Follow-up: IMPROVE-SOCIETY round 3 — restore the integrated managed-helper workflows"
 tier: living
 kind: plan
-status: proposed
+status: accepted
 audiences: [developer, agent]
 related:
   - docs/plans-milestones/plan-improve-society-g.md
@@ -13,7 +13,7 @@ related:
   - docs/dev/testing-and-ci.md
   - docs/dev/razor-verification.md
 lane: improve-society
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 > **Abstract:** the follow-up to round 3 after its held G99 cold read. The
@@ -63,14 +63,15 @@ a feedback loop, and a component's green tests do not prove the whole workflow.
 
 | # | Decision | Proposed default | Status |
 |---|---|---|---|
-| D1 | How render-only editor resolution differs from write resolution | One shared, side-effect-free resolution path for affordances and Web pre-gates; preserve live-grant enforcement and the chosen denial posture, but never emit `delegation.edit` for a render or a refused edit | **owner confirmation needed** |
-| D2 | Who owns the successful edit's audit commit | The mutation's service owns exactly one `delegation.edit` Allow row with both ids; controller/render probes do not append it, and refused or invalid attempts do not append an Allow row | **owner confirmation needed** |
-| D3 | Scope of the remaining plain `InventoryService.IsAuthorAsync` | Keep inventory edit/borrow behavior unchanged; narrow the round-3 wording instead of adding an unrelated inventory delegation lane | **owner confirmation needed** |
-| D4 | The reminder tick dead-letter | Diagnose the scheduled handler and environment first; change G08 recipient logic only if evidence shows a product defect | **open investigation** |
-| D5 | How to close the requested render-test gap | Use real rendered HTML on the running instance; add a reusable render harness only if it serves multiple surfaces and earns its integration cost | **owner confirmation needed** |
+| D1 | How render-only editor resolution differs from write resolution | One shared, side-effect-free resolution path for affordances and Web pre-gates; preserve live-grant enforcement and the chosen denial posture, but never emit `delegation.edit` for a render or a refused edit | **accepted** (G16 close; ADR 0308 round-4 consequences — render writes no Allow row, proven by the G16 re-cold-read) |
+| D2 | Who owns the successful edit's audit commit | The mutation's service owns exactly one `delegation.edit` Allow row with both ids; controller/render probes do not append it, and refused or invalid attempts do not append an Allow row | **accepted** (G16 close; ADR 0308 round-4 consequences — the single-allow-row contract held on the live instance) |
+| D3 | Scope of the remaining plain `InventoryService.IsAuthorAsync` | Keep inventory edit/borrow behavior unchanged; narrow the round-3 wording instead of adding an unrelated inventory delegation lane | **accepted** (G16 close — inventory edit/borrow behavior unchanged; no inventory delegation lane added) |
+| D4 | The reminder tick dead-letter | Diagnose the scheduled handler and environment first; change G08 recipient logic only if evidence shows a product defect | **resolved** (G14 — the tick fires; no G08 recipient-logic change was needed; ADR 0308 round-4 consequences) |
+| D5 | How to close the requested render-test gap | Use real rendered HTML on the running instance; add a reusable render harness only if it serves multiple surfaces and earns its integration cost | **accepted** (G15/G16 — rendered-HTML tests pin the no-id/no-`via` contract; no reusable harness was added) |
 
 Record accepted decisions in ADR 0308 or the relevant ADR, not only in this
-plan. A `// TODO ❓` in code remains a question for the owner.
+plan. A `// TODO ❓` in code remains a question for the owner. **All five
+rows are recorded in ADR 0308's round-4 consequences section (G16/G19).**
 
 ## Work units
 

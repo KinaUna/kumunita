@@ -10,7 +10,7 @@ related:
   - docs/STATUS.md
   - docs/archive/README.md
 lane: improve-society
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 > **Abstract:** the IMPROVE-SOCIETY lane's scale A (inclusion) is **shipped**
@@ -698,3 +698,73 @@ the DX32 floor of 12231. The `adr:` exception was removed from
 the exact same failure lines as the starting commit; `SendRemindersAsync` is
 no longer reported. The remaining code-gate debt is carried, not silently
 rebaselined.
+
+## The G19 unit (started from `development` `c2437775`)
+
+**The final remediation close — verdict: closed, with one honestly held item.**
+G19 finished the round-4 record: the documentation reconciliation the G19
+prompt asked for, and an evidence-backed re-investigation of the named
+acting-seam flake. No functional scope was reopened.
+
+**The named flake — re-investigated, not reproduced.**
+`ActedByIdWriteLaneTestsBatch2.CreateAnnouncementCommentAsync_WhileActing_StoresBothIds`
+(the FD2 acting-comment pair; first-red `8cb7e890`, the round-3 I42 batch) was
+run **5× in isolation and 9× as the full core suite** at the starting commit
+`c2437775`: **0 failures in every run** (the full-suite red set was the
+identical 7 carried localization/parity reds in all 9 runs, md5-verified). The
+G16 observation (1 failure in 9 isolated, 2 full-suite failures) stands as an
+**unreproduced historical flake** — no root cause could be proven from the
+current tree, and per the close doctrine it is **held, not papered over**: it
+is not added to `tools/known-reds.json`, and no test or fixture was changed to
+chase a failure that does not reproduce. The seam's design (fresh scratch
+database per test, standalone-session audit commits, per-call live-grant
+re-resolution) offers no cross-test channel that would explain a load-dependent
+failure; if it recurs under load, the owner is the improve-society acting-seam
+lane (this family) and the next action is to capture the failing run's output
+at the recurrence, not to rebaseline.
+
+**The documentation reconciliation (the G19 prompt's work unit 3).**
+- **ADR 0308:** the round-4 consequences section no longer claims the two
+  ratchet exceptions are current — G18 retired them (the `SendRemindersAsync`
+  split removed its `code-baseline.json` entry; the lane-code scrub removed the
+  `devx-baseline.json` `adr:` reason, floor 12240 → 12222). A dated G19
+  consequence bullet records the retired exceptions, the accepted D1–D5
+  outcomes and the held flake. The ADR stays at the ≤250-line gate (exactly
+  250).
+- **Remediation plan:** front matter `status: proposed → accepted`; the
+  decision table's five "owner confirmation needed"/"open investigation" rows
+  now carry their accepted/resolved outcomes with evidence pointers; the body
+  status line already said shipped-and-closed at G16 and now agrees with the
+  front matter.
+- **Original G plan:** front matter `status: proposed → accepted`; the GD2–GD4
+  decision rows flip to **delivered**; the Definition of Done is marked
+  delivered with a pointer to the remediation plan that superseded it. Its
+  historical findings are unchanged.
+- **Register:** `docs/plans-milestones/README.md` carries the G19 close note
+  beside the G16 one.
+
+**Gates at G19 (honestly).** `dotnet build Kumunita.slnx -c Debug` — 0
+errors. The acting-seam family is deterministic on this tree (14 suite runs,
+0 failures). `pwsh tools/check.ps1 -Fast` — build/tsc/devx PASS; web 3 /
+docs / code FAIL with exactly the known/annotated shapes (web 3 known reds;
+docs 6 known gate shapes incl. the ADR-index drift 0305/0306; code 13 known
+shapes). The full core suite: 2279 total / 7 failed in all 9 runs — the 7 are
+the carried localization/parity reds in `tools/known-reds.json`; **no `[new]`
+red**. No production code changed in this unit, so the G16 live re-cold-read
+remains the integrated evidence.
+
+**The three philosophy tests (in-code.md DoD).**
+- **Closed-loop?** Yes — the close is evidence: 14 test runs, a md5-identical
+  red set, and a held item with first-red + owner instead of a silent
+  rebaseline.
+- **Handoff?** Yes — this entry names the starting commit (`c2437775`), the
+  reproduction evidence and the held item's owner/next action.
+- **Part-vs-whole?** Yes — the flake was judged at the whole (full-suite
+  load), not by the part (the isolated class): 9 full-suite runs are the
+  evidence, and the honest conclusion is "unreproduced", not "fixed".
+
+**FACES.** Strengthened: **Coherent** — the plan/ADR/register/handoff now
+agree on what is true (the ratchet exceptions are retired; D1–D5 are accepted;
+the flake is held with an owner). Consumed: **Adaptive** — the close accepts a
+held item rather than forcing a green claim; the documentation consistency was
+earned by evidence, not by flipping a status.

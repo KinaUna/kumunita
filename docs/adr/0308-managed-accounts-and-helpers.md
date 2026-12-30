@@ -244,6 +244,7 @@ instance. These restate D1/D2/GD1/GD2; they do not revise them.
   active helper keyed `:for:{helperId}`, mails no `.invalid` recipient,
   idempotent on re-run (G14).
 - **Verification debt closed (D1/D2, no silent rebaseline).** The fast loop's
-  red is the known/annotated set; the two ratchet exceptions carry explicit
-  `adr:` reasons; the no-id / no-`via`-label contract is pinned by rendered-HTML
-  tests (G15); one flaky acting-seam core test is surfaced + named at close.
+  red is the known/annotated set; the no-id / no-`via`-label contract is
+  pinned by rendered-HTML tests (G15); one flaky acting-seam core test is
+  surfaced + named at close.
+- **G19 close (2026-12-30).** G19 finished the round-4 record: the two ratchet exceptions G15 held are **retired** (G18 split `SendRemindersAsync` 151/41 → 30/9 and scrubbed the lane-code drift 12240 → 12222; both baselines resume shrink-only); the remediation plan's D1–D5 rows are accepted outcomes; the acting-seam flake (first-red `8cb7e890`) was re-investigated — **0 failures in 5 isolated + 9 full-suite runs** at `c2437775` — held as an unreproduced historical flake (owner: the improve-society acting-seam lane).

@@ -3,14 +3,14 @@ id: plan-improve-society-g
 title: "Plan: IMPROVE-SOCIETY round 3 — close the edit, reminder and erasure seams"
 tier: living
 kind: plan
-status: proposed
+status: accepted
 audiences: [developer, agent]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society-fix.md
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
-updated: 2026-12-22
+updated: 2026-12-30
 ---
 
 > **Abstract:** the third round of IMPROVE-SOCIETY scale A. A second
@@ -37,9 +37,9 @@ continue after G01–G06 of the fix round.
 | # | Decision | Status |
 |---|---|---|
 | GD1 | A helper acting as the managed person may **edit and delete** what was written as that person, **within the grant's scope**. The action that created the item covers changing it: `post` covers posts, events, announcements, projects, boards and to-dos; `reply` covers replies; `comment` covers comments; `rsvp` covers RSVPs. Every acting edit or delete writes an audit row with both ids. Unticking the action removes the right to change items with it. `HelperScope.Never`'s `delete` (account data) is unrelated and unchanged | **decided by Per, 2026-12-22** |
-| GD2 | Edit and delete lanes resolve the **editor** through the existing seam, via a new `IActingAuthorship.ResolveEditorAsync(actorId, actionId, targetId)`. Not acting, it returns the actor. Acting and in scope, it returns the managed account and writes an **Allow** audit row (`delegation.edit`, actor = helper, effective principal = managed, target = the item). Acting and out of scope, it throws, with the refusal row `CanActForAsync` already writes. Each lane keeps its author-only comparison **inline** (`string.Equals(doc.AuthorId, editor, Ordinal)`), so the decision-free-read gate still sees the decision in the method body | proposed (follows GD1 + the gate's contract) |
-| GD3 | A managed account's **event reminders go to its active helpers** instead of the `.invalid` address, labelled "for {name}", the FD6 copy shape. The managed recipient itself is never mailed | proposed (follows FD6 / F12a) |
-| GD4 | Erasure **pseudonymizes `ActedById`** wherever it names the erased subject, in a field-level pass beside `PseudonymizeAuditRowsAsync` and outside the per-row `HandledTypes` registry. A reflection test pins that every `ActedById` property in Core is covered. The "via" label **never falls back to an id**: no profile means no label (the F08 card) | proposed (follows the erasure precedent and F08) |
+| GD2 | Edit and delete lanes resolve the **editor** through the existing seam, via a new `IActingAuthorship.ResolveEditorAsync(actorId, actionId, targetId)`. Not acting, it returns the actor. Acting and in scope, it returns the managed account and writes an **Allow** audit row (`delegation.edit`, actor = helper, effective principal = managed, target = the item). Acting and out of scope, it throws, with the refusal row `CanActForAsync` already writes. Each lane keeps its author-only comparison **inline** (`string.Equals(doc.AuthorId, editor, Ordinal)`), so the decision-free-read gate still sees the decision in the method body | **delivered** (round 3, G07a; ADR 0308 round-3 consequences) |
+| GD3 | A managed account's **event reminders go to its active helpers** instead of the `.invalid` address, labelled "for {name}", the FD6 copy shape. The managed recipient itself is never mailed | **delivered** (round 3, G08; ADR 0308 round-4 consequences — the tick fires) |
+| GD4 | Erasure **pseudonymizes `ActedById`** wherever it names the erased subject, in a field-level pass beside `PseudonymizeAuditRowsAsync` and outside the per-row `HandledTypes` registry. A reflection test pins that every `ActedById` property in Core is covered. The "via" label **never falls back to an id**: no profile means no label (the F08 card) | **delivered** (round 3, G09a/G09b; rendered-HTML tests pin it) |
 | GD5 | When an admin is erased, the **approver fields** on the consent and data-request records (`ManagedAccountRequest`'s approving admin, `ManagedDataRequest.DecidedById`) are **kept** as audit retention, consistent with FD7. Only the requester is pseudonymized (F16a); G09b's pass covers `ActedById` only | **decided by Per, 2026-12-22** |
 
 ## Rules for every G unit (one place — prompts link here)
@@ -79,6 +79,12 @@ is a regression of this lane.
 Suggested order: G07a → G07b → G07c → G07f (visible end to end) → G07d, G07e → G07g → G08 → G09a → G09b → G10 → G11 → G99. G08, G09a and G11 are independent and can run any time.
 
 ## Definition of Done
+
+**Status: delivered** — the round-3 units shipped through the round-4
+remediation ([`plan-improve-society-g-remediation.md`](plan-improve-society-g-remediation.md)),
+which supersedes this plan's open items; the G16 re-cold-read proved the
+integrated workflows on a running instance. The DoD below is the delivered
+contract, kept as the historical record of what round 3 set out to close:
 
 1. A helper acting as a managed person can edit and delete what was written as them, within scope, with an audit row per change. Out of scope is refused. Edit/Delete show in the UI while acting (render tests).
 2. No author-only check compares the raw actor where an editor applies (grep: no `IsAuthorAsync`, no `ResolveActedByIdFallback`).
