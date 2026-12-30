@@ -123,242 +123,202 @@ public static class EventReminderService
         if (mailer is null) throw new ArgumentNullException(nameof(mailer));
         if (localization is null) throw new ArgumentNullException(nameof(localization));
 
-        // The platform-default time zone + date-time format (ADR 0019 / 0020) —
-        // resolved ONCE per tick (the two platform reads are shared across
-        // recipients; a recipient's own Profile override wins over these, per
-        // the kw-dt resolution order).
         var defaultZoneId = await localization.GetDefaultTimezoneAsync();
         var defaultFormat = await localization.GetDefaultDateFormatAsync();
+        var candidates = await LoadCandidatesAsync(store, now, options.WindowHours, ct);
+        if (candidates.Count == 0)
+            return;
 
-        var windowEnd = now.AddHours(Math.Max(24, options.WindowHours));
-        var windowStart = now;
+        var recipientsByEvent = await ResolveRecipientsAsync(store, candidates, ct);
+        var allUsers = recipientsByEvent.Values.SelectMany(v => v).Distinct().ToList();
+        var profiles = await LoadProfilesAsync(store, allUsers, ct);
+        var helpersByRecipient = await ResolveHelpersAsync(userInfo, allUsers, profiles);
+        await LoadHelperProfilesAsync(store, helpersByRecipient, profiles, ct);
+        var existingKeys = await LoadExistingKeysAsync(store, recipientsByEvent, helpersByRecipient, ct);
+        await StageRemindersAsync(candidates, recipientsByEvent, profiles, helpersByRecipient,
+            existingKeys, defaultZoneId, defaultFormat, translationProvider, mailer,
+            notifications, store, ct);
+    }
 
-        // (a) Live events inside the "remind the day before" window (drafts + deleted
-        //     excluded — they are not live; ReminderEnabled=false is the per-event opt-out).
-        await using (var q = store.QuerySession())
+    private static async Task<IReadOnlyList<Event>> LoadCandidatesAsync(
+        IDocumentStore store, DateTimeOffset now, int windowHours, CancellationToken ct)
+    {
+        var windowEnd = now.AddHours(Math.Max(24, windowHours));
+        await using var q = store.QuerySession();
+        return await q.Query<Event>().Where(e => e.ReminderEnabled && !e.IsDraft &&
+            !e.IsDeleted && e.Start > now && e.Start <= windowEnd).ToListAsync(ct);
+    }
+
+    private static async Task<Dictionary<string, HashSet<string>>> ResolveRecipientsAsync(
+        IDocumentStore store, IReadOnlyList<Event> candidates, CancellationToken ct)
+    {
+        var eventIds = candidates.Select(e => e.Id).ToList();
+        await using var q = store.QuerySession();
+        var rsvps = await q.Query<EventRsvp>()
+            .Where(r => r.Status == RsvpStatus.Going && eventIds.Contains(r.EventId))
+            .ToListAsync(ct);
+        return eventIds.ToDictionary(eid => eid, eid =>
         {
-            var candidates = await q.Query<Event>()
-                .Where(e => e.ReminderEnabled &&
-                            !e.IsDraft &&
-                            !e.IsDeleted &&
-                            e.Start > windowStart &&
-                            e.Start <= windowEnd)
-                .ToListAsync(ct);
+            var users = new HashSet<string>();
+            var ev = candidates.First(e => e.Id == eid);
+            if (!string.IsNullOrWhiteSpace(ev.AuthorId)) users.Add(ev.AuthorId);
+            foreach (var r in rsvps.Where(r => r.EventId == eid)) users.Add(r.UserId);
+            return users;
+        });
+    }
 
-            if (candidates.Count == 0)
-                return;
+    private static async Task<Dictionary<string, Profile>> LoadProfilesAsync(
+        IDocumentStore store, IReadOnlyList<string> allUsers, CancellationToken ct)
+    {
+        if (allUsers.Count == 0) return new Dictionary<string, Profile>(StringComparer.Ordinal);
+        await using var q = store.QuerySession();
+        return (await q.Query<Profile>().Where(p => allUsers.Contains(p.SubjectId))
+            .ToListAsync(ct)).ToDictionary(p => p.SubjectId, StringComparer.Ordinal);
+    }
 
-            var eventIds = candidates.Select(e => e.Id).ToList();
-
-            // (b) The event's Going RSVPs (the recipient set).
-            await using var q2 = store.QuerySession();
-            var rsvps = await q2.Query<EventRsvp>()
-                .Where(r => r.Status == RsvpStatus.Going && eventIds.Contains(r.EventId))
-                .ToListAsync(ct);
-
-            // The author is always a recipient (even without an RSVP), per event.
-            var recipientsByEvent = eventIds.ToDictionary(eid => eid, eid =>
-            {
-                var users = new HashSet<string>();
-                var ev = candidates.First(e => e.Id == eid);
-                if (!string.IsNullOrWhiteSpace(ev.AuthorId))
-                    users.Add(ev.AuthorId);                       // the author, always
-                foreach (var r in rsvps.Where(r => r.EventId == eid))
-                    users.Add(r.UserId);                           // the Going set
-                return users;
-            });
-
-            // Resolve each recipient's Profile — the delivery address AND the
-            // recipient's effective time zone + date-time format override
-            // (Profile.TimeZone / Profile.DateFormat; ADR 0019 / 0020).
-            // G08 (GD3, ADR 0308): the managed recipients' helper ids are
-            // resolved FIRST (they are not recipients themselves), so the
-            // helper profiles join the same dictionary read — the staging loop
-            // looks a helper up by id exactly like a recipient.
-            var allUsers = recipientsByEvent.Values.SelectMany(v => v).Distinct().ToList();
-            await using var q4 = store.QuerySession();
-            var profiles = allUsers.Count == 0
-                ? new Dictionary<string, Profile>(StringComparer.Ordinal)
-                : (await q4.Query<Profile>()
-                        .Where(p => allUsers.Contains(p.SubjectId))
-                        .ToListAsync(ct))
-                    .ToDictionary(p => p.SubjectId, StringComparer.Ordinal);
-
-            // G08 (GD3, ADR 0308) — the managed-account helper redirect: for each
-            // recipient whose Profile.IsManaged is true, the active-helper set the
-            // reminder is redirected to (empty when userInfo is null — the
-            // pre-G08 inert path, or the recipient is unmanaged). Resolved BEFORE
-            // the no-double-send key set so the managed recipient's own key is
-            // never part of the guard (it is never staged — the ADR 0308 D1 mail
-            // guard: a managed account is never mailed, the `.invalid` staging is
-            // gone).
-            var helpersByRecipient = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-            if (userInfo is not null)
-            {
-                foreach (var userId in allUsers)
-                {
-                    if (profiles.TryGetValue(userId, out var p) && p.IsManaged)
-                        helpersByRecipient[userId] = await userInfo.GetActiveHelpersAsync(userId);
-                }
-            }
-
-            // The helper profiles join the staging lookup (the redirect target's
-            // own timezone/format/language drive its reminder — the helper is a
-            // real user, never overridden). One extra query session when the
-            // redirect is active; an empty helper set costs nothing.
-            if (helpersByRecipient.Count > 0)
-            {
-                var helperIds = helpersByRecipient.Values.SelectMany(v => v)
-                    .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
-                await using var q5 = store.QuerySession();
-                var helperProfiles = helperIds.Count == 0
-                    ? new Dictionary<string, Profile>(StringComparer.Ordinal)
-                    : (await q5.Query<Profile>()
-                            .Where(p => helperIds.Contains(p.SubjectId))
-                            .ToListAsync(ct))
-                        .ToDictionary(p => p.SubjectId, StringComparer.Ordinal);
-                foreach (var kvp in helperProfiles)
-                    profiles[kvp.Key] = kvp.Value;
-            }
-
-            // (c) Existing OutboxEmail keys for this tick — the no-double-send guard
-            //     (§3.6: "the key's existing-row check is the no-double-send guard across
-            //     ticks"). A key already present from an earlier run is not re-staged.
-            //     G08 (GD3, ADR 0308): a managed recipient's key carries the
-            //     `:for:{helperId}` suffix per active helper, so each helper's
-            //     staging is independently idempotent — the managed recipient's own
-            //     key is never staged, so it is not part of the guard set either.
-            var candidateKeys = recipientsByEvent
-                .SelectMany(kvp => kvp.Value.SelectMany(uid =>
-                {
-                    // Managed recipients (a `helpersByRecipient` entry, even an
-                    // empty one) never carry their own key — the guard set
-                    // holds only the per-helper `:for:` keys.
-                    if (!helpersByRecipient.TryGetValue(uid, out var helpers))
-                        return new[] { $"remind:{kvp.Key}:{uid}" };
-                    return helpers.Select(helperId => $"remind:{kvp.Key}:{uid}:for:{helperId}");
-                }))
-                .ToList();
-            await using var q3 = store.QuerySession();
-            var existingKeys = candidateKeys.Count == 0
-                ? new HashSet<string>(StringComparer.Ordinal)
-                : (await q3.Query<OutboxEmail>()
-                        .Where(m => candidateKeys.Contains(m.IdempotencyKey))
-                        .Select(m => m.IdempotencyKey)
-                        .ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
-
-            // (d) Stage one OutboxEmail per (event, recipient) — the frozen trio (untouched).
-            //     A recipient without a known email is skipped (no address to deliver to).
-            //     The body's "when" is rendered in the recipient's own time zone +
-            //     date-time format (ADR 0019 / 0020, the kw-dt resolution order).
-            //     NO AccessAudit row is written — a reminder is a side effect, not an access
-            //     decision (the M1 verification-email posture; ADR 0054 §3.6).
-            await using var session = store.OpenSession(new Marten.Services.SessionOptions());
-            var staged = 0;
-            foreach (var ev in candidates)
-            {
-                foreach (var userId in recipientsByEvent[ev.Id])
-                {
-                    // G08 (GD3, ADR 0308) — the managed-account redirect: a managed
-                    // recipient (Profile.IsManaged = true) is NEVER mailed (the ADR
-                    // 0308 D1 mail guard — no `.invalid` staging); the reminder is
-                    // redirected to each active helper instead, keyed
-                    // `:for:{helperId}`. Unmanaged recipients are unchanged (the
-                    // thin-token default, ADR 0308 D9).
-                    var isManagedRecipient = helpersByRecipient.ContainsKey(userId);
-                    if (!isManagedRecipient)
-                    {
-                        var ownKey = $"remind:{ev.Id}:{userId}";
-                        if (existingKeys.Contains(ownKey))
-                            continue;                              // already sent this tick
-                        if (!profiles.TryGetValue(userId, out var profile) || string.IsNullOrWhiteSpace(profile?.Email))
-                            continue;                                // no delivery address
-                        await StageReminderEmailAsync(
-                            ev, profile, ownKey, defaultZoneId, defaultFormat, translationProvider, mailer, session, ct);
-                        staged++;
-
-                        // M6 (ADR 0076, plan U04) — the F4 inbox-row complement. The M4 email
-                        // above is the *nudge*; the inbox row is the *durable record* (C-M6·5).
-                        // The idempotency key is the §6.3 `notification:event.reminder:{eventId}
-                        // :{date}` shape (D4, F10) — distinct from the M4 email key
-                        // `remind:{eventId}:{userId}`, so the two coexist and each dedups
-                        // independently. `EmitAsync` runs on the same session and does **not**
-                        // commit — the `SaveChangesAsync` below is the single commit (C3). The
-                        // inbox row is stored **unconditionally** (C-M6·7); the conditional
-                        // email is already staged by the M4 path above (the email is the M4
-                        // nudge, not the M6 inbox — the C-M6·5 split). A recipient without a
-                        // profile / email is skipped (no delivery address — the M4 precedent).
-                        // `linkPath` is the event detail page (the same `/events/{id}` the
-                        // event.rsvp + guardian.event.rsvp emitters pass — the inbox renders
-                        // it as a clickable link, so the reminder row — not just its title —
-                        // jumps straight to the event).
-                        if (notifications is not null)
-                        {
-                            await notifications.EmitAsync(
-                                session,
-                                recipientId: userId,
-                                kind: NotificationKinds.EventReminder,
-                                idempotencyKey: $"notification:event.reminder:{ev.Id}:{FormatEventInstant(ev.Start, profile.TimeZone, defaultZoneId, profile.DateFormat, defaultFormat)}",
-                                body: ev.Title,
-                                linkPath: $"/events/{ev.Id}",
-                                ct: ct).ConfigureAwait(false);
-                        }
-                        continue;
-                    }
-
-                    // The managed recipient's own key is never staged (GD3); the
-                    // staging set is one reminder per active helper, each keyed
-                    // `:for:{helperId}` (independently idempotent per helper).
-                    foreach (var helperId in helpersByRecipient[userId])
-                    {
-                        var helperKey = $"remind:{ev.Id}:{userId}:for:{helperId}";
-                        if (existingKeys.Contains(helperKey))
-                            continue;                              // already sent this tick
-                        if (!profiles.TryGetValue(helperId, out var helperProfile)
-                            || string.IsNullOrWhiteSpace(helperProfile?.Email))
-                            continue;                                // no delivery address
-                        await StageReminderEmailAsync(
-                            ev, helperProfile, helperKey, defaultZoneId, defaultFormat, translationProvider, mailer, session, ct);
-                        staged++;
-
-                        // The M6 inbox-row complement for the helper's own inbox —
-                        // the FD6 copy shape (NotificationService's
-                        // CopyForActiveHelpersAsync): one row per helper,
-                        // OnBehalfOfId = the managed account, so the inbox renders
-                        // it "for {name}" (the notifications.for label) and offers
-                        // the switch-to-{name} action. The caller passes
-                        // `onBehalfOfId` explicitly because the emitter's own copy
-                        // lane only fires when the *recipient* is managed — here
-                        // the recipient is the helper. The emitter's own dedup /
-                        // email-kind gate / quiet-hours deferral apply to the
-                        // copy (the helper is a real user — never overridden);
-                        // the `event.reminder` kind's email is M4's (the hand-off
-                        // above already staged it), so the emitter stores the
-                        // row only.
-                        if (notifications is not null)
-                        {
-                            await notifications.EmitAsync(
-                                session,
-                                recipientId: helperId,
-                                kind: NotificationKinds.EventReminder,
-                                idempotencyKey: $"notification:event.reminder:{ev.Id}:{helperKey}",
-                                body: ev.Title,
-                                linkPath: $"/events/{ev.Id}",
-                                onBehalfOfId: userId,
-                                ct: ct).ConfigureAwait(false);
-                        }
-                    }
-                }
-            }
-
-            if (staged > 0)
-                await session.SaveChangesAsync(ct);
+    private static async Task<Dictionary<string, IReadOnlyList<string>>> ResolveHelpersAsync(
+        IUserInfoService? userInfo, IReadOnlyList<string> allUsers,
+        IReadOnlyDictionary<string, Profile> profiles)
+    {
+        var result = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        if (userInfo is null) return result;
+        foreach (var userId in allUsers)
+        {
+            if (profiles.TryGetValue(userId, out var profile) && profile.IsManaged)
+                result[userId] = await userInfo.GetActiveHelpersAsync(userId);
         }
+        return result;
+    }
+
+    private static async Task LoadHelperProfilesAsync(IDocumentStore store,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> helpersByRecipient,
+        Dictionary<string, Profile> profiles, CancellationToken ct)
+    {
+        if (helpersByRecipient.Count == 0) return;
+        var helperIds = helpersByRecipient.Values.SelectMany(v => v)
+            .Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
+        await using var q = store.QuerySession();
+        var helperProfiles = helperIds.Count == 0
+            ? new Dictionary<string, Profile>(StringComparer.Ordinal)
+            : (await q.Query<Profile>().Where(p => helperIds.Contains(p.SubjectId))
+                .ToListAsync(ct)).ToDictionary(p => p.SubjectId, StringComparer.Ordinal);
+        foreach (var kvp in helperProfiles) profiles[kvp.Key] = kvp.Value;
+    }
+
+    private static async Task<HashSet<string>> LoadExistingKeysAsync(IDocumentStore store,
+        IReadOnlyDictionary<string, HashSet<string>> recipientsByEvent,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> helpersByRecipient,
+        CancellationToken ct)
+    {
+        var candidateKeys = recipientsByEvent.SelectMany(kvp => kvp.Value.SelectMany(uid =>
+        {
+            if (!helpersByRecipient.TryGetValue(uid, out var helpers))
+                return new[] { $"remind:{kvp.Key}:{uid}" };
+            return helpers.Select(helperId => $"remind:{kvp.Key}:{uid}:for:{helperId}");
+        })).ToList();
+        if (candidateKeys.Count == 0) return new HashSet<string>(StringComparer.Ordinal);
+        await using var q = store.QuerySession();
+        return (await q.Query<OutboxEmail>().Where(m => candidateKeys.Contains(m.IdempotencyKey))
+            .Select(m => m.IdempotencyKey).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static async Task StageRemindersAsync(IReadOnlyList<Event> candidates,
+        IReadOnlyDictionary<string, HashSet<string>> recipientsByEvent,
+        IReadOnlyDictionary<string, Profile> profiles,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> helpersByRecipient,
+        HashSet<string> existingKeys, string defaultZoneId, string defaultFormat,
+        ITranslationProvider? translationProvider, IMailerStage mailer,
+        Notifications.INotificationEmitter? notifications, IDocumentStore store,
+        CancellationToken ct)
+    {
+        await using var session = store.OpenSession(new Marten.Services.SessionOptions());
+        var staged = 0;
+        foreach (var ev in candidates)
+        foreach (var userId in recipientsByEvent[ev.Id])
+        {
+            helpersByRecipient.TryGetValue(userId, out var helpers);
+            staged += await StageRecipientReminderAsync(ev, userId, helpers, profiles, existingKeys,
+                defaultZoneId, defaultFormat, translationProvider, mailer, notifications, session, ct);
+        }
+        if (staged > 0) await session.SaveChangesAsync(ct);
+    }
+
+    private static async Task<int> StageRecipientReminderAsync(Event ev, string userId,
+        IReadOnlyList<string>? helpers, IReadOnlyDictionary<string, Profile> profiles,
+        HashSet<string> existingKeys, string defaultZoneId, string defaultFormat,
+        ITranslationProvider? translationProvider, IMailerStage mailer,
+        Notifications.INotificationEmitter? notifications, IDocumentSession session,
+        CancellationToken ct)
+    {
+        if (helpers is null)
+            return await StageUnmanagedReminderAsync(ev, userId, profiles, existingKeys,
+                defaultZoneId, defaultFormat, translationProvider, mailer, notifications, session, ct);
+        return await StageManagedRemindersAsync(ev, userId, helpers, profiles, existingKeys,
+            defaultZoneId, defaultFormat, translationProvider, mailer, notifications, session, ct);
+    }
+
+    private static async Task<int> StageUnmanagedReminderAsync(Event ev, string userId,
+        IReadOnlyDictionary<string, Profile> profiles, HashSet<string> existingKeys,
+        string defaultZoneId, string defaultFormat, ITranslationProvider? translationProvider,
+        IMailerStage mailer, Notifications.INotificationEmitter? notifications,
+        IDocumentSession session, CancellationToken ct)
+    {
+        var key = $"remind:{ev.Id}:{userId}";
+        if (existingKeys.Contains(key) || !profiles.TryGetValue(userId, out var profile) ||
+            string.IsNullOrWhiteSpace(profile.Email)) return 0;
+        await StageReminderEmailAsync(ev, profile, key, defaultZoneId, defaultFormat,
+            translationProvider, mailer, session, ct);
+
+        // M6 (ADR 0076, plan U04) — the F4 inbox-row complement. The M4 email
+        // above is the *nudge*; the inbox row is the *durable record*.
+        // The idempotency key is the §6.3 `notification:event.reminder:{eventId}
+        // :{date}` shape (D4, F10) — distinct from the M4 email key
+        // `remind:{eventId}:{userId}`, so the two coexist and each dedups
+        // independently. `EmitAsync` runs on the same session and does **not**
+        // commit — the `SaveChangesAsync` below is the single commit (C3).
+        // The inbox row is stored **unconditionally**; a recipient without a
+        // profile / email is skipped (no delivery address). `linkPath` is the
+        // event detail page, so the reminder row links straight to the event.
+        if (notifications is not null)
+        {
+            var when = FormatEventInstant(ev.Start, profile.TimeZone, defaultZoneId,
+                profile.DateFormat, defaultFormat);
+            await notifications.EmitAsync(session, recipientId: userId,
+                kind: NotificationKinds.EventReminder,
+                idempotencyKey: $"notification:event.reminder:{ev.Id}:{when}", body: ev.Title,
+                linkPath: $"/events/{ev.Id}", ct: ct).ConfigureAwait(false);
+        }
+        return 1;
+    }
+
+    private static async Task<int> StageManagedRemindersAsync(Event ev, string userId,
+        IReadOnlyList<string> helpers, IReadOnlyDictionary<string, Profile> profiles,
+        HashSet<string> existingKeys, string defaultZoneId, string defaultFormat,
+        ITranslationProvider? translationProvider, IMailerStage mailer,
+        Notifications.INotificationEmitter? notifications, IDocumentSession session,
+        CancellationToken ct)
+    {
+        var staged = 0;
+        foreach (var helperId in helpers)
+        {
+            var key = $"remind:{ev.Id}:{userId}:for:{helperId}";
+            if (existingKeys.Contains(key) || !profiles.TryGetValue(helperId, out var profile) ||
+                string.IsNullOrWhiteSpace(profile.Email)) continue;
+            await StageReminderEmailAsync(ev, profile, key, defaultZoneId, defaultFormat,
+                translationProvider, mailer, session, ct);
+            if (notifications is not null)
+                await notifications.EmitAsync(session, recipientId: helperId,
+                    kind: NotificationKinds.EventReminder,
+                    idempotencyKey: $"notification:event.reminder:{ev.Id}:{key}", body: ev.Title,
+                    linkPath: $"/events/{ev.Id}", onBehalfOfId: userId, ct: ct).ConfigureAwait(false);
+            staged++;
+        }
+        return staged;
     }
 
     /// <summary>
     /// Stages one reminder email through the <b>frozen</b>
-    /// <see cref="IMailerStage"/> seam (the C3 envelope, untouched). The
+    /// <see cref="IMailerStage"/> seam (untouched). The
     /// "when" (ADR 0019 / 0020 — the recipient's effective time zone +
     /// date-time format) is resolved once and shared by the email body and the
     /// M6 inbox row's idempotency key; the ADR 0061 subject/body resolve in the

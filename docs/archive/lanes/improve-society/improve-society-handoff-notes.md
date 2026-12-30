@@ -675,3 +675,26 @@ Consumed: **Adaptive** — the two ratchet debts (`SendRemindersAsync` over
 ceiling, `lane_code_hits` drift) are held with explicit `adr:` reasons and
 deferred to a dedicated code-cleanup lane, i.e. we traded a little future
 adaptive headroom for a clean, honest close now.
+
+## The G18 unit (started from `development` `c2f6d6ab`)
+
+**The two deferred debts are resolved.** `SendRemindersAsync` was split into
+candidate loading, recipient/profile/helper resolution, existing-key lookup,
+and per-recipient staging helpers. Its public signature, email and
+notification key shapes, and single-commit behavior are unchanged. The method
+is now **30 lines / CC 9** (previously 151 / 41), so its baselined entry and
+G15 `adr:` exception were removed from `tools/code/code-baseline.json`.
+
+**The lane-code drift was scrubbed.** The post-DX32 raw unit-code references
+were replaced with ADR citations or behavioral descriptions in comments and
+test display text; no executable test data was changed. The live
+`lane_code_hits` count is **12222** (from 12240 at the starting commit), below
+the DX32 floor of 12231. The `adr:` exception was removed from
+`tools/devx/devx-baseline.json`, and the floor now resumes shrink-only at 12222.
+
+**Verification.** `dotnet build Kumunita.slnx -c Debug` — 0 errors.
+`EventReminderServiceTests` (10/10) + `EventReminderHandlerTests` (3/3) pass.
+`devx-check` passes all 14 rules. `code-check` reports **90 violations**, with
+the exact same failure lines as the starting commit; `SendRemindersAsync` is
+no longer reported. The remaining code-gate debt is carried, not silently
+rebaselined.

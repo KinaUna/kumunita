@@ -52,7 +52,7 @@ public static class CommunityVisibility
     // <c>Audience</c> type does not carry the component (it is on the
     // resource — <c>Post.ComponentId</c> / <c>Event.ComponentId</c> / etc.),
     // so this guard cannot distinguish "all communities" from "this specific
-    // community" from the audience alone. R17 treats <c>Community=true</c>
+    // community" from the audience alone. the kiosk-link draft rule treats <c>Community=true</c>
     // as community-visible across all component scopes — the SEC review may
     // tighten this to "the resource's own community" (requiring a per-type
     // guard that reads the resource's <c>ComponentId</c> and checks
@@ -79,7 +79,7 @@ public static class CommunityVisibility
 
     /// <summary>
     /// The draft clause (the ADR 0037 author-only pin extended to the
-    /// kiosk-link surface — IMPROVE-UX R17): in kiosk-link mode a draft is
+    /// kiosk-link surface under ADR 0302 D4): in kiosk-link mode a draft is
     /// denied for the wall viewer (the owner's personal kiosk still shows
     /// their own draft — the caller applies the author branch there). Pure:
     /// the draft flag, taken as <c>bool?</c> so a missing item reads as not

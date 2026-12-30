@@ -357,7 +357,7 @@ public sealed class EditorSubjectBatch2Tests(PostgresFixture fixture)
         // The project detail's associated to-dos + boards feed filters (a feed
         // filter, never a gate): empty pages — NSubstitute's default null would
         // NRE the `.Items` dereference. The list seams live on the sibling
-        // ITodoService / IBoardService (C08 split), not on IProjectService.
+        // ITodoService / IBoardService (ADR 0287), not on IProjectService.
         var todosSeam = Substitute.For<ITodoService>();
         todosSeam.ListTodosAsync(Arg.Any<string?>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<int>(),
                 Arg.Any<bool>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())

@@ -55,7 +55,7 @@ public sealed class GroupPostService : IGroupPostService
     // stores the FD2 pair (`AuthorId` = the managed account, `ActedById` = the
     // helper) and re-checks the live grant's scope per call (invariant C-4) —
     // an action the grant does not carry refuses at the write seam.
-    // **Required** constructor argument (G10 — R4): the per-service
+    // **Required** constructor argument (ADR 0308 D4): the per-service
     // `ResolveActedByIdFallback` copy and the "seam is null" branches are
     // deleted; the seam is supplied by every construction path (the DI
     // registration passes the live scoped instance; the test harnesses compose

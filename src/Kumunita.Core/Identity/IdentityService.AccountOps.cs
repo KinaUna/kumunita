@@ -534,8 +534,7 @@ public partial class IdentityService
     /// admin; <see cref="Kumunita.Core.UserInfo.ManagedDataRequest"/>'s
     /// <c>DecidedById</c>) are deliberately <b>not</b> touched — consistent
     /// with FD7, only the requester / the acted-by marker is pseudonymized.
-    /// Runs on the caller's in-flight <paramref name="session"/> (C3 — no
-    /// commit here; the composer's single <c>SaveChangesAsync</c> does).
+    /// Runs on the caller's in-flight <paramref name="session"/> (one commit at the caller; the composer's single <c>SaveChangesAsync</c> does).
     /// Returns the touched-row count (the log summary's placeholder).
     /// </summary>
     private static async Task<int> PseudonymizeActedByIdAsync(

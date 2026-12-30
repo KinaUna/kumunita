@@ -53,7 +53,7 @@ public sealed class ViaHelperLabelPartialTests
         // GD4 — the "via" label never falls back to an id: the name must be
         // set only from a resolved DisplayName; the unconditional
         // `var _viaHelperName = Model.ActedById;` initialiser and any
-        // else-branch rendering the raw id are gone (the F08 card).
+        // else-branch rendering the raw id are gone.
         var src = Read("src/Kumunita.Web/Views/Shared/_ViaHelper.cshtml");
 
         Assert.DoesNotContain("var _viaHelperName = Model.ActedById;", src);
@@ -71,7 +71,7 @@ public sealed class ViaHelperLabelPartialTests
     {
         // The label shape lives in ONE place: _Byline renders the author
         // stack through <partial name="_ViaHelper" …/>, so the GetProfileAsync
-        // display-name read is gone from _Byline (the F08 resolution moved
+        // display-name read is gone from _Byline (ADR 0308 D4 moved the
         // into the shared label partial).
         var src = Read("src/Kumunita.Web/Views/Shared/_Byline.cshtml");
 

@@ -7,7 +7,7 @@ namespace Kumunita.Web.Views.Shared;
 /// additive acting-as marker (null on the common path — the actor is
 /// themself, the thin-token default, ADR 0308 D9). The partial gates on
 /// <c>ViaHelperLabel.IsViaHelper</c> and resolves the helper's display name
-/// itself (the F08 resolution — one GetProfileAsync read; G09a / GD4: no
+/// itself (one GetProfileAsync read, ADR 0308 D4; no
 /// profile row means no label — the raw subject id is never rendered).
 /// </summary>
 /// <param name="SubjectId">The row's own author/sender subject id (the gate

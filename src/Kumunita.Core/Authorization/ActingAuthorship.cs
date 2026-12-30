@@ -27,7 +27,7 @@ public sealed class ActingAuthorship(
 
         // Not acting: no marker, or the marker names the actor itself — the
         // pair never diverges and the author is themself (the thin-token
-        // default, ADR 0308 D9; no marker ⇒ no grant, F01).
+        // default, ADR 0308 D9; no marker ⇒ no grant).
         if (string.IsNullOrWhiteSpace(marker)
             || string.Equals(marker, actorId, StringComparison.Ordinal))
         {

@@ -293,7 +293,7 @@ public sealed class BylinePartialTests
         // The EventRsvpEntry HelperDisplayName plumbing (the controller-
         // resolved RSVP marker, ADR 0308 D4 — EventEditorModel.cs + its two
         // RSVP-list views) is the justified survivor set: it is not
-        // BylineModel plumbing and F08 does not touch it.
+        // BylineModel plumbing and is not part of the shared helper-label seam.
         Assert.Equal(
             new[]
             {

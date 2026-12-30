@@ -53,7 +53,7 @@ public sealed class GroupMessagingService : IGroupMessagingService
     // pair (`SenderId` = the managed account, `ActedById` = the helper) and
     // re-checks the live grant's scope per call (invariant C-4) — an action the
     // grant does not carry refuses at the write seam. **Required** constructor
-    // argument (G10 — R4): the per-service `ResolveActedByIdFallback` copy and
+    // argument (ADR 0308 D4): the per-service `ResolveActedByIdFallback` copy and
     // the "seam is null" branches are deleted; the seam is supplied by every
     // construction path (the DI registration passes the live scoped instance;
     // the test harnesses compose the same `ActingAuthorship` over the marker +
