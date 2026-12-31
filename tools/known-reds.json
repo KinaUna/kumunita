@@ -1,89 +1,179 @@
 {
   "version": 1,
-  "comment": "The known-red ledger (R5). One entry per known failing test id, with the commit where it FIRST went red (proved, not assumed — pickaxe `git log --all --reverse -S '<id>' -- tests/`, then verified against a baseline worktree run at 19b31b0f on 2026-12-24). tools/check.ps1 prints any failing test id NOT listed here as 'new'. The ledger annotates output; it does not change the exit code (that is a later unit's decision).",
+  "comment": "The known-red ledger (R5, J2 re-proof 2026-12-31). One entry per known failing test id, with the commit where it FIRST went red (proved by pickaxe `git log --all --reverse -S '<id>' -- tests/`, then run at head f5ba1adf). tools/check.ps1 prints any failing test id NOT listed here as 'new'. The ledger annotates output; it does not change the exit code (that is a later unit's decision). J2 verdict: 7 of 8 entries are still red at head (re-proved); the SentryBreadcrumbPiiTests flake is green in 4/4 isolated runs but stays annotated (intermittent, not proved-fixed). No entry was removed on faith.",
   "reds": [
     {
       "id": "Kumunita.Web.Tests.SecGate.DataClassCoverageTests.EveryResidentExportType_IsInUserScopeInventory",
       "step": "web",
       "firstRed": "20d04311",
-      "ownerLane": "improve-sec (IS24)"
+      "ownerLane": "improve-sec (IS24)",
+      "note": "J2 re-proved 2026-12-31 (head f5ba1adf): still RED at head; first-red 20d04311 confirmed by pickaxe(tests/)."
     },
     {
       "id": "Kumunita.Web.Tests.SecGate.DataClassCoverageTests.EveryDeleteOrPseudonymizeType_IsHandledByAnEraser",
       "step": "web",
       "firstRed": "20d04311",
-      "ownerLane": "improve-sec (IS24)"
+      "ownerLane": "improve-sec (IS24)",
+      "note": "J2 re-proved 2026-12-31 (head f5ba1adf): still RED at head; first-red 20d04311 confirmed by pickaxe(tests/)."
     },
     {
       "id": "Kumunita.Web.Tests.SentryBreadcrumbPiiTests.InformationLog_IsNotABreadcrumb",
       "step": "web",
       "firstRed": "d0af3b71",
       "ownerLane": "improve-sec (IS05)",
-      "note": "Intermittent under full-parallel load (the harness does not await Sentry's async BeforeSend capture); red at the 19b31b0f baseline run, green in the 294daa14 run — a pre-existing flake, not a lane regression."
+      "note": "J2 re-proof 2026-12-31 (head f5ba1adf): GREEN in 4/4 isolated runs at head (the harness's async Sentry BeforeSend capture race did not reproduce); first-red d0af3b71 re-proved by pickaxe. Kept as a flake watch, not removed — the round-3 rule removes only a proved-green entry; this one is green-at-head but intermittent, so it stays annotated, not deleted."
     },
     {
       "id": "Kumunita.Core.Tests.EmbeddedResourceParityTests.EveryEnKeyExistsInLanguage_OrIsListedIntentionallyMissing",
       "step": "core",
       "firstRed": "196a3419",
-      "ownerLane": "improve-code (C02); the fr parameterisation red dates from the improve-society translation lanes"
+      "ownerLane": "improve-code (C02); the fr parameterisation red dates from the improve-society translation lanes",
+      "note": "J2 re-proved 2026-12-31 (head f5ba1adf): still RED at head (fr / de+fr+da parameterisations); first-red 196a3419 confirmed by pickaxe(tests/)."
     },
     {
       "id": "Kumunita.Core.Tests.EmbeddedResourceParityTests.NoKeyIsDefinedInMoreThanOneSurfaceFile",
       "step": "core",
       "firstRed": "196a3419",
-      "ownerLane": "improve-code (C02); the de/fr/da parameterisation reds date from the improve-society translation lanes"
+      "ownerLane": "improve-code (C02); the de/fr/da parameterisation reds date from the improve-society translation lanes",
+      "note": "J2 re-proved 2026-12-31 (head f5ba1adf): still RED at head (fr / de+fr+da parameterisations); first-red 196a3419 confirmed by pickaxe(tests/)."
     },
     {
       "id": "Kumunita.Core.Tests.KnownTranslationKeys_ParityTests.FrValues_Keys_Match_AllKeys_Exactly_NoEmptyValues",
       "step": "core",
       "display": "FrValues keys exactly match AllKeys",
       "firstRed": "2506b836",
-      "ownerLane": "localization (LS U03)"
+      "ownerLane": "localization (LS U03)",
+      "note": "J2 re-proved 2026-12-31 (head f5ba1adf): still RED at head; first-red 2506b836 confirmed by pickaxe(tests/)."
     },
     {
       "id": "Kumunita.Core.Tests.Localization.UnreviewedKeysLoaderTests.Generated_Lists_Cover_The_En_Universe",
       "step": "core",
       "display": "Generated lists hold exactly the en universe",
       "firstRed": "213b034d",
-      "ownerLane": "improve-society (I15)"
+      "ownerLane": "improve-society (I15)",
+      "note": "J2 re-proved 2026-12-31 (head f5ba1adf): still RED at head; first-red 213b034d confirmed by pickaxe(tests/)."
     },
     {
       "id": "Kumunita.Core.Tests.LS_U04_SeederTests.U04_Completeness_100Percent_ForDeFrDa",
       "step": "core",
       "display": "U04 the completeness view is 100% present",
       "firstRed": "6b08c1fe",
-      "ownerLane": "localization (LS U04)"
+      "ownerLane": "localization (LS U04)",
+      "note": "J2 re-proof 2026-12-31 (head f5ba1adf): still RED at head. The ledger's firstRed 6b08c1fe is the commit that introduced the method under its OLD name (U04_Completeness_100Percent_ForDeAndFr); the name was renamed to ...ForDeFrDa in d9b56078 (the Danish baseline commit), which is what pickaxe(tests/) now reports for the current id. Both are ancestors of head; the red is pre-existing either way."
     }
   ],
   "stepShapes": {
-    "comment": "The non-test gate shapes that FAIL on every check.ps1 -Fast run today, each first-red commit resolved on 2026-12-24 against the 19b31b0f baseline worktree. check.ps1 annotates a failing step whose 'why' matches a shape below; an unrecognised failing step is printed as 'new'. Report, don't rebaseline.",
     "comment": "G15 (item 2): the `shape` strings are the LIVE gate failure categories (the stable part of each [FAIL]/`- ` line, counts stripped). A gate step's failure line is [known] when it matches one of these, [new] when it matches none. The first-red provenance below is the ledger's existing claim (pre-existing, not individually pickaxed) — G15 records that the code-family first-reds are not individually proven, so they are the annotation's 'known' bucket for the pre-existing ratchet debt rather than claimed as verified.",
     "docs": [
-      { "shape": "front-matter on every doc", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "archive lanes (pre-existing)" },
-      { "shape": "ADR ≤250 lines", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
-      { "shape": "zero broken relative .md links", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
-      { "shape": "every living doc reachable from an entry page", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
-      { "shape": "archive frozen", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing)" },
-      { "shape": "ADR index drift", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "docs gate (pre-existing; missing 0305/0306)" }
+      {
+        "shape": "front-matter on every doc",
+        "firstRed": "unknown — predates 19b31b0f; plan question, not guessed",
+        "ownerLane": "archive lanes (pre-existing)"
+      },
+      {
+        "shape": "ADR ≤250 lines",
+        "firstRed": "unknown — predates 19b31b0f; plan question, not guessed",
+        "ownerLane": "docs gate (pre-existing)"
+      },
+      {
+        "shape": "zero broken relative .md links",
+        "firstRed": "unknown — predates 19b31b0f; plan question, not guessed",
+        "ownerLane": "docs gate (pre-existing)"
+      },
+      {
+        "shape": "every living doc reachable from an entry page",
+        "firstRed": "unknown — predates 19b31b0f; plan question, not guessed",
+        "ownerLane": "docs gate (pre-existing)"
+      },
+      {
+        "shape": "archive frozen",
+        "firstRed": "unknown — predates 19b31b0f; plan question, not guessed",
+        "ownerLane": "docs gate (pre-existing)"
+      },
+      {
+        "shape": "ADR index drift",
+        "firstRed": "unknown — predates 19b31b0f; plan question, not guessed",
+        "ownerLane": "docs gate (pre-existing; missing 0305/0306)"
+      }
     ],
     "code": [
-      { "shape": "NEW boundary violation", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "boundary edge grew", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "NEW file over ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "NEW view over ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "NEW class public methods over ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "NEW interface methods over ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "NEW method over line ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "NEW method over CC ceiling", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "grew past baseline", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "method grew past baseline max lines", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "method grew past baseline max cc", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "stale method baseline", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing ratchet debt)" },
-      { "shape": "controller on Marten without an allowlist entry", "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)", "ownerLane": "code gate (pre-existing; ModerationController)" }
+      {
+        "shape": "NEW boundary violation",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "boundary edge grew",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "NEW file over ceiling",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "NEW view over ceiling",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "NEW class public methods over ceiling",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "NEW interface methods over ceiling",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "NEW method over line ceiling",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "NEW method over CC ceiling",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "grew past baseline",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "method grew past baseline max lines",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "method grew past baseline max cc",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "stale method baseline",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing ratchet debt)"
+      },
+      {
+        "shape": "controller on Marten without an allowlist entry",
+        "firstRed": "unknown — predates 19b31b0f; per-line first-red NOT pickaxed (G15 records this honestly)",
+        "ownerLane": "code gate (pre-existing; ModerationController)"
+      }
     ],
     "devx": [
-      { "shape": "code-map", "firstRed": "unknown — predates 19b31b0f; plan question, not guessed", "ownerLane": "devx gate (pre-existing; regenerate with pwsh tools/devx/code-map.ps1)" },
-      { "shape": "lane-codes-ratchet", "firstRed": "unknown — predates 19b31b0f; the 12231 floor's per-code provenance is NOT individually pickaxed (G15 records this honestly)", "ownerLane": "devx gate (pre-existing; the 12231 baseline)" }
+      {
+        "shape": "code-map",
+        "firstRed": "unknown — predates 19b31b0f; plan question, not guessed",
+        "ownerLane": "devx gate (pre-existing; regenerate with pwsh tools/devx/code-map.ps1)"
+      },
+      {
+        "shape": "lane-codes-ratchet",
+        "firstRed": "unknown — predates 19b31b0f; the 12231 floor's per-code provenance is NOT individually pickaxed (G15 records this honestly)",
+        "ownerLane": "devx gate (pre-existing; the 12231 baseline)"
+      }
     ]
   }
 }
