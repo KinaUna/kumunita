@@ -2374,12 +2374,24 @@ public static class SampleDataSeeder
                 inventoryByName[sampleItem.Name] = itemId;
             }
             // Usage records — (itemId, borrowerId, note) match; skip an existing one.
+            // The DB enforces a unique partial index inv_uidx_item_open on (ItemId) WHERE
+            // CheckedInAt IS NULL — at most ONE open checkout per item. A warm re-run must
+            // not append a second open record for an item that already has one, or the
+            // SaveChangesAsync batch trips the index and crashes the boot (the seeder runs
+            // in-process at startup). Track open checkouts per item and skip the insert when
+            // one already exists.
             var haveCheckouts = existingCheckouts.Where(c => c.ItemId == itemId)
                 .Select(c => (c.BorrowerId, c.Note)).ToHashSet();
+            bool itemHasOpenCheckout = existingCheckouts.Any(c => c.ItemId == itemId && c.CheckedInAt is null);
             foreach (var co in sampleItem.Checkouts)
             {
                 var borrowerId = usersByEmail[co.BorrowerEmail].Id;
                 if (haveCheckouts.Contains((borrowerId, co.Note))) continue;
+                // Skip an OPEN checkout when the item already has one open record — the
+                // unique partial index would refuse the second (23505). Closed records are
+                // always safe to append.
+                bool isOpenRecord = co.CheckedInDaysAgo is null;
+                if (isOpenRecord && itemHasOpenCheckout) continue;
                 session.Store(new InventoryCheckout
                 {
                     Id = Id(),
@@ -2390,6 +2402,7 @@ public static class SampleDataSeeder
                     Note = co.Note,
                 });
                 haveCheckouts.Add((borrowerId, co.Note));
+                if (isOpenRecord) itemHasOpenCheckout = true;
             }
         }
 
