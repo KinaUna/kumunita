@@ -1,12 +1,12 @@
 ---
 id: start-improve-society-g-prompt-g10
 title: "Prompt: IMPROVE-SOCIETY round 3 — next unit (G10)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-24
@@ -31,7 +31,7 @@ established — do not re-derive it.
 
 Read the plan's **GD1, the G10 row, and Rules**, then only these files:
 
-- `docs/plans-milestones/plan-improve-society-g.md` — the plan row + rules.
+- `docs/archive/lanes/improve-society/plan-improve-society-g.md` — the plan row + rules.
 - `grep -rn ResolveActedByIdFallback src` — every fallback site to delete.
   The plan row says nine; the F02 count finding recorded **9 definition
   sites in 9 files** (PostService, GroupPostService, AnnouncementService

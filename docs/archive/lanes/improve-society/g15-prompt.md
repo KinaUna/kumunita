@@ -1,12 +1,12 @@
 ---
 id: g15-prompt
 title: "Prompt: IMPROVE-SOCIETY round 4 — G15, close verification and code-ratchet debt"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g-remediation.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g-remediation.md
   - docs/adr/0308-managed-accounts-and-helpers.md
   - docs/philosophy/in-code.md
   - docs/dev/testing-and-ci.md
@@ -36,7 +36,7 @@ You are working in the Kumunita repository (`.NET 10`; Marten + Wolverine;
 server-rendered Razor). Start from `development`; **note the commit you start
 from** in the commit body (G14 closed at `2c0b5490`, plans at `9bd3a14e`).
 The governing lens is
-[`docs/philosophy/in-code.md`](../philosophy/in-code.md): the ratchet only
+[`docs/philosophy/in-code.md`](../../../philosophy/in-code.md): the ratchet only
 goes down, and a red must be **explained** (first-red + owner) or **fixed** —
 never silently rebaselined.
 
@@ -83,13 +83,13 @@ silent rebaseline.
   boundary-edge ceilings), `tools/devx/devx-check.ps1` +
   `tools/devx/devx-baseline.json` (the `lane-codes-ratchet` floor and the
   `code-map` freshness rule), and the comment rule in
-  [`docs/philosophy/in-code.md`](../philosophy/in-code.md) (§ the ratchet /
+  [`docs/philosophy/in-code.md`](../../../philosophy/in-code.md) (§ the ratchet /
   the split / the comment).
 - The G09a/G09b no-id / no-"via"-label tests (grep `ViaHelperLabel`, `Byline`,
   `ActedById` under `tests/`) — the source-only pins that G15 item 4 must
   back with rendered-HTML evidence.
 - The G14 handoff entry (the
-  [`improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md)
+  [`improve-society-handoff-notes.md`](improve-society-handoff-notes.md)
   § The G14 round) — the carried-reds ledger and the out-of-scope findings
   G14 recorded for G15 to own.
 

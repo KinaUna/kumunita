@@ -1,13 +1,13 @@
 ---
 id: g07d-prompt
 title: "Prompt: IMPROVE-SOCIETY round 3 — events & announcements edit/cancel/delete (G07d)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
-  - docs/plans-milestones/g07c-prompt.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/g07c-prompt.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-22

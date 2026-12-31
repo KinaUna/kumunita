@@ -1,12 +1,12 @@
 ---
 id: g16-prompt
 title: "Prompt: IMPROVE-SOCIETY round 4 — G16, the close documentation and the re-cold-read"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g-remediation.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g-remediation.md
   - docs/adr/0308-managed-accounts-and-helpers.md
   - docs/philosophy/in-code.md
   - docs/dev/testing-and-ci.md
@@ -37,7 +37,7 @@ You are working in the Kumunita repository (`.NET 10`; Marten + Wolverine;
 server-rendered Razor). Start from `development`; **note the commit you start
 from** in the commit body (G15 closed at `019bd62f`; the round-4 plan and the
 G12–G15 prompts are at `9bd3a14e` / `cb6ca6a4`). The governing lens is
-[`docs/philosophy/in-code.md`](../philosophy/in-code.md): this is a close unit,
+[`docs/philosophy/in-code.md`](../../../philosophy/in-code.md): this is a close unit,
 so the rule that governs it is **the close is a record of what is true, not a
 claim** — docs and code must agree, the flip happens only if the work ships, and
 the cold read must pass or be honestly held with a named owner.
@@ -70,7 +70,7 @@ start:
   Definition of DoD have not been reconciled with what shipped.** G16 records
   the outcome against the delivered behaviour.
 - **The close flip has not been done.** `WhatsNew.cs` (the version history, ADR
-  [0110](../adr/0110-platform-versioning-and-whats-new.md), pinned by
+  [0110](../../../adr/0110-platform-versioning-and-whats-new.md), pinned by
   `WhatsNewTests.cs`) and `Milestones.cs` (the canonical home-page roadmap,
   pinned by `MilestonesTests.cs`) do not yet carry this lane's shipped version;
   the status/architecture notes and the ADR index may need the named-lane
@@ -84,14 +84,14 @@ start:
 - `docs/adr/0308-managed-accounts-and-helpers.md` — the decisions D1–D5 (and the
   D8/D9/GD1 extensions) it records; where the round-4 changes land against them,
   and the stale `related:` link to fix.
-- `docs/plans-milestones/plan-improve-society-g-remediation.md` — the G16 unit,
+- `docs/archive/lanes/improve-society/plan-improve-society-g-remediation.md` — the G16 unit,
   the verification matrix, and the close review / Definition of DoD this unit
   must satisfy.
 - `src/Kumunita.Web/WhatsNew.cs` and `src/Kumunita.Web/Milestones.cs` — the
   close-flip surfaces (the version history head and the canonical roadmap), and
   their pin tests `WhatsNewTests.cs` / `MilestonesTests.cs`.
 - The **G15 handoff entry** (the
-  [`improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md)
+  [`improve-society-handoff-notes.md`](improve-society-handoff-notes.md)
   § The G15 round) — the delivered behaviour and the two `adr:` ratchet
   exceptions G15 recorded, so the close records evidence, not implementation
   claims.

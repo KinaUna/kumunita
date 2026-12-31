@@ -1,9 +1,9 @@
 ---
 id: g17-flaky-acting-seam
 title: "Prompt — G17, the flaky acting-seam core test"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related: [
     "docs/adr/0308-managed-accounts-and-helpers.md",

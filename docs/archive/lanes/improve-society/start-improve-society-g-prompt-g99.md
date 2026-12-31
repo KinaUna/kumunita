@@ -1,12 +1,12 @@
 ---
 id: start-improve-society-g-prompt-g99
 title: "Prompt: IMPROVE-SOCIETY round 3 — next unit (G99)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-25
@@ -31,7 +31,7 @@ established — do not re-derive it.
 
 Read the plan's **the G99 row and Rules**, then only these files:
 
-- `docs/plans-milestones/plan-improve-society-g.md` — the G99 row + rules +
+- `docs/archive/lanes/improve-society/plan-improve-society-g.md` — the G99 row + rules +
   the Definition of Done.
 - The handoff note's F99/G06 sections
   (`docs/archive/lanes/improve-society/improve-society-handoff-notes.md`) —

@@ -1,15 +1,15 @@
 ---
 id: g19-close-remediation
 title: "Prompt — G19, finish the round-4 remediation close"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related: [
-    "docs/plans-milestones/plan-improve-society-g-remediation.md",
-    "docs/plans-milestones/plan-improve-society-g.md",
-    "docs/plans-milestones/g17-flaky-acting-seam-prompt.md",
-    "docs/plans-milestones/g18-prompt.md",
+    "docs/archive/lanes/improve-society/plan-improve-society-g-remediation.md",
+    "docs/archive/lanes/improve-society/plan-improve-society-g.md",
+    "docs/archive/lanes/improve-society/g17-flaky-acting-seam-prompt.md",
+    "docs/archive/lanes/improve-society/g18-prompt.md",
     "docs/adr/0308-managed-accounts-and-helpers.md",
     "docs/archive/lanes/improve-society/improve-society-handoff-notes.md",
     "docs/philosophy/in-code.md",
@@ -76,12 +76,12 @@ Read these, plus anything they explicitly link to:
 - `AGENTS.md`, `README.md`, `docs/dev/branch-flow.md`, and
   `docs/DOCS-CONVENTIONS.md` — repository shape, branch flow and documentation
   rules.
-- `docs/plans-milestones/plan-improve-society-g-remediation.md` — the plan whose
+- `docs/archive/lanes/improve-society/plan-improve-society-g-remediation.md` — the plan whose
   close you are finishing, including its verification matrix and DoD.
-- `docs/plans-milestones/plan-improve-society-g.md` — the original round-3 plan;
+- `docs/archive/lanes/improve-society/plan-improve-society-g.md` — the original round-3 plan;
   G16 requires its status, inventory scope and DoD to agree with delivered work.
-- `docs/plans-milestones/g17-flaky-acting-seam-prompt.md` and
-  `docs/plans-milestones/g18-prompt.md` — the follow-up contracts and scope
+- `docs/archive/lanes/improve-society/g17-flaky-acting-seam-prompt.md` and
+  `docs/archive/lanes/improve-society/g18-prompt.md` — the follow-up contracts and scope
   guards. Do not treat either prompt as evidence of implementation.
 - `docs/archive/lanes/improve-society/improve-society-handoff-notes.md` — the
   G15, G16 and G18 entries and their exact gate/cold-read evidence.

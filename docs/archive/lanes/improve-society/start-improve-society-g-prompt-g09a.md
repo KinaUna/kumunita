@@ -1,12 +1,12 @@
 ---
 id: start-improve-society-g-prompt-g09a
 title: "Prompt: IMPROVE-SOCIETY round 3 — next unit (G09a)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-23
@@ -29,7 +29,7 @@ announcements (`7494ec65`), projects family (`73fc9c97`), Web batch 1
 
 Read the plan's **GD4, the G09a row, and Rules**, then only these files:
 
-- `docs/plans-milestones/plan-improve-society-g.md` — the plan row + rules.
+- `docs/archive/lanes/improve-society/plan-improve-society-g.md` — the plan row + rules.
 - `src/Kumunita.Web/Views/Shared/_ViaHelper.cshtml` — the fallback to
   remove: the name is initialised to the raw `Model.ActedById` and only
   replaced when a profile resolves; the header comment states "The raw

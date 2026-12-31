@@ -1,12 +1,12 @@
 ---
 id: start-improve-society-g-prompt-g08
 title: "Prompt: IMPROVE-SOCIETY round 3 — next unit (G08)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-23
@@ -28,7 +28,7 @@ The **Core** seam pattern is established — do not re-derive it.
 
 Read the plan's **GD3, the G08 row, and Rules**, then only these files:
 
-- `docs/plans-milestones/plan-improve-society-g.md` — the plan row + rules.
+- `docs/archive/lanes/improve-society/plan-improve-society-g.md` — the plan row + rules.
 - `src/Kumunita.Core/Events/EventReminderService.cs` (~120-230) — the
   reminder staging lane to change.
 - `src/Kumunita.Core/UserInfo/IUserInfoService.cs` — `GetActiveHelpersAsync`

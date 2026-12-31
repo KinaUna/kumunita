@@ -1,12 +1,12 @@
 ---
 id: plan-improve-society-g-remediation
 title: "Follow-up: IMPROVE-SOCIETY round 3 — restore the integrated managed-helper workflows"
-tier: living
+tier: archive
 kind: plan
-status: accepted
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
   - docs/adr/0308-managed-accounts-and-helpers.md
   - docs/philosophy/in-code.md
@@ -55,7 +55,7 @@ integration failures rather than a reason to rewrite those parts:
 - The G09a test is a structural source pin, not the requested rendered-HTML
   test; the plan and ADR also need a final parity pass.
 
-The governing lens is [`in-code.md`](../philosophy/in-code.md): public contracts
+The governing lens is [`in-code.md`](../../../philosophy/in-code.md): public contracts
 are permanent integration cost, semantic seams need integration tests, audit is
 a feedback loop, and a component's green tests do not prove the whole workflow.
 

@@ -1,9 +1,9 @@
 ---
 id: finish-improve-society-fix-prompt
 title: "Prompt: IMPROVE-SOCIETY fix round — finish the held close (F99 defects + archive)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society-fix.md

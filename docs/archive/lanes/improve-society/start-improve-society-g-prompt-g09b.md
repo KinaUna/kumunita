@@ -1,12 +1,12 @@
 ---
 id: start-improve-society-g-prompt-g09b
 title: "Prompt: IMPROVE-SOCIETY round 3 — next unit (G09b)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-24
@@ -29,7 +29,7 @@ reminders to helpers (`d44a32e6`), the via-label's no-fallback contract
 
 Read the plan's **GD4, GD5, the G09b row, and Rules**, then only these files:
 
-- `docs/plans-milestones/plan-improve-society-g.md` — the plan row + rules.
+- `docs/archive/lanes/improve-society/plan-improve-society-g.md` — the plan row + rules.
 - `src/Kumunita.Core/Identity/IdentityService.AccountOps.cs` — the erasure
   path (`DeleteAccountAsync`, ~300-380): the field-level pass goes beside
   `PseudonymizeAuditRowsAsync`.

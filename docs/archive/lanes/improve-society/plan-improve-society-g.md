@@ -1,9 +1,9 @@
 ---
 id: plan-improve-society-g
 title: "Plan: IMPROVE-SOCIETY round 3 — close the edit, reminder and erasure seams"
-tier: living
+tier: archive
 kind: plan
-status: accepted
+status: done
 audiences: [developer, agent]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society-fix.md
@@ -45,7 +45,7 @@ continue after G01–G06 of the fix round.
 ## Rules for every G unit (one place — prompts link here)
 
 The fix round's rules apply unchanged
-([`plan-improve-society-fix.md`](../../archive/lanes/improve-society/plan-improve-society-fix.md#rules-for-every-f-unit-one-place--prompts-link-here)):
+([`plan-improve-society-fix.md`](plan-improve-society-fix.md#rules-for-every-f-unit-one-place--prompts-link-here)):
 
 - one commit
 - ≤ ~5 files plus tests

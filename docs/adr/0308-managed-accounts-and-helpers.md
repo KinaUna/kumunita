@@ -9,8 +9,8 @@ status: accepted
 audiences: [developer, agent, community-admin]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society.md
-  - docs/plans-milestones/plan-improve-society-g.md
-  - docs/plans-milestones/plan-improve-society-g-remediation.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g-remediation.md
   - docs/adr/0001-core-stack-and-identity-model.md
   - docs/adr/0028-guardian-controls-account-scope-supervision.md
   - docs/adr/0141-guardian-community-approval-lane.md

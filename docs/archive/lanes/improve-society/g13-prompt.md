@@ -1,13 +1,13 @@
 ---
 id: g13-prompt
 title: "Prompt: IMPROVE-SOCIETY round 4 — G13, align the Web write pre-gates with the service editor"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g-remediation.md
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g-remediation.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
   - docs/philosophy/in-code.md
 lane: improve-society
@@ -35,7 +35,7 @@ updated: 2026-12-25
 You are working in the Kumunita repository (`.NET 10`; Marten + Wolverine;
 server-rendered Razor). Start from `development`; **note the commit you start
 from** in the commit body (G12 is `f231c1b0`). The governing lens is
-[`docs/philosophy/in-code.md`](../philosophy/in-code.md): a public contract is
+[`docs/philosophy/in-code.md`](../../../philosophy/in-code.md): a public contract is
 permanent integration cost, a semantic seam needs an integration test, audit
 is a feedback loop, and a component's green tests do not prove the workflow.
 
@@ -100,7 +100,7 @@ authoritative gate and the **one** audit owner.
   `CanActForAsync`/`AppendEditAuditAsync` substitute pins. Cross the
   **controller → service** seam here, as the batch render tests already do.
 - The "Round-3 consequences" section of
-  [`docs/adr/0308-managed-accounts-and-helpers.md`](../adr/0308-managed-accounts-and-helpers.md)
+  [`docs/adr/0308-managed-accounts-and-helpers.md`](../../../adr/0308-managed-accounts-and-helpers.md)
   — GD1 (the action that created an item covers changing it) and GD2 (the
   editor seam owns the audit; the lane keeps its author comparison inline).
 

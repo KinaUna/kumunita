@@ -1,12 +1,12 @@
 ---
 id: start-improve-society-g-prompt-g11
 title: "Prompt: IMPROVE-SOCIETY round 3 — next unit (G11)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-24
@@ -32,7 +32,7 @@ The pattern is established — do not re-derive it.
 
 Read the plan's **the G11 row and Rules**, then only these files:
 
-- `docs/plans-milestones/plan-improve-society-g.md` — the G11 row + rules
+- `docs/archive/lanes/improve-society/plan-improve-society-g.md` — the G11 row + rules
   (incl. the "pre-existing must be proved" rule).
 - `tools/check.ps1` — the gate loop whose output you will extend.
 - The handoff note's "Known reds" section

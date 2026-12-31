@@ -1,9 +1,9 @@
 ---
 id: g18-ratchet-debt
 title: "Prompt — G18, the code ratchet debt G15 deferred"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related: [
     "docs/adr/0308-managed-accounts-and-helpers.md",

@@ -1,13 +1,13 @@
 ---
 id: g07b-prompt
 title: "Prompt: IMPROVE-SOCIETY round 3 — posts and replies edit/delete (G07b)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
-  - docs/plans-milestones/start-improve-society-g-prompt.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/start-improve-society-g-prompt.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-22
@@ -43,7 +43,7 @@ implements **G07b only**. If G07b needs a change beyond its scope
 - `src/Kumunita.Core/Posts/PostService.cs` — grep `IsAuthorAsync`: the four author-only call sites (post edit, reply edit, post delete, reply delete) plus the now-orphaned private wrapper. The write-lane `SEC-READ:` comments mark the load+compare sites.
 - `tests/Kumunita.Core.Tests/Posts/ActedByIdWriteLaneTests.cs` — the harness to mirror (fresh scratch Postgres per test, real `UserInfoService`, `CreateGrantAsync` with a narrowed `scope:`).
 - `tests/Kumunita.Core.Tests/Authorization/ActingAuthorshipTests.cs` — the G07a seam tests: the exact Allow/Deny row assertions to reuse.
-- The "Round-3 consequences" section of [`docs/adr/0308-managed-accounts-and-helpers.md`](../adr/0308-managed-accounts-and-helpers.md) — GD1/GD2 as decided.
+- The "Round-3 consequences" section of [`docs/adr/0308-managed-accounts-and-helpers.md`](../../../adr/0308-managed-accounts-and-helpers.md) — GD1/GD2 as decided.
 - The plan's G07b row and the Rules.
 
 ## The unit — G07b: posts and replies resolve the editor (GD1)

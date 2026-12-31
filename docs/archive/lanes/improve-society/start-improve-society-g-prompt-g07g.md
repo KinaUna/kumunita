@@ -1,12 +1,12 @@
 ---
 id: start-improve-society-g-prompt-g07g
 title: "Prompt: IMPROVE-SOCIETY round 3 — next unit (G07g)"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
 lane: improve-society
 updated: 2026-12-23
@@ -30,7 +30,7 @@ unit.
 
 Read the plan's **GD1/GD2, the G07g row, and Rules**, then only these files:
 
-- `docs/plans-milestones/plan-improve-society-g.md` — the plan row + rules.
+- `docs/archive/lanes/improve-society/plan-improve-society-g.md` — the plan row + rules.
 - `src/Kumunita.Web/Security/EditorSubject.cs` — the **one** shared helper
   G07f landed (`For` = marker-only posture, `ForAsync` = the
   grant-bearing shape through `IActingAuthorship.ResolveEditorAsync`).

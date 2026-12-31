@@ -1,13 +1,13 @@
 ---
 id: g14-prompt
 title: "Prompt: IMPROVE-SOCIETY round 4 — G14, prove the scheduled reminder reaches the helper"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-g-remediation.md
-  - docs/plans-milestones/plan-improve-society-g.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g-remediation.md
+  - docs/archive/lanes/improve-society/plan-improve-society-g.md
   - docs/adr/0308-managed-accounts-and-helpers.md
   - docs/philosophy/in-code.md
   - docs/dev/testing-and-ci.md
@@ -34,7 +34,7 @@ updated: 2026-12-25
 You are working in the Kumunita repository (`.NET 10`; Marten + Wolverine;
 server-rendered Razor). Start from `development`; **note the commit you start
 from** in the commit body (G13 is `c2e6b35c`). The governing lens is
-[`docs/philosophy/in-code.md`](../philosophy/in-code.md): a component's green
+[`docs/philosophy/in-code.md`](../../../philosophy/in-code.md): a component's green
 tests do not prove the workflow — the scheduled path, the running job, and the
 delivered mail **are** the workflow.
 
@@ -87,7 +87,7 @@ owner, evidence, and next action for it.
   — any reminder-related red you inherit; prove what is carried before
   calling it pre-existing.
 - The "Round-3 consequences" section of
-  [`docs/adr/0308-managed-accounts-and-helpers.md`](../adr/0308-managed-accounts-and-helpers.md)
+  [`docs/adr/0308-managed-accounts-and-helpers.md`](../../../adr/0308-managed-accounts-and-helpers.md)
   — the reminder is part of the managed-account contract (the helper is the
   recipient; the managed account is the label, never a `.invalid` address).
 
