@@ -10,7 +10,7 @@ related:
   - docs/DOCS-CONVENTIONS.md
   - docs/archive/lanes/improve-sec/plan-improve-sec.md
   - docs/archive/lanes/improve-sec/improve-sec-handoff-notes.md
-updated: 2026-11-09
+updated: 2026-12-31
 ---
 
 > **Abstract:** where the *current* lane's register and in-progress unit plans
@@ -40,6 +40,16 @@ to live here are in
   empty when the current milestone is between units or just closed.
 
 ## Current in-progress lane
+
+**IMPROVE-SOCIETY round 6 (the `J` round) — proposed (2026-12-31)** — an
+independent verification round, measured from `development` `3c7ac44a`:
+[`plan-improve-society-j.md`](plan-improve-society-j.md) is the register and
+[`j00-cold-start-prompt.md`](j00-cold-start-prompt.md) the cold-start prompt.
+Its scope is the held evidence round 5 left: re-drive the round-3
+edit/erasure journeys live (J1), re-prove the known-red ledger against its
+first-red commits (J2), ask the scales B–D question (J3), close at J99 with
+the verdict in the handoff. It is a verification round — its deliverable is
+evidence, not code (JD1); any defect it finds opens round 7.
 
 **IMPROVE-SOCIETY round 5 (the `H` round) — shipped and closed at H99 (2026-12-31)** — [`plan-improve-society-h.md`](plan-improve-society-h.md) is the register; the cold-start prompt is [`h00-cold-start-prompt.md`](h00-cold-start-prompt.md) and the next-round prompt is [`h00b-cold-start-prompt.md`](h00b-cold-start-prompt.md). H01a/H01b closed N1 (check-in as the managed person, HD1), H02 re-based `bare_status` 721→725 (HD3), H04 fixed the lane-owned `SecurityTxtResponseTests` red, H03 enforced the UX gate in CI + added `ux`/`society` steps to `tools/check.ps1` (HD2, Per 2026-12-31), and the H99 cold read passed on a running instance. The closing log is the H-round entry in [`archive/lanes/improve-society/improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md).
 
