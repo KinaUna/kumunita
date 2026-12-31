@@ -860,3 +860,102 @@ account's name). **Verdict: the round's journeys pass.**
 
 **Gates at the H99 close:** `society-measure.py --check` exit 0;
 `ux-measure.py --check` exit 0. The working tree is clean at `3dc79380`.
+
+## The J round (round 6, started from `development` `f5ba1adf`)
+
+**The independent verification of round 5 — the plan is
+`docs/plans-milestones/plan-improve-society-j.md`.** Round 6 is a
+verification round (JD1: its deliverable is evidence, not code). It re-drove
+the held round-3 journeys live (J1), re-proved the known-red ledger (J2), and
+asked the scale B–D question (J3, answered by Per: **hold** — clear scale A's
+V1/V2 debt first). Two commits on `development`: the J2 ledger re-proof
+(`1b9f1579`) and this J99 verdict append.
+
+**J1 — the held round-3 journeys, re-driven on a live instance — PASS.**
+A running instance (`Kumunita.Web.dll` on 127.0.0.1:3871 against the docker
+Postgres at 127.0.0.1:5433 + Mailpit at 127.0.0.1:1025; JD2's boot recipe),
+driven by curl with the session cookie. Ben (`ben@examplium.com`, a helper
+with a live grant over the managed account "G06 Leg1 Neighbor"
+`d339343880d34c89b77e968e48ae5364`) switched into acting-as that managed
+account through `POST /acting-as/{ownerId}` (200; the switch-on audit row
+landed; the home page renders the managed account's name). Scenario by
+scenario:
+
+1. **Helper, acting as the managed person, edits the managed person's
+   component post — PASS.** While acting, `GET /posts/ce81f341…/edit` returned
+   **200 with the form**; `POST /posts/ce81f341…/edit` (a changed body)
+   returned **302 → /posts/{id}**; the post's `Body` changed to the J1 marker,
+   `AuthorId` stayed the managed account, `ActedById` = Ben. Audit: exactly
+   **one** new `delegation.edit` Allow row for that target (count 15 → 16 across
+   the drive) — `Action: delegation.edit`, `Outcome: 0` (Allow), `ActorId:
+   7d92a6a5…` (Ben), `EffectivePrincipalId: d3393438…` (the managed account),
+   `TargetId: ce81f341…`. The single-allow-row contract holds.
+2. **Helper, acting as the managed person, edits the managed person's group
+   post — PASS.** The managed account was added to "Street Green"
+   (`be30123c…`) by its owner (Carla), then Ben — acting as the managed
+   account — created a group post (`POST /groups/be30123c…/posts` → 302; the
+   new post's `AuthorId` = the managed account, `ActedById` = Ben — the FD2
+   pair) and edited it (`GET …/edit` 200, `POST …/edit` 302). The edit wrote
+   exactly **one** `delegation.edit` Allow row for the new group post's target
+   (`e1cb9d7b…`). The non-member control held: before the membership was added,
+   the create attempt 404'd with one `read` **Deny** row for the group lane
+   (`be30123c…`, `Outcome = 1`) — the membership gate is the create gate.
+3. **Helper, acting as the managed person, edits the managed person's event —
+   PASS.** Ben — acting as the managed account — created an event
+   (`POST /events/new` → 302; the event's `AuthorId` = the managed account,
+   `ActedById` = Ben) and edited it (`GET /events/934c26c3…/edit` 200,
+   `POST /events/934c26c3…/edit` 302; the stored `Title`/`Body` changed,
+   `Modified` moved). The edit wrote exactly **one** `delegation.edit` Allow row
+   for the event's target (`934c26c3…`).
+4. **Not-acting control — PASS.** Ben (acting marker cleared) edited his **own**
+   post (`5ea8c241…`): **302 → /posts/{id}**, the body changed, and the
+   `delegation.edit` count stayed **unchanged** (18 → 18) — the plain-identity
+   author-edit path writes no delegation audit row, exactly as the G16 control
+   pinned.
+5. **Render writes no Allow row (G12) — PASS.** Viewing the edited post detail
+   (read-only) wrote `read` Allow rows but **no** `delegation.edit` row (the
+   count moved only on the three write journeys above, one row each).
+6. **Erasure / tombstone — carried evidence, not re-driven.** The erasure
+   tombstone journey (G99 #4: erasing a helper pseudonymizes their audit rows to
+   `deleted:{id}` and tombstones the `ActedById` markers) rests on its
+   committed tests and the G99 cold read; this round did not re-drive an account
+   deletion (a destructive, account-destroying action) — it is **held honestly**
+   as carried evidence, consistent with the round's "evidence, not code"
+   mandate. The J1 drive did stage a pending **delete** data-request for the
+   managed account (`POST /managed-accounts/data-request` kind=delete → a
+   Pending `ManagedDataRequest` row, `Kind=1`, `Status=0`) — the request lane
+   works; completing it (the actual deletion) is left to an operator, not driven
+   here.
+
+**J2 — the known-red ledger re-proved (commit `1b9f1579`).** All 8 test-red
+entries were pickaxed (`git log --all --reverse -S '<method>' -- tests/`) and
+run at head `f5ba1adf`:
+
+| entry | first-red (pickaxe) | head-at |
+|---|---|---|
+| `EveryResidentExportType_IsInUserScopeInventory` | `20d04311` | RED |
+| `EveryDeleteOrPseudonymizeType_IsHandledByAnEraser` | `20d04311` | RED |
+| `InformationLog_IsNotABreadcrumb` | `d0af3b71` | GREEN (4/4 isolated) — kept annotated (intermittent), not removed |
+| `EveryEnKeyExistsInLanguage_OrIsListedIntentionallyMissing` | `196a3419` | RED (fr) |
+| `NoKeyIsDefinedInMoreThanOneSurfaceFile` | `196a3419` | RED (de, fr, da) |
+| `FrValues_Keys_Match_AllKeys_Exactly_NoEmptyValues` | `2506b836` | RED |
+| `Generated_Lists_Cover_The_En_Universe` | `213b034d` | RED |
+| `U04_Completeness_100Percent_ForDeFrDa` | `d9b56078` (the `…ForDeFrDa` name; the ledger's `6b08c1fe` is the `…ForDeAndFr` origin — both ancestors of head) | RED |
+
+Full-suite head runs: **web 1655 total / 2 failed** (the two `SecGate`
+entries); **core 2282 total / 7 failed** (the six localization/parity entries +
+the U04 display-name row). **No NEW REDS.** The 18 gate shapes are left
+annotated, not silently cleaned (JD3).
+
+**J3 — the scale B–D question — ASKED and ANSWERED.** Per's decision
+(2026-12-31): **HOLD** — clear scale A's V1/V2 debt first, then open scale B
+in a later round. The decision row in the plan (`plan-improve-society-j.md`
+JD4) records it.
+
+**Round-7 candidates (the honest list).** None — J1 found no defect (every
+journey passed); J2 found no NEW REDS (the ledger is honest); J3 is answered.
+The one held item is the erasure tombstone's live re-drive (J1 #6), carried as
+evidence, not a defect.
+
+**Gates at the J99 close:** `society-measure.py --check` exit 0;
+`ux-measure.py --check` exit 0. The working tree is clean at the J99 commit.
