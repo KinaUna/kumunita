@@ -15,12 +15,6 @@
       "ownerLane": "improve-sec (IS24)"
     },
     {
-      "id": "Kumunita.Web.Tests.SecurityTxtResponseTests.SecurityTxt_ReturnsValidFields",
-      "step": "web",
-      "firstRed": "31b1d2d6",
-      "ownerLane": "improve-society fix round (F13.U2 / OPS-05)"
-    },
-    {
       "id": "Kumunita.Web.Tests.SentryBreadcrumbPiiTests.InformationLog_IsNotABreadcrumb",
       "step": "web",
       "firstRed": "d0af3b71",

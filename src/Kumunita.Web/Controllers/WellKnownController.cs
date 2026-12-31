@@ -89,9 +89,12 @@ public sealed class WellKnownController : Controller
         var origin = string.IsNullOrWhiteSpace(baseurl) ? $"{Request.Scheme}://{Request.Host}" : baseurl;
         var policy = $"{origin}/.well-known/security.txt";
 
-        // Expires — a future date at least 12 months out (today is 2026-10-24;
-        // 2027-12-01 is ~13 months out). RFC 9116 requires a future date.
-        const string expires = "2027-12-01";
+        // Expires — a future date at least 12 months out (RFC 9116 requires a
+        // future date; the SecurityTxt_ReturnsValidFields leg-3 pin parses it
+        // and requires > 12 months from now). Computed at request time so the
+        // pin never goes stale: a pinned literal rolled red when the clock did
+        // (the 2027-12-01 pin expired 2026-12-01 — H04).
+        var expires = DateTimeOffset.UtcNow.AddMonths(13).ToString("yyyy-MM-dd");
 
         var hints =
             "Resident- and operator-facing web surface of this self-hosted " +
