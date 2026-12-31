@@ -1,12 +1,12 @@
 ---
 id: j00-cold-start-prompt
 title: "J00 — cold-start prompt for the IMPROVE-SOCIETY round-6 verification agent"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-j.md
+  - docs/archive/lanes/improve-society/plan-improve-society-j.md
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
 updated: 2026-12-31
 ---
@@ -25,7 +25,7 @@ updated: 2026-12-31
 
 Give this to the next clean-slate, fresh-context agent. Round 5 (the `H`
 round) is **shipped** on `development` at `6d29206d`; the round-6 plan
-(`docs/plans-milestones/plan-improve-society-j.md`) was written from
+(`docs/archive/lanes/improve-society/plan-improve-society-j.md`) was written from
 `3c7ac44a` and is the contract for this round. If `development` has moved,
 verify with `git log --oneline -1` and re-read the plan against the new head
 before starting.
@@ -54,7 +54,7 @@ convert **held evidence into measured evidence**:
 **Read first, in this order, before touching anything:**
 
 1. `AGENTS.md` (repo root) — commands, conventions, doc-sync rules.
-2. `docs/plans-milestones/plan-improve-society-j.md` — **the contract for this
+2. `docs/archive/lanes/improve-society/plan-improve-society-j.md` — **the contract for this
    round**: the Decisions table (JD1–JD4), the Rules for every J unit, the
    units table (J1–J3 + J99), and the Definition of Done. Do not implement a
    unit before its row exists in the plan; do not expand scope beyond it.

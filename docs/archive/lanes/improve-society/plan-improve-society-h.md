@@ -1,9 +1,9 @@
 ---
 id: plan-improve-society-h
 title: "Plan: IMPROVE-SOCIETY round 5 — check-in as the managed person, and gates that can't drift"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md

@@ -1,13 +1,13 @@
 ---
 id: plan-improve-society-j
 title: "Plan: IMPROVE-SOCIETY round 6 — independent verification of round 5; the held journeys, re-driven"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
-  - docs/plans-milestones/plan-improve-society-h.md
+  - docs/archive/lanes/improve-society/plan-improve-society-h.md
   - docs/adr/0308-managed-accounts-and-helpers.md
   - docs/adr/0307-developer-feedback-loop.md
 lane: improve-society

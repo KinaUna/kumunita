@@ -772,8 +772,8 @@ earned by evidence, not by flipping a status.
 ## The H round (round 5, started from `development` `5dcc4315`)
 
 **Closes N1 (the check-in seam) and N2 (the silent UX gate).** The plan is
-`docs/plans-milestones/plan-improve-society-h.md`; the cold-start prompt is
-`docs/plans-milestones/h00-cold-start-prompt.md`. Five commits on
+`docs/archive/lanes/improve-society/plan-improve-society-h.md`; the
+cold-start prompt is `docs/archive/lanes/improve-society/h00-cold-start-prompt.md`. Five commits on
 `development`: `52b5ca14` (H01a), `e37a64a3` (H01b), `a81c6a68` (H02),
 `f63037f5` (H04), `3dc79380` (H03).
 
@@ -864,7 +864,7 @@ account's name). **Verdict: the round's journeys pass.**
 ## The J round (round 6, started from `development` `f5ba1adf`)
 
 **The independent verification of round 5 — the plan is
-`docs/plans-milestones/plan-improve-society-j.md`.** Round 6 is a
+`docs/archive/lanes/improve-society/plan-improve-society-j.md`.** Round 6 is a
 verification round (JD1: its deliverable is evidence, not code). It re-drove
 the held round-3 journeys live (J1), re-proved the known-red ledger (J2), and
 asked the scale B–D question (J3, answered by Per: **hold** — clear scale A's

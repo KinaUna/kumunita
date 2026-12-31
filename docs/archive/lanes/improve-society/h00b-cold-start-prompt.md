@@ -1,12 +1,12 @@
 ---
 id: h00b-cold-start-prompt
 title: "H00b — cold-start prompt for the IMPROVE-SOCIETY round-6 verification / next-round agent"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-h.md
+  - docs/archive/lanes/improve-society/plan-improve-society-h.md
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
 updated: 2026-12-31
 ---
@@ -30,7 +30,7 @@ evidence against the new head).
 **Read first, in this order, before touching any code:**
 
 1. `AGENTS.md` (repo root) — commands, conventions, doc-sync rules.
-2. `docs/plans-milestones/plan-improve-society-h.md` — the round that just
+2. `docs/archive/lanes/improve-society/plan-improve-society-h.md` — the round that just
    closed; its Definition of Done is the checklist round 5 was measured
    against, and its "Rules for every H unit" are the rules the next round
    inherits.

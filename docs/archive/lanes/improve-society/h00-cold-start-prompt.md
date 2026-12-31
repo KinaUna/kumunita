@@ -1,12 +1,12 @@
 ---
 id: h00-cold-start-prompt
 title: "H00 — cold-start prompt for the IMPROVE-SOCIETY round-5 implementation agent"
-tier: living
+tier: archive
 kind: plan
-status: current
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-h.md
+  - docs/archive/lanes/improve-society/plan-improve-society-h.md
 updated: 2026-12-31
 ---
 
@@ -25,7 +25,7 @@ new head).
 **Read first, in this order, before touching any code:**
 
 1. `AGENTS.md` (repo root) — commands, conventions, doc-sync rules.
-2. `docs/plans-milestones/plan-improve-society-h.md` — your whole mission.
+2. `docs/archive/lanes/improve-society/plan-improve-society-h.md` — your whole mission.
    Start with **H01a**.
 3. The round-3 rules it inherits:
    `docs/archive/lanes/improve-society/plan-improve-society-g.md`

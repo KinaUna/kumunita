@@ -41,17 +41,13 @@ to live here are in
 
 ## Current in-progress lane
 
-**IMPROVE-SOCIETY round 6 (the `J` round) — proposed (2026-12-31)** — an
-independent verification round, measured from `development` `3c7ac44a`:
-[`plan-improve-society-j.md`](plan-improve-society-j.md) is the register and
-[`j00-cold-start-prompt.md`](j00-cold-start-prompt.md) the cold-start prompt.
-Its scope is the held evidence round 5 left: re-drive the round-3
-edit/erasure journeys live (J1), re-prove the known-red ledger against its
-first-red commits (J2), ask the scales B–D question (J3), close at J99 with
-the verdict in the handoff. It is a verification round — its deliverable is
-evidence, not code (JD1); any defect it finds opens round 7.
+None — the IMPROVE-SOCIETY lane's round 6 closed at J99 (2026-12-31). The next
+round's register + unit prompts land here first and move to the archive at
+its close.
 
-**IMPROVE-SOCIETY round 5 (the `H` round) — shipped and closed at H99 (2026-12-31)** — [`plan-improve-society-h.md`](plan-improve-society-h.md) is the register; the cold-start prompt is [`h00-cold-start-prompt.md`](h00-cold-start-prompt.md) and the next-round prompt is [`h00b-cold-start-prompt.md`](h00b-cold-start-prompt.md). H01a/H01b closed N1 (check-in as the managed person, HD1), H02 re-based `bare_status` 721→725 (HD3), H04 fixed the lane-owned `SecurityTxtResponseTests` red, H03 enforced the UX gate in CI + added `ux`/`society` steps to `tools/check.ps1` (HD2, Per 2026-12-31), and the H99 cold read passed on a running instance. The closing log is the H-round entry in [`archive/lanes/improve-society/improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md).
+**IMPROVE-SOCIETY round 6 (the `J` round) — shipped and closed at J99 (2026-12-31)** — the register [`plan-improve-society-j.md`](../archive/lanes/improve-society/plan-improve-society-j.md) and the cold-start prompt [`j00-cold-start-prompt.md`](../archive/lanes/improve-society/j00-cold-start-prompt.md) moved to the archive at close. The round re-drove the held round-3 edit/erasure journeys live (J1 — all journeys passed), re-proved the known-red ledger against its first-red commits (J2 — no NEW REDS), and asked the scales B–D question (J3 — answered: HOLD, JD4). The closing log is the J-round entry in [`archive/lanes/improve-society/improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md).
+
+**IMPROVE-SOCIETY round 5 (the `H` round) — shipped and closed at H99 (2026-12-31)** — the register [`plan-improve-society-h.md`](../archive/lanes/improve-society/plan-improve-society-h.md) and the cold-start prompts [`h00-cold-start-prompt.md`](../archive/lanes/improve-society/h00-cold-start-prompt.md) / [`h00b-cold-start-prompt.md`](../archive/lanes/improve-society/h00b-cold-start-prompt.md) moved to the archive at close. H01a/H01b closed N1 (check-in as the managed person, HD1), H02 re-based `bare_status` 721→725 (HD3), H04 fixed the lane-owned `SecurityTxtResponseTests` red, H03 enforced the UX gate in CI + added `ux`/`society` steps to `tools/check.ps1` (HD2, Per 2026-12-31), and the H99 cold read passed on a running instance. The closing log is the H-round entry in [`archive/lanes/improve-society/improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md).
 
 **IMPROVE-SOCIETY round-4 remediation — shipped and closed at G16 (2026-12-26)** — [`plan-improve-society-g-remediation.md`](../archive/lanes/improve-society/plan-improve-society-g-remediation.md) records the follow-up to the held G99 cold read: render/write authorization separation (G12), the Web write pre-gates resolving the editor instead of the raw actor (G13), the scheduled reminder tick firing and reaching the helper's mailbox (G14), the verification/code-ratchet debt closed with no silent rebaseline (G15), and the final documentation + re-cold-read pass (G16). G12–G15 closed at `019bd62f`; the re-cold-read passed on a running instance. The `g*-prompt` unit prompts moved to the archive at [`archive/lanes/improve-society/`](../archive/lanes/improve-society/) as the lane's record of the close; the closing log is the G16 entry in [`archive/lanes/improve-society/improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md).
 
