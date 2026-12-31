@@ -768,3 +768,95 @@ agree on what is true (the ratchet exceptions are retired; D1–D5 are accepted;
 the flake is held with an owner). Consumed: **Adaptive** — the close accepts a
 held item rather than forcing a green claim; the documentation consistency was
 earned by evidence, not by flipping a status.
+
+## The H round (round 5, started from `development` `5dcc4315`)
+
+**Closes N1 (the check-in seam) and N2 (the silent UX gate).** The plan is
+`docs/plans-milestones/plan-improve-society-h.md`; the cold-start prompt is
+`docs/plans-milestones/h00-cold-start-prompt.md`. Five commits on
+`development`: `52b5ca14` (H01a), `e37a64a3` (H01b), `a81c6a68` (H02),
+`f63037f5` (H04), `3dc79380` (H03).
+
+**H01a / HD1 — check-in as the managed person.** `InventoryService
+.CheckInAsync`'s holder branch resolves the editor through
+`IActingAuthorship.ResolveEditorAsync(HelperActionId.InventoryCheckout,
+item.Id)` and compares it inline with `open.BorrowerId` /
+`item.CurrentHolderId` (GD1 covers check-in: the action that created the open
+checkout covers closing it). The private plain-identity `IsAuthorAsync` stays
+for the edit/delete lanes (GD1 does not cover item authorship) with its
+comment corrected. Test-first, seen failing:
+`tests/Kumunita.Core.Tests/Authorization/InventoryServiceCheckInActingTests.cs`
+(3 tests — the acting round-trip + one Allow `delegation.edit` row; the
+unticked `inventory.checkout` refusal; the not-acting refusal).
+
+**H01b — the Return action shows while acting.** `InventoryController`'s
+Detail action resolves the editor through the one shared `EditorSubject`
+helper (never a per-controller copy) and the detail view model carries
+`CanCheckIn`; `Views/Inventory/Detail.cshtml` renders the check-in form from
+it. Test-first: `tests/Kumunita.Web.Tests/Inventory/
+InventoryDetailCheckInActingTests.cs` (2 tests — acting shows Return, not
+acting does not).
+
+**H02 / HD3 — the UX baseline re-base.** `bare_status` 721 → 725 in
+`tools/ux/ux-baseline.json`, one reason line naming `c2e6b35c` and the four
+refusal sites (PostsController.Edit ×2, GroupsController.EditGroupPost,
+EventController ×1), following the G06 precedent. `ux-measure.py --check`
+exits 0.
+
+**H04 — the lane-owned red.** `SecurityTxtResponseTests
+.SecurityTxt_ReturnsValidFields` was red since `31b1d2d6`: leg-3 requires
+`Expires` > 12 months from now, but `WellKnownController.SecurityTxt` pinned
+the literal `2027-12-01`, which fell inside the window on 2026-12-01. The
+controller now computes the field at request time (`UtcNow + 13 months`);
+the test is unchanged (it pins the RFC 9116 contract, not a date literal).
+The ledger entry is removed; the web step shows no NEW REDS.
+
+**H03 / HD2 — gates that can't drift.** Per Per's answer (2026-12-31): the
+CI `ux-report` job now runs `ux-measure.py --check` (was report-only — the
+shape that let `bare_status` sit red since `c2e6b35c` without CI noticing);
+`tools/check.ps1` gains `ux` + `society` steps (python3 added to the install
+hints, the header's step list documents them); ADR 0307 D3's step set
+amended. Done-when proved: a deliberately raised count fails the step
+(`check.ps1 -Only ux` exit 1 with "jargon: 2 exceeds baseline 1"), restored,
+both steps pass.
+
+**The H99 cold read (2026-12-31, started from `development` `5dcc4315`).**
+A running instance (`Kumunita.Web.dll` on 127.0.0.1:3871 against the docker
+Postgres at 127.0.0.1:5433 + Mailpit at 127.0.0.1:1025), driven by curl
+with the session cookie. Ben (`ben@examplium.com`, a helper with live grants
+over two managed accounts) switched into acting-as "G06 Leg1 Neighbor"
+(`d339343880d34c89b77e968e48ae5364`) through `POST /acting-as/{ownerId}`
+(200; the switch-on audit row landed; the home page renders the managed
+account's name). **Verdict: the round's journeys pass.**
+
+1. **Helper acts as the managed person and returns what they borrowed —
+   PASS.** While acting, the item held by the managed account rendered the
+   Return action; `POST /inventory/{id}/checkin` → 302, the item's
+   `CurrentHolderId` cleared, the open checkout closed, one Allow
+   `inventory.checkin` row (actor = the helper, effective principal = the
+   managed account) and the `delegation.edit` Allow row landed.
+2. **Not acting, the helper cannot return the managed person's loan —
+   PASS.** Ben checked in his **own** loan while not acting (the plain
+   identity holder branch allowed it — the loan closed); while acting, the
+   items held by **other** users (Carla's, the unknown `4b5519…` holder)
+   were refused with the Deny `inventory.checkin` audit row
+   (`Outcome = 1`) and the holder unchanged — the editor comparison is the
+   gate, not the acting marker alone.
+3. **`/.well-known/security.txt` serves valid fields — PASS.** 200,
+   `text/plain`; `Contact: mailto:…`, `Expires: 2028-01-31` (computed at
+   request time — H04), `Preferred-Languages: en`, `Policy: …/security.txt`,
+   `Hints:` non-empty.
+4. **Both Python gates exit 0 in the place HD2 chose — PASS.**
+   `society-measure.py --check` exit 0; `ux-measure.py --check` exit 0;
+   `check.ps1 -Only ux,society` → both PASS.
+5. **Round-3 re-walk (edit as Ingrid, the reminder, erasure) — not
+   re-attempted in full.** The acting-as switch, the managed-account surface
+   (home / events / community all render the managed account's name) and the
+   inventory journeys were walked; the round-3 edit/delete lanes and the
+   erasure tombstone were verified by their committed tests, not re-driven on
+   this instance (the G16/G19 cold reads remain the integrated evidence for
+   those). The G99 finding F-B (the reminder tick) was closed in round 4
+   (G14) and is not re-opened here.
+
+**Gates at the H99 close:** `society-measure.py --check` exit 0;
+`ux-measure.py --check` exit 0. The working tree is clean at `3dc79380`.
