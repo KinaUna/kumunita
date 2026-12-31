@@ -71,10 +71,11 @@ public sealed record InventoryItemRow(
 /// The <c>GET /inventory/{id}</c> detail page: the item's fields + the
 /// usage history (F3 — the append-only checkout record set, the
 /// "optionally how much … by whom" surface) + the resolved creator /
-/// holder display names (reads, never gates) + the two display convenience
-/// flags (<see cref="CreatorIsActor"/> / <see cref="CanCheckOut"/>) the
-/// U05 action buttons render from — a convenience pre-gate only (D5 /
-/// C-M16·5), the server-side standing probe (U03) is the source of truth.
+/// holder display names (reads, never gates) + the three display convenience
+/// flags (<see cref="CreatorIsActor"/> / <see cref="CanCheckOut"/> /
+/// <see cref="CanCheckIn"/>) the U05 action buttons render from — a
+/// convenience pre-gate only (D5 / C-M16·5), the server-side standing probe
+/// (U03) is the source of truth.
 /// </summary>
 public sealed record InventoryDetailViewModel(
     InventoryItem Item,
@@ -82,7 +83,14 @@ public sealed record InventoryDetailViewModel(
     string AuthorName,
     string? CurrentHolderName,
     bool CreatorIsActor,
-    bool CanCheckOut);
+    bool CanCheckOut,
+    // H01b (IMPROVE-SOCIETY round 5, HD1) — the check-in (Return) affordance
+    // flag: the **editor** the holder branch compares against (the shared
+    // EditorSubject resolution — the managed account while acting in scope,
+    // the actor otherwise), so a helper acting as the managed person sees the
+    // Return action on the managed person's own open loan. Defaulted for the
+    // pre-seam construction shape.
+    bool CanCheckIn = false);
 
 /// <summary>
 /// One usage-history row (F3): the append-only <see

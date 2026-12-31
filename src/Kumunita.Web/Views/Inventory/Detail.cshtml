@@ -107,7 +107,13 @@
                     <button type="submit" class="btn btn-primary btn-sm"><kw-l key="inv.detail.checkOut">Check out</kw-l></button>
                 </form>
             }
-            else if (Model.Item.CurrentHolderId is not null)
+            @* H01b (HD1) — the check-in (Return) form: Model.CanCheckIn is the
+               controller's EditorSubject-backed flag (the managed account while
+               acting in scope, the actor otherwise), so a helper acting as the
+               managed person sees Return on their own open loan. The fallback
+               branch keeps the pre-H01b shape (the server-side standing probe
+               is the source of truth — this is a display convenience). *@
+            @if (Model.CanCheckIn)
             {
                 <form method="post" action="@($"/inventory/{Model.Item.Id}/checkin")" style="margin:0;">
                     @Html.AntiForgeryToken()

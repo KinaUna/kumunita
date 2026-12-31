@@ -64,13 +64,45 @@ public sealed class InventoryController : Controller
     private readonly IUserInfoService userInfo;
     private readonly IProfileSettingsService profileSettings;
 
+    // H01b (IMPROVE-SOCIETY round 5, HD1) — the **one** shared Web helper
+    // that answers "who is the editor while acting?" (the ADR 0308 D9
+    // marker): the detail page's check-in (Return) affordance compares the
+    // resolved editor against the recorded holder — never a per-controller
+    // copy (the G07f/g shape). Optional (the CS1736 idiom) so the pre-seam
+    // test-construction shape keeps compiling; absent degrades to the actor.
+    private readonly EditorSubject? editorSubject;
+
     public InventoryController(
         IInventoryService inventory,
-        IUserInfoService userInfo, IProfileSettingsService profileSettings)
+        IUserInfoService userInfo, IProfileSettingsService profileSettings,
+        EditorSubject? editorSubject = null)
     {
         this.inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
         this.userInfo = userInfo ?? throw new ArgumentNullException(nameof(userInfo));
         this.profileSettings = profileSettings ?? throw new ArgumentNullException(nameof(profileSettings));
+        this.editorSubject = editorSubject;
+    }
+
+    // H01b (HD1) — the check-in (Return) affordance flag: the **editor**
+    // the holder branch of CheckInAsync compares against (the shared
+    // EditorSubject resolution — the managed account while acting in
+    // scope, the actor otherwise). A helper acting as Ingrid sees Return
+    // on Ingrid's open loan; not acting, the helper does not (the
+    // server-side standing probe is the source of truth — this is a
+    // display convenience, D5 / C-M16·5). The holder branch admits the
+    // editor when the item is held by them, or when the open checkout
+    // record's recorded borrower is them (the same inline comparison the
+    // service's holder branch makes — the display mirrors the seam).
+    private static bool IsOpenLoanHolder(IReadOnlyList<InventoryCheckoutRow> history, string? currentHolderId, string editor)
+        => currentHolderId is not null
+            && (string.Equals(currentHolderId, editor, StringComparison.Ordinal)
+                || history.Any(c => string.Equals(c.Checkout.BorrowerId, editor, StringComparison.Ordinal)));
+
+    private async Task<string> ResolveEditorForRenderAsync(string actor, string actionId, string targetId)
+    {
+        if (string.IsNullOrEmpty(actor) || editorSubject is null)
+            return actor;
+        return await editorSubject.ForAsync(User, actionId, targetId);
     }
 
     private static string? SubjectId(ClaimsPrincipal user) =>
@@ -253,6 +285,17 @@ public sealed class InventoryController : Controller
 
         var isActor = actorId.Length > 0 && string.Equals(item.AuthorId, actorId, StringComparison.Ordinal);
 
+        // H01b (HD1) — the check-in (Return) affordance flag: the **editor**
+        // the holder branch of CheckInAsync compares against (the shared
+        // EditorSubject resolution — the managed account while acting in
+        // scope, the actor otherwise). A helper acting as Ingrid sees Return
+        // on Ingrid's open loan; not acting, the helper does not (the
+        // server-side standing probe is the source of truth — this is a
+        // display convenience, D5 / C-M16·5).
+        var editor = await ResolveEditorForRenderAsync(
+            actorId, HelperScope.HelperActionId.InventoryCheckout, item.Id);
+        var canCheckIn = IsOpenLoanHolder(historyRows, item.CurrentHolderId, editor);
+
         var vm = new InventoryDetailViewModel(
             Item: item,
             History: historyRows,
@@ -265,7 +308,8 @@ public sealed class InventoryController : Controller
             // shared / community item means any member who can see it):
             CanCheckOut: item.CurrentHolderId is null
                 && (isActor || KumunitaPrincipal.IsGlobalAdmin(User)
-                    || item.OwnerKind is "shared" or "community"));
+                    || item.OwnerKind is "shared" or "community"),
+            CanCheckIn: canCheckIn);
 
         return View(vm);
     }
