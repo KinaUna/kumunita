@@ -43,8 +43,9 @@ ordinary tasks.
   fresh database and classes keep running in parallel. Server-scoped tests
   (roles, `ALTER SYSTEM`) stay on a class fixture, on a named allowlist.
 - **D3** — `tools/check.ps1` is the one entry point
-  (build → tsc → web → core → docs → code → devx). A missing tool is a FAIL
-  with the install line, never a silent skip. `-Fast`, `-Only`, `-Doctor`.
+  (build → tsc → web → core → docs → code → devx → ux → society — the ux and
+  society ratchet steps added by IMPROVE-SOCIETY H03, HD2). A missing tool is a
+  FAIL with the install line, never a silent skip. `-Fast`, `-Only`, `-Doctor`.
 - **D4** — `docs/dev/code-map.md` is *generated* from the code (context →
   Core folder, DocTypes, service, controllers, views, tests, top ADRs);
   `AGENTS.md` links it instead of listing contexts; it is checked for

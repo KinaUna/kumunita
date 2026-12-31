@@ -18,7 +18,7 @@
 # skipped gates before — a missing tool must never become a silent skip).
 #
 # The steps match .github/workflows/ci.yml's step names (Test Web, Test Core,
-# the docs/code/devx gate jobs):
+# the docs/code/devx gate jobs, and the ux/society ratchet steps — HD2):
 #   build  — dotnet build Kumunita.slnx -c Debug
 #   tsc    — npm --prefix src/Kumunita.Web run build; then the compiled-JS
 #            drift check (git diff --exit-code -- src/Kumunita.Web/wwwroot/js)
@@ -27,6 +27,8 @@
 #   docs   — pwsh tools/docs/docs-check.ps1 + improve-check.ps1 (DX13)
 #   code   — pwsh tools/code/code-check.ps1
 #   devx   — pwsh tools/devx/devx-check.ps1
+#   ux     — python3 tools/ux/ux-measure.py --check (the UX ratchet; HD2)
+#   society — python3 tools/society/society-measure.py --check (HD2)
 #
 # A full run is ~3-4 min (the `core` suite is the slow step, ~170-205 s).
 # Run it in the background, or use -Fast / -Only for a quick signal.
@@ -72,6 +74,7 @@ $installHints = @{
   npm    = 'npm ships with Node.js — https://nodejs.org/'
   git    = 'git — e.g. `sudo apt install git` on this sandbox'
   pwsh   = "PowerShell 7 from Microsoft's apt repo — see claude/agent-sandbox-setup.md step 3"
+  python3 = 'Python 3 — e.g. `sudo apt install python3` on this sandbox (the ux/society ratchet steps, HD2)'
 }
 function Tool-Ensure([string]$name) {
   if (Get-Command $name -CommandType Application -ErrorAction SilentlyContinue) { return $true }
@@ -147,7 +150,10 @@ if ($Doctor) {
 }
 
 # --- step selection ----------------------------------------------------------------
-$validSteps = @('build','tsc','web','core','docs','code','devx')
+# HD2 (IMPROVE-SOCIETY round 5): `ux` and `society` are steps of the one loop —
+# a tracked count raised past its baseline FAILS check.ps1 (the ratchet is enforced
+# locally, mirroring CI). -Fast skips `core` only; the ratchet steps always run.
+$validSteps = @('build','tsc','web','core','docs','code','devx','ux','society')
 $selected = $validSteps
 if ($Only) {
   $reqd = @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -333,6 +339,13 @@ function Invoke-Step([PSCustomObject]$r) {
 (Get-Result 'code').cmd = { pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/code/code-check.ps1 }
 (Get-Result 'devx').tools = @('pwsh')
 (Get-Result 'devx').cmd = { pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/devx/devx-check.ps1 }
+# HD2 — the UX ratchet step: ux-measure.py --check exits non-zero when a tracked
+# count exceeds its baseline (tools/ux/ux-baseline.json).
+(Get-Result 'ux').tools = @('python3')
+(Get-Result 'ux').cmd = { python3 tools/ux/ux-measure.py --check }
+# HD2 — the society ratchet step: society-measure.py --check (the mirror of ux).
+(Get-Result 'society').tools = @('python3')
+(Get-Result 'society').cmd = { python3 tools/society/society-measure.py --check }
 
 # --- run the selected steps in order -----------------------------------------------
 Write-Host "check.ps1 — IMPROVE-DEVX one-command loop (D3)" -ForegroundColor Cyan
