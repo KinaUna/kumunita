@@ -509,13 +509,22 @@ public sealed class InventoryService : IInventoryService
 
         // D5 standing (C-M16·5 — the *action* decision): the current holder ∪
         // the creator ∪ a GlobalAdmin. A pure probe (one audit row, C-M16·2).
-        // The creator branch is routed through the shared seam's identity
-        // comparison (the seam compares against the **recorded** author id —
-        // ADR 0014/0016).
+        // The holder branch resolves the **editor** through the shared
+        // IActingAuthorship seam (HD1 / GD1 — the action that created the open
+        // checkout, `inventory.checkout`, covers closing it): while acting + in
+        // scope the editor is the managed account, so a helper returning what
+        // they borrowed *as* the managed person qualifies as the holder — the
+        // seam writes the one delegation.edit Allow row (GD2) and refuses
+        // out-of-scope with the refusal row CanActForAsync already wrote
+        // (invariant C-4). The comparison is inline against the **recorded**
+        // BorrowerId / CurrentHolderId (the ADR 0014/0016 recorded-author shape;
+        // the creator branch stays a plain identity comparison — no editor seam
+        // on item authorship).
         var isAdmin = IsGlobalAdmin(actorRoles);
-        var isHolder = await IsAuthorAsync(open.BorrowerId, actorId).ConfigureAwait(false)
-            || string.Equals(item.CurrentHolderId, actorId, StringComparison.Ordinal);
-        var isCreator = await IsAuthorAsync(item.AuthorId, actorId).ConfigureAwait(false);
+        var editor = await _actingAuthorship.ResolveEditorAsync(actorId, HelperScope.HelperActionId.InventoryCheckout, item.Id, ct).ConfigureAwait(false);
+        var isHolder = string.Equals(open.BorrowerId, editor, StringComparison.Ordinal)
+            || string.Equals(item.CurrentHolderId, editor, StringComparison.Ordinal);
+        var isCreator = string.Equals(item.AuthorId, actorId, StringComparison.Ordinal);
         var hasStanding = isAdmin || isHolder || isCreator;
         if (!hasStanding)
         {
@@ -560,9 +569,14 @@ public sealed class InventoryService : IInventoryService
     /// The author-only-edit identity check: a plain ordinal identity
     /// comparison against the **recorded** author id. G07a (GD2) deleted the
     /// seam's <c>IsAuthorAsync</c> in favor of <c>ResolveEditorAsync</c>;
-    /// the inventory family's edit lanes are out of scope for round 3 (no
-    /// editor seam on a borrow return / item edit — GD1's action mapping does
-    /// not cover inventory items).
+    /// the inventory family's **edit/delete** lanes are out of scope for round 3
+    /// (no editor seam on item edit — GD1's action mapping covers only
+    /// <c>inventory.checkout</c>). H01a (HD1) brought the check-in lane's
+    /// **holder branch** through <c>ResolveEditorAsync</c> inline (the
+    /// borrow-return is covered by GD1); the remaining callers here compare the
+    /// actor against the **recorded** author id directly, not against an
+    /// editor — the plain-identity comparison is deliberate, and this helper
+    /// keeps that intent legible.
     /// </summary>
     private Task<bool> IsAuthorAsync(string docAuthorId, string actorId)
         => Task.FromResult(string.Equals(docAuthorId, actorId, StringComparison.Ordinal));
