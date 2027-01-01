@@ -41,7 +41,7 @@ to live here are in
 
 ## Current in-progress lane
 
-**IMPROVE-SOCIETY round 7 (the `K` round) — in progress, measured from `e1a4ff5d` (2027-01-01).** The register is [`plan-improve-society-k.md`](plan-improve-society-k.md); the cold-start prompts are [`k00-cold-start-prompt.md`](k00-cold-start-prompt.md) (K01 — landed at `173e051a`) and [`k02-cold-start-prompt.md`](k02-cold-start-prompt.md) (K02). The round's order is K01 → K02 → K03, K04 any time, K99 last; the prompts move to the archive at the round's close (the J99 precedent).
+**IMPROVE-SOCIETY round 7 (the `K` round) — in progress, measured from `e1a4ff5d` (2027-01-01).** The register is [`plan-improve-society-k.md`](plan-improve-society-k.md); the cold-start prompts are [`k00-cold-start-prompt.md`](k00-cold-start-prompt.md) (K01 — landed at `173e051a`), [`k02-cold-start-prompt.md`](k02-cold-start-prompt.md) (K02 — landed at `984fb585`) and [`k03-cold-start-prompt.md`](k03-cold-start-prompt.md) (K03). The round's order is K01 → K02 → K03, K04 any time, K99 last; the prompts move to the archive at the round's close (the J99 precedent).
 
 None other — the IMPROVE-SOCIETY lane's round 6 closed at J99 (2026-12-31). The next round's register + unit prompts land here first and move to the archive at its close.
 
