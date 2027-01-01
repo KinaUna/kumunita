@@ -41,9 +41,9 @@ to live here are in
 
 ## Current in-progress lane
 
-None — the IMPROVE-SOCIETY lane's round 6 closed at J99 (2026-12-31). The next
-round's register + unit prompts land here first and move to the archive at
-its close.
+**IMPROVE-SOCIETY round 7 (the `K` round) — in progress, measured from `e1a4ff5d` (2027-01-01).** The register is [`plan-improve-society-k.md`](plan-improve-society-k.md); the cold-start prompts are [`k00-cold-start-prompt.md`](k00-cold-start-prompt.md) (K01 — landed at `173e051a`) and [`k02-cold-start-prompt.md`](k02-cold-start-prompt.md) (K02). The round's order is K01 → K02 → K03, K04 any time, K99 last; the prompts move to the archive at the round's close (the J99 precedent).
+
+None other — the IMPROVE-SOCIETY lane's round 6 closed at J99 (2026-12-31). The next round's register + unit prompts land here first and move to the archive at its close.
 
 **IMPROVE-SOCIETY round 6 (the `J` round) — shipped and closed at J99 (2026-12-31)** — the register [`plan-improve-society-j.md`](../archive/lanes/improve-society/plan-improve-society-j.md) and the cold-start prompt [`j00-cold-start-prompt.md`](../archive/lanes/improve-society/j00-cold-start-prompt.md) moved to the archive at close. The round re-drove the held round-3 edit/erasure journeys live (J1 — all journeys passed), re-proved the known-red ledger against its first-red commits (J2 — no NEW REDS), and asked the scales B–D question (J3 — answered: HOLD, JD4). The closing log is the J-round entry in [`archive/lanes/improve-society/improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md).
 
