@@ -25,8 +25,10 @@
     }
 
     @* Map a stable ConfigWarning key (the closed set: "seedadmin-still-set",
-       "sampledata-in-production", "health-token-unset", "dataprotection-not-persisted")
-       to its localized kw-l key (admin.status.warning.<_underscored_>). The
+       "sampledata-in-production", "health-token-unset",
+       "dataprotection-not-persisted", the four "securitytxt-expires-*" keys
+       added by round 7 / K02) to its localized kw-l key
+       (admin.status.warning.<_underscored_>). The
        kw-l TagHelper's inner text is the Core <see cref="ConfigWarning.Reason"/>
        (the secret-free operator-facing fallback when a UI key is missing —
        the ConfigWarning.cs "fallback" note). *@

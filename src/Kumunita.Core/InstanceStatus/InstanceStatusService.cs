@@ -56,6 +56,7 @@ public sealed class InstanceStatusService : IInstanceStatusService
     private readonly SampleDataOptions _sampleData;
     private readonly HealthOptions _health;
     private readonly InstanceStatusOptions _instanceStatus;
+    private readonly CommunityOptions _community;
     private readonly Func<DateTimeOffset> _now;
     private readonly DateTimeOffset _processStart;
 
@@ -76,6 +77,7 @@ public sealed class InstanceStatusService : IInstanceStatusService
         IOptions<SampleDataOptions> sampleData,
         IOptions<HealthOptions> health,
         IOptions<InstanceStatusOptions> instanceStatus,
+        IOptions<CommunityOptions>? community = null,
         Func<DateTimeOffset>? now = null)
     {
         _store = store;
@@ -87,6 +89,7 @@ public sealed class InstanceStatusService : IInstanceStatusService
         _sampleData = sampleData.Value;
         _health = health.Value;
         _instanceStatus = instanceStatus.Value;
+        _community = community?.Value ?? new CommunityOptions();
         _now = now ?? (Func<DateTimeOffset>)(() => DateTimeOffset.UtcNow);
         _processStart = _now();
     }
@@ -133,7 +136,12 @@ public sealed class InstanceStatusService : IInstanceStatusService
             SampleDataEnabled: _sampleData.Enabled,
             IsProduction: _instanceStatus.IsProduction,
             HealthTokenSet: !string.IsNullOrWhiteSpace(_health.Token),
-            DataProtectionKeysPersisted: _instanceStatus.DataProtectionKeysPersisted);
+            DataProtectionKeysPersisted: _instanceStatus.DataProtectionKeysPersisted,
+            // Round 7 / K02 (KD1): the security.txt expiry posture — the
+            // configured expiry (presence + value, the only non-boolean input)
+            // read against the same "now" the POCO's AsOf uses.
+            SecurityTxtExpires: _community.SecurityTxtExpires,
+            Now: asOf);
         var warnings = ConfigWarningsPolicy.Evaluate(inputs);
 
         // ── 6. Version + uptime (no DB) ───────────────────────────────────

@@ -64,7 +64,11 @@ public static class InstanceStatusModule
             sp.GetRequiredService<IOptions<SeedAdminOptions>>(),
             sp.GetRequiredService<IOptions<SampleDataOptions>>(),
             sp.GetRequiredService<IOptions<HealthOptions>>(),
-            sp.GetRequiredService<IOptions<InstanceStatusOptions>>()));
+            sp.GetRequiredService<IOptions<InstanceStatusOptions>>(),
+            // Round 7 / K02 (KD1): the Community:SecurityTxtExpires posture —
+            // the service reads the configured expiry off the CommunityOptions
+            // (the same seam the WellKnownController's security.txt file uses).
+            sp.GetRequiredService<IOptions<CommunityOptions>>()));
 
         return services;
     }

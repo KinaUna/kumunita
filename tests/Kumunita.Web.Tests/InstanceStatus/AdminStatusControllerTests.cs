@@ -143,6 +143,9 @@ public sealed class AdminStatusControllerTests
         {
             new(ConfigWarning.Keys.SeedAdminStillSet, ConfigWarning.Reasons.SeedAdminStillSet),
             new(ConfigWarning.Keys.HealthTokenUnset,  ConfigWarning.Reasons.HealthTokenUnset),
+            // Round 7 / K02 (KD1): the security.txt expiry posture joins the
+            // closed set — the "misconfigured" case carries it.
+            new(ConfigWarning.Keys.SecurityTxtExpiresSoon, ConfigWarning.Reasons.SecurityTxtExpiresSoon),
         };
         var poco = new InstanceStatus
         {
@@ -173,9 +176,13 @@ public sealed class AdminStatusControllerTests
         Assert.Equal(10_000, model.Storage.TotalUsedBytes);       // storage used
         Assert.Equal(90_000, model.Storage.FreeVolumeBytes);      // storage free
         // A non-empty warning list (the "misconfigured" case):
-        Assert.Equal(2, model.Warnings.Count);
+        Assert.Equal(3, model.Warnings.Count);
         Assert.Contains(model.Warnings, w => w.Key == ConfigWarning.Keys.SeedAdminStillSet);
         Assert.Contains(model.Warnings, w => w.Key == ConfigWarning.Keys.HealthTokenUnset);
+        // The K02 security.txt expiry warning rides the same WarningKey map —
+        // the "-soon" warning the K99 cold read checks (DoD: the admin status
+        // notice render test shows the -soon warning).
+        Assert.Contains(model.Warnings, w => w.Key == ConfigWarning.Keys.SecurityTxtExpiresSoon);
     }
 
     // ── 4 — a degraded section degrades, does not throw (O01 resilient posture) ──
@@ -262,12 +269,13 @@ public sealed class AdminStatusControllerTests
         // The four config-warning reasons are kw-l keys (the O02 scope rule:
         // "a resident/admin-facing reason on the eventual page should be a
         // key"); the view maps a stable Core key → its kw-l key via WarningKey
-        // (the closed set: seedadmin / sampledata / health-token / dataprotection).
+        // (the closed set: seedadmin / sampledata / health-token /
+        // dataprotection / the four securitytxt-expires-* keys, round 7 K02).
         Assert.Contains("WarningKey", src);
         Assert.Contains("admin.status.warning.", src);
     }
 
-    [Fact(DisplayName = "O02 the four config-warning kw-l keys match the Core closed set")]
+    [Fact(DisplayName = "O02 the config-warning kw-l keys match the Core closed set")]
     public void AdminStatus_WarningKeys_MatchCoreClosedSet()
     {
         // The view's WarningKey(w.Key) = "admin.status.warning." +
@@ -283,6 +291,10 @@ public sealed class AdminStatusControllerTests
             ConfigWarning.Keys.SampleDataInProduction,
             ConfigWarning.Keys.HealthTokenUnset,
             ConfigWarning.Keys.DataProtectionNotPersisted,
+            ConfigWarning.Keys.SecurityTxtExpiresUnset,
+            ConfigWarning.Keys.SecurityTxtExpiresSoon,
+            ConfigWarning.Keys.SecurityTxtExpiresPast,
+            ConfigWarning.Keys.SecurityTxtExpiresTooFar,
         })
         {
             var key = "admin.status.warning." + stable.Replace('-', '_');
@@ -331,6 +343,10 @@ public sealed class AdminStatusControllerTests
             "admin.status.warning.sampledata_in_production",
             "admin.status.warning.health_token_unset",
             "admin.status.warning.dataprotection_not_persisted",
+            "admin.status.warning.securitytxt_expires_unset",
+            "admin.status.warning.securitytxt_expires_soon",
+            "admin.status.warning.securitytxt_expires_past",
+            "admin.status.warning.securitytxt_expires_too_far",
             "admin.hub.status_title",
             "admin.hub.status_desc",
         };

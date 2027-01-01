@@ -305,14 +305,17 @@ public class InstanceStatusServiceTests
         Assert.DoesNotContain(SecretSeedAdminToken, serialized);
         Assert.DoesNotContain(SecretHealthToken, serialized);
 
-        // The warnings fire: SampleData + DataProtection (2 — the SeedAdmin
-        // rule does NOT fire because the userManager is null, so AdminExists
-        // degrades to false, and the SeedAdmin rule requires both
-        // SeedAdminSet AND AdminExists). Health token IS set so rule 3 does
-        // not fire.
-        Assert.Equal(2, status.Warnings.Count);
+        // The warnings fire: SampleData + DataProtection + the K02
+        // securitytxt-expires-unset posture (3 — the SeedAdmin rule does NOT
+        // fire because the userManager is null, so AdminExists degrades to
+        // false, and the SeedAdmin rule requires both SeedAdminSet AND
+        // AdminExists). Health token IS set so rule 3 does not fire, and the
+        // service test's CommunityOptions carries no SecurityTxtExpires, so
+        // rule 5 fires exactly the `-unset` branch.
+        Assert.Equal(3, status.Warnings.Count);
         Assert.True(status.Warnings.Any(w => w.Key == ConfigWarning.Keys.SampleDataInProduction));
         Assert.True(status.Warnings.Any(w => w.Key == ConfigWarning.Keys.DataProtectionNotPersisted));
+        Assert.True(status.Warnings.Any(w => w.Key == ConfigWarning.Keys.SecurityTxtExpiresUnset));
         Assert.False(status.Warnings.Any(w => w.Key == ConfigWarning.Keys.SeedAdminStillSet));
         Assert.False(status.Warnings.Any(w => w.Key == ConfigWarning.Keys.HealthTokenUnset));
     }

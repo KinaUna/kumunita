@@ -36,6 +36,18 @@ public sealed record ConfigWarning(string Key, string Reason)
 
         /// <summary><c>DataProtection__KeysDirectory</c> is not persisted — sign-in + antiforgery state is in-memory and dies on every redeploy (the "I keep getting bounced back to login" failure mode, the <c>Program.cs</c> DataProtection comment).</summary>
         public const string DataProtectionNotPersisted = "dataprotection-not-persisted";
+
+        /// <summary><c>Community:SecurityTxtExpires</c> is unset — the served security.txt omits the <c>Expires</c> field entirely (KD2, Per 2027-01-01); the warning is the operator's nudge to configure it (round 7 / K02).</summary>
+        public const string SecurityTxtExpiresUnset = "securitytxt-expires-unset";
+
+        /// <summary>The configured <c>Community:SecurityTxtExpires</c> is ≤ 30 days from now — renew it before it lapses (round 7 / K02, KD1).</summary>
+        public const string SecurityTxtExpiresSoon = "securitytxt-expires-soon";
+
+        /// <summary>The configured <c>Community:SecurityTxtExpires</c> is already past — the served file still carries it (a stale file is the honest signal RFC 9116 intends); renew it (round 7 / K02, KD1).</summary>
+        public const string SecurityTxtExpiresPast = "securitytxt-expires-past";
+
+        /// <summary>The configured <c>Community:SecurityTxtExpires</c> is more than 1 year away — RFC 9116 §2.5.5's <c>Expires</c> field recommends a shorter window; the file should expire within a year of issuance (round 7 / K02, KD1).</summary>
+        public const string SecurityTxtExpiresTooFar = "securitytxt-expires-too-far";
     }
 
     /// <summary>
@@ -57,6 +69,18 @@ public sealed record ConfigWarning(string Key, string Reason)
 
         public const string DataProtectionNotPersisted =
             "DataProtection__KeysDirectory is not persisted — sign-in + antiforgery state is in-memory and dies on every redeploy (the \"bounced back to login\" failure mode). Point it at a persistent directory (deploy/coolify/step-5/52-data-protection.md).";
+
+        public const string SecurityTxtExpiresUnset =
+            "The security.txt expiry (Community SecurityTxtExpires) is unset — the served security.txt omits the Expires field entirely (no expiry promised). Configure a renewal date-time (RFC 3339 UTC, renewed at least yearly) — round 7 / K02.";
+
+        public const string SecurityTxtExpiresSoon =
+            "The security.txt expiry (Community SecurityTxtExpires) is within 30 days — renew it before it lapses (round 7 / K02).";
+
+        public const string SecurityTxtExpiresPast =
+            "The security.txt expiry (Community SecurityTxtExpires) is already past — the served file still carries it (a stale file is the honest signal RFC 9116 intends). Renew it (round 7 / K02).";
+
+        public const string SecurityTxtExpiresTooFar =
+            "The security.txt expiry (Community SecurityTxtExpires) is more than 1 year away — RFC 9116 sec 2.5.5's Expires field is meant to be renewed within a year. Shorten it (round 7 / K02).";
     }
 }
 
@@ -85,7 +109,9 @@ public sealed record ConfigWarningInputs(
     bool SampleDataEnabled,
     bool IsProduction,
     bool HealthTokenSet,
-    bool DataProtectionKeysPersisted)
+    bool DataProtectionKeysPersisted,
+    DateTimeOffset? SecurityTxtExpires,
+    DateTimeOffset Now)
 {
     /// <summary>A fully-clean instance (no warning fires for any rule).</summary>
     public static ConfigWarningInputs Clean => new(
@@ -94,5 +120,7 @@ public sealed record ConfigWarningInputs(
         SampleDataEnabled:         false,
         IsProduction:              true,
         HealthTokenSet:            true,
-        DataProtectionKeysPersisted: true);
+        DataProtectionKeysPersisted: true,
+        SecurityTxtExpires:         null,
+        Now:                       default);
 }
