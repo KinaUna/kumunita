@@ -83,20 +83,25 @@ public sealed class InventoryController : Controller
         this.editorSubject = editorSubject;
     }
 
-    // H01b (HD1) — the check-in (Return) affordance flag: the **editor**
-    // the holder branch of CheckInAsync compares against (the shared
-    // EditorSubject resolution — the managed account while acting in
-    // scope, the actor otherwise). A helper acting as Ingrid sees Return
-    // on Ingrid's open loan; not acting, the helper does not (the
-    // server-side standing probe is the source of truth — this is a
-    // display convenience, D5 / C-M16·5). The holder branch admits the
-    // editor when the item is held by them, or when the open checkout
-    // record's recorded borrower is them (the same inline comparison the
-    // service's holder branch makes — the display mirrors the seam).
+    // H01b (HD1) / K04 (round 7, KD3) — the check-in (Return) affordance
+    // flag: the **editor** the holder branch of CheckInAsync compares
+    // against (the shared EditorSubject resolution — the managed account
+    // while acting in scope, the actor otherwise). A helper acting as Ingrid
+    // sees Return on Ingrid's open loan; not acting, the helper does not
+    // (the server-side standing probe is the source of truth — this is a
+    // display convenience, D5 / C-M16·5). The history disjunct (K04, KD3)
+    // admits the editor only against the **open** checkout (`CheckedInAt is
+    // null` — the ADR 0117 D4 invariant: the unique partial index
+    // `inv_uidx_item_open` on `(ItemId) where CheckedInAt IS NULL` keeps at
+    // most one open checkout per item), mirroring what
+    // InventoryService.CheckInAsync's holder branch would actually allow — a
+    // past borrower (closed loan) no longer sees Return while someone else
+    // holds the item.
     private static bool IsOpenLoanHolder(IReadOnlyList<InventoryCheckoutRow> history, string? currentHolderId, string editor)
         => currentHolderId is not null
             && (string.Equals(currentHolderId, editor, StringComparison.Ordinal)
-                || history.Any(c => string.Equals(c.Checkout.BorrowerId, editor, StringComparison.Ordinal)));
+                || history.Any(c => c.Checkout.CheckedInAt is null
+                    && string.Equals(c.Checkout.BorrowerId, editor, StringComparison.Ordinal)));
 
     private async Task<string> ResolveEditorForRenderAsync(string actor, string actionId, string targetId)
     {
