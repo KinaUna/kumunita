@@ -89,12 +89,18 @@ public sealed class WellKnownController : Controller
         var origin = string.IsNullOrWhiteSpace(baseurl) ? $"{Request.Scheme}://{Request.Host}" : baseurl;
         var policy = $"{origin}/.well-known/security.txt";
 
-        // Expires — a future date at least 12 months out (RFC 9116 requires a
-        // future date; the SecurityTxt_ReturnsValidFields leg-3 pin parses it
-        // and requires > 12 months from now). Computed at request time so the
-        // pin never goes stale: a pinned literal rolled red when the clock did
-        // (the 2027-12-01 pin expired 2026-12-01 — H04).
-        var expires = DateTimeOffset.UtcNow.AddMonths(13).ToString("yyyy-MM-dd");
+        // Expires — the operator-configured date-time (round 7 / KD1, 2027-01-01),
+        // served as RFC 3339 UTC (yyyy-MM-ddTHH:mm:ssZ — RFC 9116 §2.5.5, the
+        // ABNF date-time shape is a MUST). Shaped by the pure
+        // SecurityTxtExpiry.Format; when the operator has not configured an
+        // expiry (KD2, Per 2027-01-01) the field is omitted entirely — the
+        // honest signal (no fabricated expiry), with the K02 securitytxt-expires-
+        // unset admin warning as the compensating control. Replaces the round-5
+        // H04 shape (UtcNow + 13 months as a bare date, computed at request
+        // time): an expiry that always rolls forward never goes stale, which
+        // defeats the field; an operator who forgets to renew gets the stale
+        // file, which is the honest signal RFC 9116 intends.
+        var expires = SecurityTxtExpiry.Format(_community.Value.SecurityTxtExpires);
 
         var hints =
             "Resident- and operator-facing web surface of this self-hosted " +
@@ -105,13 +111,22 @@ public sealed class WellKnownController : Controller
             "for full scope and the safe-harbor / no-reprisal terms.";
 
         // RFC 9116 is a line-based `Field: value` format — one field per line.
-        var body = string.Join("\n",
+        // The Expires line is present only when the operator configured an
+        // expiry (KD2: unset → the field is omitted entirely).
+        var fields = new List<string>
+        {
             $"Contact: {contact}",
-            $"Expires: {expires}",
+        };
+        if (expires is not null)
+            fields.Add($"Expires: {expires}");
+        fields.AddRange(
+        [
             "Preferred-Languages: en",
             $"Policy: {policy}",
             $"Hints: {hints}",
-            "");
+            "",
+        ]);
+        var body = string.Join("\n", fields);
 
         return Content(body, "text/plain");
     }

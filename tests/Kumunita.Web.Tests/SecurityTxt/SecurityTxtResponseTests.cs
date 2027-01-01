@@ -20,13 +20,28 @@ namespace Kumunita.Web.Tests;
 /// + the VDP prose (<c>docs/SECURITY-VDP.md</c>). This unit is **test-only**
 /// (≤1 file, Web.Tests): it pins the **contract** — the action returns a
 /// <see cref="ContentResult"/> with **200** + <c>text/plain</c> and the five
-/// RFC 9116 fields (<c>Contact</c> non-empty <c>mailto:</c>, <c>Expires</c> a
-/// future date ≥ 12 months out, <c>Preferred-Languages: en</c>, <c>Policy</c>
-/// a full URL ending <c>/.well-known/security.txt</c>, <c>Hints</c>
-/// non-empty). The pin fixes the **contract**, not the **access path** —
-/// per the F13.U1 handoff note the harness is the direct-action-call idiom
-/// (the F3.U5 / <c>KioskControllerTests</c> <c>ActionContext</c>/stubbed-
-/// <c>Request</c> precedent), **not** a <c>TestServer</c>.
+/// RFC 9116 fields (<c>Contact</c> non-empty <c>mailto:</c>, <c>Expires</c>
+/// an RFC 3339 date-time, <c>Preferred-Languages: en</c>, <c>Policy</c> a full
+/// URL ending <c>/.well-known/security.txt</c>, <c>Hints</c> non-empty). The
+/// pin fixes the **contract**, not the **access path** — per the F13.U1 handoff
+/// note the harness is the direct-action-call idiom (the F3.U5 /
+/// <c>KioskControllerTests</c> <c>ActionContext</c>/stubbed-<c>Request</c>
+/// precedent), **not** a <c>TestServer</c>.
+/// </para>
+/// <para>
+/// <b>Round 7 / KD1 (2027-01-01):</b> leg-3 was rewritten. Round 5's H04 fix
+/// served <c>UtcNow + 13 months</c> as a bare date to satisfy a "> 12 months"
+/// pin — an honest-design replacement: the served <c>Expires</c> is now the
+/// operator-configured date-time (<see cref="CommunityOptions.SecurityTxtExpires"/>),
+/// served as RFC 3339 UTC (<c>yyyy-MM-ddTHH:mm:ssZ</c>). The test now pins the
+/// RFC 9116 contract shape — format, in the future, ≤ 1 year away — not a
+/// rolling date. RFC 9116 §2.5.5 (the <c>Expires</c> field) names the
+/// requirement level: its ABNF <c>date-time = year 2DIGIT "-" 2DIGIT "-" 2DIGIT
+/// "T" time hour minute [second] [fraction] offset</c> makes the RFC 3339
+/// date-time shape a <b>MUST</b> (the syntax is normative — a bare <c>yyyy-MM-dd</c>
+/// date is not it), while "expires sooner rather than later" is the field's
+/// <b>RECOMMENDED</b> guidance; KD1's ≤ 1 year rule is the deployment's choice
+/// inside that guidance.
 /// </para>
 /// <para>
 /// <b>Legs (per the F13.U1 pin, verbatim):</b>
@@ -37,10 +52,10 @@ namespace Kumunita.Web.Tests;
 /// <item><b>leg-2</b> — the body carries a <c>Contact:</c> line whose value
 /// starts <c>mailto:</c>; for the stubbed config it equals
 /// <c>mailto:support@examplium.com</c>.</item>
-/// <item><b>leg-3 (load-bearing — not a string-equality assert, so the
-/// pinned date can roll without breaking the test)</b> — the <c>Expires:</c>
-/// value parses to a date <b>&gt; 12 months from <see cref="DateTime.UtcNow"
-/// /></b>.</item>
+/// <item><b>leg-3 (KD1 — rewritten 2027-01-01)</b> — the <c>Expires:</c>
+/// value is an RFC 3339 UTC date-time (<c>yyyy-MM-ddTHH:mm:ssZ</c>, RFC 9116
+/// §2.5.5 — see the class comment), <b>in the future</b> and <b>≤ 1 year
+/// away</b>, and equals the configured value served as RFC 3339 UTC.</item>
 /// <item><b>leg-4</b> — the <c>Policy:</c> value is a full URL ending
 /// <c>/.well-known/security.txt</c> (the stubbed <c>Request</c> origin
 /// <c>http://localhost</c>).</item>
@@ -74,7 +89,13 @@ public sealed class SecurityTxtResponseTests
     [Fact]
     public void SecurityTxt_ReturnsValidFields()
     {
-        var controller = Build();
+        // ── leg-3 (KD1 — rewritten 2027-01-01): the configured date-time is
+        //      served exactly as RFC 3339 UTC (RFC 9116 §2.5.5 — the ABNF
+        //      date-time = year 2DIGIT "-" 2DIGIT "-" 2DIGIT "T" time hour
+        //      minute [second] [fraction] offset makes the RFC 3339 shape a
+        //      MUST; a bare yyyy-MM-dd date does not satisfy it) ────────────
+        var configured = new DateTimeOffset(2027, 6, 15, 12, 0, 0, TimeSpan.FromHours(2));
+        var controller = Build(configured);
 
         var result = controller.SecurityTxt();
 
@@ -102,17 +123,23 @@ public sealed class SecurityTxtResponseTests
         Assert.StartsWith("mailto:", contactLine);
         Assert.Equal($"mailto:{SupportEmail}", contactLine);
 
-        // ── leg-3 (load-bearing): Expires: > 12 months out (parse, don't
-        //      string-compare — the pinned date may roll) ──────────────────
+        // ── leg-3 (KD1 — rewritten 2027-01-01): the configured date-time is
+        //      served exactly as RFC 3339 UTC (RFC 9116 §2.5.5 — the ABNF
+        //      date-time = year 2DIGIT "-" 2DIGIT "-" 2DIGIT "T" time hour
+        //      minute [second] [fraction] offset makes the RFC 3339 shape a
+        //      MUST; a bare yyyy-MM-dd date does not satisfy it) ────────────
         var expiresLine = Field(body, "Expires");
+        // RFC 3339 UTC shape, exactly — the configured instant with a +02:00
+        // offset must be served shifted to Z: 2027-06-15T10:00:00Z.
+        Assert.Equal("2027-06-15T10:00:00Z", expiresLine);
+        var parsed = DateTimeOffset.TryParse(expiresLine, out var expires);
+        Assert.True(parsed, $"the Expires value '{expiresLine}' must parse as an RFC 3339 date-time (RFC 9116 §2.5.5).");
         Assert.True(
-            DateTime.TryParse(expiresLine, System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
-                out var expires),
-            $"the Expires value '{expiresLine}' must parse as a date (RFC 9116).");
+            expires > DateTimeOffset.UtcNow,
+            $"the Expires value '{expiresLine}' must be in the future (RFC 9116 §2.5.5 recommends an expiry that is not already past).");
         Assert.True(
-            expires > DateTime.UtcNow.AddMonths(12),
-            $"the Expires value '{expiresLine}' must be at least 12 months in the future (RFC 9116).");
+            expires <= DateTimeOffset.UtcNow.AddYears(1),
+            $"the Expires value '{expiresLine}' must be ≤ 1 year away (KD1 — the deployment's choice inside RFC 9116 §2.5.5's 'sooner rather than later' RECOMMENDED guidance).");
 
         // ── leg-4: Policy: a full URL ending /.well-known/security.txt ────
         var policyLine = Field(body, "Policy");
@@ -131,20 +158,21 @@ public sealed class SecurityTxtResponseTests
     // ── Harness ──────────────────────────────────────────────────────────────
 
     /// <summary>
-/// Renamed from F13U2_SecurityTxtTests (F13.U2): the previous lane-coded file/class name, kept so a search for it still lands.
     /// Build the <see cref="WellKnownController"/> with a hand-rolled
     /// <see cref="IOptions{CommunityOptions}"/> (<c>SupportEmail</c> set to
-    /// the leg-2 stub) and a stubbed <see cref="HttpContext"/> (Scheme
-    /// <c>http</c> + Host <c>localhost</c> — the
-    /// <c>KioskControllerTests</c> <c>DefaultHttpContext</c> precedent — so
-    /// the action's <c>Policy</c> origin builds).
+    /// the leg-2 stub, <c>SecurityTxtExpires</c> per the leg-3 stub) and a
+    /// stubbed <see cref="HttpContext"/> (Scheme <c>http</c> + Host
+    /// <c>localhost</c> — the <c>KioskControllerTests</c>
+    /// <c>DefaultHttpContext</c> precedent — so the action's <c>Policy</c>
+    /// origin builds).
     /// </summary>
-    private static WellKnownController Build()
+    private static WellKnownController Build(DateTimeOffset? securityTxtExpires = null)
     {
         var controller = new WellKnownController(
             Options.Create(new CommunityOptions
             {
                 SupportEmail = SupportEmail,
+                SecurityTxtExpires = securityTxtExpires,
             }),
             new ConfigurationBuilder().Build()); // WellKnown__BaseUrl unset → Request.Host origin
 
