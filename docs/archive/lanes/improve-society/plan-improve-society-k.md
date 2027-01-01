@@ -1,9 +1,9 @@
 ---
 id: plan-improve-society-k
 title: "Plan: IMPROVE-SOCIETY round 7 — a security.txt expiry the operator owns"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent, operator]
 related:
   - docs/archive/lanes/improve-society/plan-improve-society-h.md
@@ -43,7 +43,7 @@ the project doc `claude/improve-society-verification-r3.md`, round 4.
 ## Rules for every K unit
 
 Round 5's rules apply unchanged
-([round 5 rules](../../archive/lanes/improve-society/plan-improve-society-h.md#rules-for-every-h-unit)):
+([round 5 rules](plan-improve-society-h.md#rules-for-every-h-unit)):
 
 - one commit
 - ≤ ~5 files plus tests

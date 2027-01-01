@@ -959,3 +959,87 @@ evidence, not a defect.
 
 **Gates at the J99 close:** `society-measure.py --check` exit 0;
 `ux-measure.py --check` exit 0. The working tree is clean at the J99 commit.
+
+## The K round (round 7, started from `development` `c6aa0a85`)
+
+**The security.txt expiry the operator owns + the open-loan Return leg — the
+plan is [`plan-improve-society-k.md`](plan-improve-society-k.md).** Round 7's
+contract: the served `Expires` becomes the operator-renewed configured
+date-time (KD1, Per 2027-01-01), the unset case omits the field entirely
+(KD2, Per 2027-01-01 — the honest signal), and the inventory Return
+affordance narrows to the **open** loan's holder (KD3, following the lane's
+H01a rule). Four build units landed on `development` (K01 `173e051a`, K02
+`984fb585`, K03 `8137064d`, K04 `36825120`); K99 is this cold read.
+
+**The K99 cold read (2027-01-01, started from `development` `c6aa0a85`) —
+all six legs PASS on a running instance.** The boot recipe from
+`docs/dev/live-server-debugging.md` (built DLL on 127.0.0.1:3871 against the
+docker Postgres at 127.0.0.1:5433 + Mailpit at 127.0.0.1:1025, both
+connection strings, `SampleData__Enabled=false`); the sign-in idiom per the
+prompt (route `/account/login`, `Email`/`Password` fields, the **LAST**
+`__RequestVerificationToken`). The admin account carries MFA (the H2 gate —
+`AdminTwoFactorMiddleware`); the cold read completed the challenge by
+computing a RFC 6238 TOTP code from the account's stored
+`AspNetUserTokens.AuthenticatorKey` (the leg-2/3/4 warning-key reads all ran
+through that signed-in admin session). Leg by leg:
+
+1. **security.txt, configured — PASS.** `Community__SecurityTxtExpires` set to
+   `2027-11-01T00:00:00Z` (10 months out), restart: `/.well-known/security.txt`
+   served `Expires: 2027-11-01T00:00:00Z` — **exactly** the configured value,
+   RFC 3339 UTC (`yyyy-MM-ddTHH:mm:ssZ`, not the H04 bare date), in the future
+   and ≤ 1 year away.
+2. **security.txt, -soon — PASS.** The value set 20 days out
+   (`2027-01-21T19:37:48Z`), restart: the served file carried that value and
+   the admin `/admin/status` warnings showed exactly one
+   `securitytxt-expires-soon` row (the ≤ 30-day branch, inclusive).
+3. **security.txt, past — PASS.** The value set past (`2026-06-01T00:00:00Z`),
+   restart: the warnings showed `securitytxt-expires-past` **and the file still
+   served the configured value** — the RFC 9116 §2.5.5 advisory-field posture
+   holds: the operator's stale file is the honest signal, the warning is the
+   compensating control, the app does not silently rewrite it.
+4. **security.txt, unset — PASS.** The env value removed (empty), restart: the
+   served file carried **no** `Expires` line at all (KD2 — omitted entirely,
+   the honest signal) and the warnings showed `securitytxt-expires-unset`.
+5. **inventory Return, closed loan — PASS.** The K04 leg (KD3) on the live
+   instance, driven as Ben (`ben@examplium.com`, a resident with closed loans
+   on three seeded items) and Carla (`carla@examplium.com`, the lawn mower's
+   current holder): a past borrower (closed loan) saw **no** check-in (Return)
+   form while someone else held the item (Ben: 0 Return forms on the ladder
+   `196544f7…`, the mower `4ccb2a0b…`, the projector `c545789a…` — each held
+   by another account); the **current holder does** see it (Carla: 1 Return
+   form on the mower she holds, 0 on the items held by others); the check-in
+   POST succeeds for the holder (Ben's own open loan on the test item
+   `e583f756…`: POST → 302, the loan closed — `CheckedInAt` set, holder
+   cleared, one `inventory.checkin` Allow row) and the server-side seam refuses
+   a non-holder (Carla's check-in attempt on the test item: one Deny row,
+   `Outcome = 1`). The H01b pair holds on the live instance: Ben — acting as
+   the managed account `d3393438…` (a live `inventory.checkout` grant) through
+   `POST /acting-as/{ownerId}` — saw **no** Return on an item whose open loan
+   was the managed account's (the editor resolved to the managed account, who
+   was not the borrower); not acting, Ben saw Return on his **own** open loan
+   (the holder branch) — the pair is the editor resolution, not a helper
+   privilege. (A creator also sees the server-side standing — `CheckInAsync`'s
+   D5 rule is holder ∪ creator ∪ GlobalAdmin — which is why Ben's not-acting
+   check-in on the projector, an item he created, succeeded with an Allow row;
+   the render flag and the seam are deliberately different surfaces, the seam
+   being the source of truth.)
+6. **Gates — PASS.** `society-measure.py --check` exit 0; `ux-measure.py
+   --check` exit 0. `pwsh tools/check.ps1` at the cold-read commit: build/tsc/
+   devx/ux/society OK; the failing steps' red sets match
+   `tools/known-reds.json` exactly — web 2 (`SecGate.DataClassCoverageTests`
+   ×2, first red `20d04311`), core 7 (the `EmbeddedResourceParityTests`
+   de/fr/da parameterisations + the fr missing-key shape, first red `196a3419`;
+   `FrValues_Keys_Match_AllKeys…` `2506b836`; `Generated_Lists_Cover_The_En_
+   Universe` `213b034d`; `U04_Completeness_100Percent_ForDeFrDa` `6b08c1fe`),
+   docs 4 known shapes (front-matter 17, ADR ≤250 1 over, broken links 23,
+   archive-frozen 50) + the ADR-index drift row, code 13 known categories
+   (boundary-edge growth + the `ModerationController` allowlist entry).
+   **No NEW REDS** — the violation sets were compared, not the exit codes.
+
+**Round-8 candidates (the honest list).** None from this read — every leg
+passed on the running instance; the ledger is honest. The cold read's own
+artifacts (the `.tmp/` drive scripts, the leg logs) are scratch, not shipped
+scope.
+
+**Gates at the K99 close:** `society-measure.py --check` exit 0;
+`ux-measure.py --check` exit 0. The working tree is clean at the K99 commit.

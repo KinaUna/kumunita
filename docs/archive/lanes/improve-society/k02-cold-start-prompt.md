@@ -1,13 +1,13 @@
 ---
 id: k02-cold-start-prompt
 title: "K02 — cold-start prompt for the IMPROVE-SOCIETY round-7 agent"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-k.md
-  - docs/plans-milestones/k00-cold-start-prompt.md
+  - docs/archive/lanes/improve-society/plan-improve-society-k.md
+  - docs/archive/lanes/improve-society/k00-cold-start-prompt.md
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
 updated: 2027-01-01
 ---
@@ -30,7 +30,7 @@ K01 → K02 → K03, K04 any time, K99 last.
 **Read first, in this order, before touching anything:**
 
 1. `AGENTS.md` (repo root) — commands, conventions, doc-sync rules.
-2. `docs/plans-milestones/plan-improve-society-k.md` — **the contract for
+2. `docs/archive/lanes/improve-society/plan-improve-society-k.md` — **the contract for
    this round**: the Decisions table (KD1–KD3), the Rules for every K unit,
    the units table, and the Definition of Done. Do not expand scope beyond
    K02's row.
@@ -83,7 +83,7 @@ files in this unit. K04 (the inventory Return button, KD3) is a separate
 unit with no dependency on K02.
 
 **Rules that bind every K unit** (round 5's rules, unchanged —
-see [round 5 rules](../archive/lanes/improve-society/plan-improve-society-h.md#rules-for-every-h-unit)):
+see [round 5 rules](plan-improve-society-h.md#rules-for-every-h-unit)):
 
 - one commit; ≤ ~5 files plus tests.
 - a seam-crossing test, **written first and seen failing**, then the code.

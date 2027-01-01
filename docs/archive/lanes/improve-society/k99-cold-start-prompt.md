@@ -1,13 +1,13 @@
 ---
 id: k99-cold-start-prompt
 title: "K99 — cold-start prompt for the IMPROVE-SOCIETY round-7 cold read"
-tier: living
+tier: archive
 kind: plan
-status: proposed
+status: done
 audiences: [developer, agent]
 related:
-  - docs/plans-milestones/plan-improve-society-k.md
-  - docs/plans-milestones/k04-cold-start-prompt.md
+  - docs/archive/lanes/improve-society/plan-improve-society-k.md
+  - docs/archive/lanes/improve-society/k04-cold-start-prompt.md
   - docs/archive/lanes/improve-society/improve-society-handoff-notes.md
 updated: 2027-01-01
 ---
@@ -36,7 +36,7 @@ unit and a Per question.
 **Read first, in this order, before touching anything:**
 
 1. `AGENTS.md` (repo root) — commands, conventions, doc-sync rules.
-2. `docs/plans-milestones/plan-improve-society-k.md` — the round's
+2. `docs/archive/lanes/improve-society/plan-improve-society-k.md` — the round's
    contract: the Decisions table (KD1–KD3), the Rules for every K unit,
    the units table, and the Definition of Done. K99's row is your mission;
    the round's Definition of Done is your acceptance list.
