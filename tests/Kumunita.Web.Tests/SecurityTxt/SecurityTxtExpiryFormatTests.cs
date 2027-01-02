@@ -35,7 +35,7 @@ public sealed class SecurityTxtExpiryFormatTests
     {
         var configured = new DateTimeOffset(2027, 6, 15, 12, 0, 0, TimeSpan.FromHours(2));
 
-        var served = SecurityTxtExpiry.Format(configured);
+        var served = SecurityTxtExpiry.Format(configured, Now);
 
         Assert.Equal("2027-06-15T10:00:00Z", served);
     }
@@ -49,7 +49,7 @@ public sealed class SecurityTxtExpiryFormatTests
     {
         var configured = new DateTimeOffset(2027, 3, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var served = SecurityTxtExpiry.Format(configured);
+        var served = SecurityTxtExpiry.Format(configured, Now);
 
         Assert.Equal("2027-03-01T00:00:00Z", served);
     }
@@ -65,7 +65,7 @@ public sealed class SecurityTxtExpiryFormatTests
     public void Format_BareDate_IsRejected()
     {
         var configured = new DateTimeOffset(2027, 6, 15, 12, 0, 0, TimeSpan.Zero);
-        var served = SecurityTxtExpiry.Format(configured);
+        var served = SecurityTxtExpiry.Format(configured, Now);
 
         // The served value must carry the RFC 3339 date-time shape (T + Z),
         // never a bare yyyy-MM-dd date:
@@ -73,18 +73,37 @@ public sealed class SecurityTxtExpiryFormatTests
     }
 
     /// <summary>
-    /// KD2 (decided by Per 2027-01-01): when the configured expiry is unset,
-    /// the served <c>Expires</c> value is <c>null</c> — the field is omitted
-    /// from the security.txt file entirely (the honest signal; the K02
-    /// <c>securitytxt-expires-unset</c> admin warning is the compensating
-    /// control).
+    /// KD2 (Per, revised 2027-01-02): when the configured expiry is unset, the
+    /// served value is **present but already stale** — the start of the
+    /// current UTC day. RFC 9116 §2.5.5: the <c>Expires</c> field **MUST**
+    /// always be present, so it is never omitted; an expired date tells
+    /// researchers not to rely on the file yet, and the K02
+    /// <c>securitytxt-expires-unset</c> admin warning tells the operator.
     /// </summary>
     [Fact]
-    public void Format_Unset_OmitsTheField()
+    public void Format_Unset_ServesStartOfTodayUtc()
     {
-        // KD2 (Per, 2027-01-01): unset → the field is omitted (null). No
-        // fabricated expiry — an absent Expires is the honest signal RFC 9116
-        // intends when the operator never set one.
-        Assert.Null(SecurityTxtExpiry.Format(null));
+        // 09:30 on 2 Jan at +01:00 is 08:30 UTC the same day → 00:00Z that day.
+        var now = new DateTimeOffset(2027, 1, 2, 9, 30, 0, TimeSpan.FromHours(1));
+
+        var served = SecurityTxtExpiry.Format(null, now);
+
+        Assert.Equal("2027-01-02T00:00:00Z", served);
+        // Present and stale: never after now.
+        Assert.True(DateTimeOffset.Parse(served) <= now);
     }
+
+    /// <summary>
+    /// The UTC day decides, not the local one: 00:30 on 3 Jan at +01:00 is
+    /// 23:30 UTC on 2 Jan, so the stale value is the start of 2 Jan UTC.
+    /// </summary>
+    [Fact]
+    public void Format_Unset_UsesTheUtcDay()
+    {
+        var now = new DateTimeOffset(2027, 1, 3, 0, 30, 0, TimeSpan.FromHours(1));
+
+        Assert.Equal("2027-01-02T00:00:00Z", SecurityTxtExpiry.Format(null, now));
+    }
+
+    private static readonly DateTimeOffset Now = new DateTimeOffset(2027, 1, 2, 9, 30, 0, TimeSpan.Zero);
 }

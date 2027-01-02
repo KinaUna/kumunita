@@ -94,7 +94,11 @@ public sealed class SecurityTxtResponseTests
         //      date-time = year 2DIGIT "-" 2DIGIT "-" 2DIGIT "T" time hour
         //      minute [second] [fraction] offset makes the RFC 3339 shape a
         //      MUST; a bare yyyy-MM-dd date does not satisfy it) ────────────
-        var configured = new DateTimeOffset(2027, 6, 15, 12, 0, 0, TimeSpan.FromHours(2));
+        // Relative to the clock, whole seconds, +02:00 offset: never a calendar
+        // literal, which would go red on its own when the date passes.
+        var nowUtc = DateTimeOffset.UtcNow;
+        var configured = new DateTimeOffset(nowUtc.Year, nowUtc.Month, nowUtc.Day, nowUtc.Hour, nowUtc.Minute, nowUtc.Second, TimeSpan.Zero)
+            .AddMonths(6).ToOffset(TimeSpan.FromHours(2));
         var controller = Build(configured);
 
         var result = controller.SecurityTxt();
@@ -130,8 +134,10 @@ public sealed class SecurityTxtResponseTests
         //      MUST; a bare yyyy-MM-dd date does not satisfy it) ────────────
         var expiresLine = Field(body, "Expires");
         // RFC 3339 UTC shape, exactly — the configured instant with a +02:00
-        // offset must be served shifted to Z: 2027-06-15T10:00:00Z.
-        Assert.Equal("2027-06-15T10:00:00Z", expiresLine);
+        // offset must be served shifted to Z.
+        Assert.Equal(
+            configured.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture),
+            expiresLine);
         var parsed = DateTimeOffset.TryParse(expiresLine, out var expires);
         Assert.True(parsed, $"the Expires value '{expiresLine}' must parse as an RFC 3339 date-time (RFC 9116 §2.5.5).");
         Assert.True(
@@ -153,6 +159,27 @@ public sealed class SecurityTxtResponseTests
         // ── leg-6: Hints: non-empty ────────────────────────────────────────
         var hintsLine = Field(body, "Hints");
         Assert.False(string.IsNullOrWhiteSpace(hintsLine), "the Hints field must be non-empty.");
+    }
+
+    /// <summary>
+    /// Per's decision (revised 2027-01-02): with <c>SecurityTxtExpires</c> unset, the
+    /// served file still carries exactly one <c>Expires</c> line (RFC 9116
+    /// §2.5.5: the field MUST always be present and MUST NOT appear more than
+    /// once), and its value is already stale — not after now.
+    /// </summary>
+    [Fact]
+    public void SecurityTxt_Unset_ServesOneStaleExpires()
+    {
+        var controller = Build(securityTxtExpires: null);
+
+        var body = Assert.IsType<ContentResult>(controller.SecurityTxt()).Content!;
+
+        var lines = body.Split('\n').Where(l => l.StartsWith("Expires:", StringComparison.OrdinalIgnoreCase)).ToList();
+        Assert.Single(lines);
+        var value = Field(body, "Expires");
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}T00:00:00Z$", value);
+        Assert.True(DateTimeOffset.Parse(value) <= DateTimeOffset.UtcNow,
+            $"the unset Expires '{value}' must already be stale.");
     }
 
     // ── Harness ──────────────────────────────────────────────────────────────

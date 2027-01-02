@@ -62,7 +62,8 @@ public sealed class WellKnownController : Controller
     /// machine-readable security.txt companion to the VDP
     /// (<c>SECURITY.md</c> at the repo root). Returns **200** with
     /// <c>text/plain</c> and the RFC 9116 fields (<c>Contact</c>,
-    /// <c>Expires</c> — a future date, at least 12 months out,
+    /// <c>Expires</c> — the operator's configured RFC 3339 date-time, or an
+    /// already-stale value when unset (RFC 9116 §2.5.5: always present),
     /// <c>Preferred-Languages</c>, <c>Policy</c>, <c>Hints</c>).
     /// </summary>
     [HttpGet("/.well-known/security.txt")]
@@ -92,15 +93,17 @@ public sealed class WellKnownController : Controller
         // Expires — the operator-configured date-time (round 7 / KD1, 2027-01-01),
         // served as RFC 3339 UTC (yyyy-MM-ddTHH:mm:ssZ — RFC 9116 §2.5.5, the
         // ABNF date-time shape is a MUST). Shaped by the pure
-        // SecurityTxtExpiry.Format; when the operator has not configured an
-        // expiry (KD2, Per 2027-01-01) the field is omitted entirely — the
-        // honest signal (no fabricated expiry), with the K02 securitytxt-expires-
-        // unset admin warning as the compensating control. Replaces the round-5
+        // SecurityTxtExpiry.Format. RFC 9116 §2.5.5: the field MUST always be
+        // present. When the operator has not configured an expiry (KD2, Per,
+        // revised 2027-01-02) the served value is already stale (the start of
+        // today, UTC), so researchers are told not to rely on the file yet and
+        // the K02 securitytxt-expires-unset admin warning tells the operator.
+        // Replaces the round-5
         // H04 shape (UtcNow + 13 months as a bare date, computed at request
         // time): an expiry that always rolls forward never goes stale, which
         // defeats the field; an operator who forgets to renew gets the stale
         // file, which is the honest signal RFC 9116 intends.
-        var expires = SecurityTxtExpiry.Format(_community.Value.SecurityTxtExpires);
+        var expires = SecurityTxtExpiry.Format(_community.Value.SecurityTxtExpires, DateTimeOffset.UtcNow);
 
         var hints =
             "Resident- and operator-facing web surface of this self-hosted " +
@@ -111,21 +114,16 @@ public sealed class WellKnownController : Controller
             "for full scope and the safe-harbor / no-reprisal terms.";
 
         // RFC 9116 is a line-based `Field: value` format — one field per line.
-        // The Expires line is present only when the operator configured an
-        // expiry (KD2: unset → the field is omitted entirely).
+        // Expires is always present (RFC 9116 §2.5.5, MUST).
         var fields = new List<string>
         {
             $"Contact: {contact}",
-        };
-        if (expires is not null)
-            fields.Add($"Expires: {expires}");
-        fields.AddRange(
-        [
+            $"Expires: {expires}",
             "Preferred-Languages: en",
             $"Policy: {policy}",
             $"Hints: {hints}",
             "",
-        ]);
+        };
         var body = string.Join("\n", fields);
 
         return Content(body, "text/plain");

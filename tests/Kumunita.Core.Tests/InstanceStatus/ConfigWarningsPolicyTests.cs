@@ -286,9 +286,9 @@ public class ConfigWarningsPolicyTests
     [Fact]
     public void Evaluate_SecurityTxtExpiresUnset_FiresUnsetWarning()
     {
-        // KD2 (Per, 2027-01-01): the served file omits the Expires field
-        // entirely when unset — the warning is the operator's nudge to
-        // configure it.
+        // KD2 (Per, revised 2027-01-02): when unset, the served file carries an
+        // already-stale Expires (RFC 9116 §2.5.5: always present) — the warning
+        // is the operator's nudge to configure it.
         var inputs = Inputs(expiry: null);
 
         var result = ConfigWarningsPolicy.Evaluate(inputs);

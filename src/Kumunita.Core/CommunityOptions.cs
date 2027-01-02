@@ -18,8 +18,9 @@ public sealed class CommunityOptions
     /// <summary>
     /// The security.txt <c>Expires</c> field (round 7 / KD1, 2027-01-01):
     /// the operator-renewed expiry, served as RFC 3339 UTC via
-    /// <see cref="SecurityTxtExpiry.Format"/>. Unset (null) → the field is
-    /// omitted from the served file (KD2, Per 2027-01-01); the K02
+    /// <see cref="SecurityTxtExpiry.Format"/>. Unset (null) → the served value
+    /// is already stale, the start of the current UTC day (KD2, Per, revised
+    /// 2027-01-02; RFC 9116 §2.5.5 requires the field to be present); the K02
     /// <c>securitytxt-expires-unset</c> admin warning is the nudge to set it.
     /// </summary>
     public DateTimeOffset? SecurityTxtExpires { get; set; }

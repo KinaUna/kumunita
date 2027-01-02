@@ -37,7 +37,7 @@ public sealed record ConfigWarning(string Key, string Reason)
         /// <summary><c>DataProtection__KeysDirectory</c> is not persisted — sign-in + antiforgery state is in-memory and dies on every redeploy (the "I keep getting bounced back to login" failure mode, the <c>Program.cs</c> DataProtection comment).</summary>
         public const string DataProtectionNotPersisted = "dataprotection-not-persisted";
 
-        /// <summary><c>Community:SecurityTxtExpires</c> is unset — the served security.txt omits the <c>Expires</c> field entirely (KD2, Per 2027-01-01); the warning is the operator's nudge to configure it (round 7 / K02).</summary>
+        /// <summary><c>Community:SecurityTxtExpires</c> is unset — the served security.txt carries an already-stale <c>Expires</c> (the start of today, UTC; KD2, Per, revised 2027-01-02), so researchers are told not to rely on it; the warning is the operator's nudge to configure it (round 7 / K02).</summary>
         public const string SecurityTxtExpiresUnset = "securitytxt-expires-unset";
 
         /// <summary>The configured <c>Community:SecurityTxtExpires</c> is ≤ 30 days from now — renew it before it lapses (round 7 / K02, KD1).</summary>
@@ -71,7 +71,7 @@ public sealed record ConfigWarning(string Key, string Reason)
             "DataProtection__KeysDirectory is not persisted — sign-in + antiforgery state is in-memory and dies on every redeploy (the \"bounced back to login\" failure mode). Point it at a persistent directory (deploy/coolify/step-5/52-data-protection.md).";
 
         public const string SecurityTxtExpiresUnset =
-            "The security.txt expiry (Community SecurityTxtExpires) is unset — the served security.txt omits the Expires field entirely (no expiry promised). Configure a renewal date-time (RFC 3339 UTC, renewed at least yearly) — round 7 / K02.";
+            "The security.txt expiry (Community SecurityTxtExpires) is unset — the served security.txt carries an already-expired Expires date, so researchers are told not to rely on it. Configure a renewal date-time (RFC 3339 UTC, renewed at least yearly) — round 7 / K02.";
 
         public const string SecurityTxtExpiresSoon =
             "The security.txt expiry (Community SecurityTxtExpires) is within 30 days — renew it before it lapses (round 7 / K02).";

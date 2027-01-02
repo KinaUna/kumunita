@@ -73,7 +73,7 @@
   "admin.status.warning.sampledata_in_production": "The sample-data seeder (SampleData__Enabled) is on in a real (Production) deployment. Real deployments omit it.",
   "admin.status.warning.health_token_unset": "Health__Token is unset — the full /health diagnostic payload is reachable without a shared secret. Set one for production.",
   "admin.status.warning.dataprotection_not_persisted": "DataProtection__KeysDirectory is not persisted — sign-in and antiforgery state is in-memory and is lost on every redeploy. Point it at a persistent directory.",
-  "admin.status.warning.securitytxt_expires_unset": "The security.txt expiry (Community SecurityTxtExpires) is unset — the served security.txt omits the Expires field entirely (no expiry promised). Configure a renewal date-time (RFC 3339 UTC, renewed at least yearly).",
+  "admin.status.warning.securitytxt_expires_unset": "The security.txt expiry (Community SecurityTxtExpires) is unset — the served security.txt carries an already-expired Expires date, so researchers are told not to rely on it. Configure a renewal date-time (RFC 3339 UTC, renewed at least yearly).",
   "admin.status.warning.securitytxt_expires_soon": "The security.txt expiry (Community SecurityTxtExpires) is within 30 days — renew it before it lapses.",
   "admin.status.warning.securitytxt_expires_past": "The security.txt expiry (Community SecurityTxtExpires) is already past — the served file still carries it (a stale file is the honest signal RFC 9116 intends). Renew it.",
   "admin.status.warning.securitytxt_expires_too_far": "The security.txt expiry (Community SecurityTxtExpires) is more than 1 year away — RFC 9116 section 2.5.5's Expires field is meant to be renewed within a year. Shorten it.",
