@@ -10,7 +10,7 @@ related:
   - docs/DOCS-CONVENTIONS.md
   - docs/archive/lanes/improve-sec/plan-improve-sec.md
   - docs/archive/lanes/improve-sec/improve-sec-handoff-notes.md
-updated: 2026-12-31
+updated: 2027-01-02
 ---
 
 > **Abstract:** where the *current* lane's register and in-progress unit plans
@@ -41,7 +41,36 @@ to live here are in
 
 ## Current in-progress lane
 
-None other — the IMPROVE-SOCIETY lane's round 7 closed at K99 (2027-01-01); the next round's register + unit prompts land here first and move to the archive at its close.
+**Audit remediation (2027-01-02)** — the register
+[`plan-audit-remediation.md`](audit-2027-01-02/plan-audit-remediation.md)
+and 19 cold-start prompts resolve every build, test, gate, and runtime
+warning/error found in the 2027-01-02 audit of `development` @
+`eb1d8b1e`: translation parity
+([`a01`](audit-2027-01-02/a01-translation-harness-prompt.md) /
+[`a02`](audit-2027-01-02/a02-unreviewed-lists-prompt.md)), DataClass
+coverage ([`a03`](audit-2027-01-02/a03-dataclass-export-inventory-prompt.md) /
+[`a04`](audit-2027-01-02/a04-dataclass-erasers-prompt.md)), the Identity
+pin ([`a05`](audit-2027-01-02/a05-identity-pin-prompt.md)), compiler and
+`xUnit1051` warnings ([`a06`](audit-2027-01-02/a06-source-nullability-prompt.md) /
+[`a07`](audit-2027-01-02/a07-web-tests-nullability-prompt.md) /
+[`a08`](audit-2027-01-02/a08-core-tests-warnings-prompt.md) /
+[`a09`](audit-2027-01-02/a09-xunit1051-core-prompt.md) /
+[`a10`](audit-2027-01-02/a10-xunit1051-web-prompt.md)), the docs gates
+([`a11`](audit-2027-01-02/a11-adr0304-index-prompt.md) /
+[`a12`](audit-2027-01-02/a12-archive-stamping-prompt.md) /
+[`a13`](audit-2027-01-02/a13-broken-links-prompt.md)), the code-size and
+boundary ratchets ([`a14a`](audit-2027-01-02/a14a-core-size-prompt.md) /
+[`a14b`](audit-2027-01-02/a14b-web-size-prompt.md) /
+[`a15a`](audit-2027-01-02/a15a-code-boundary-prompt.md) /
+[`a15b`](audit-2027-01-02/a15b-tighten-prompt.md)), the known-reds
+ledger ([`a16`](audit-2027-01-02/a16-ledger-prune-prompt.md)), and a
+read-only final verification ([`a99`](audit-2027-01-02/a99-final-verification-prompt.md)).
+Units run in the register's eight waves; the lane moves to
+`docs/archive/lanes/audit-2027-01-02/` at close.
+
+Otherwise none — the IMPROVE-SOCIETY lane's round 7 closed at K99
+(2027-01-01); the next round's register + unit prompts land here first
+and move to the archive at its close.
 
 **IMPROVE-SOCIETY round 7 (the `K` round) — shipped and closed at K99 (2027-01-01)** — the register [`plan-improve-society-k.md`](../archive/lanes/improve-society/plan-improve-society-k.md) and the cold-start prompts [`k00-cold-start-prompt.md`](../archive/lanes/improve-society/k00-cold-start-prompt.md) / [`k02-cold-start-prompt.md`](../archive/lanes/improve-society/k02-cold-start-prompt.md) / [`k03-cold-start-prompt.md`](../archive/lanes/improve-society/k03-cold-start-prompt.md) / [`k04-cold-start-prompt.md`](../archive/lanes/improve-society/k04-cold-start-prompt.md) / [`k99-cold-start-prompt.md`](../archive/lanes/improve-society/k99-cold-start-prompt.md) moved to the archive at close. The round made security.txt's `Expires` the operator-renewed configured RFC 3339 date-time (KD1; unset originally omitted the field — KD2, revised 2027-01-02 to serve an already-stale `Expires`, because RFC 9116 §2.5.5 requires the field), added the four `securitytxt-expires-*` admin warning keys, documented the renewal duty, and narrowed the inventory Return affordance to the open loan's holder (KD3). The K99 cold read passed all six legs on a running instance. The closing log is the K-round entry in [`archive/lanes/improve-society/improve-society-handoff-notes.md`](../archive/lanes/improve-society/improve-society-handoff-notes.md).
 
